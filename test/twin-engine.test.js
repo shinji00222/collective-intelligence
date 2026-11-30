@@ -454,3 +454,39 @@ test('single-twin: natively mounts bde-persona-forge 05-exports layout and preve
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('single-twin: multi-turn chat avoids bare assistant messages that break DSH replayState', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-replay-'))
+  try {
+    const personaDir = makeTempPersonaDir(root)
+    const llm = createFakeLlm(async (req, callIndex) => {
+      for (const msg of req.messages) {
+        if (msg.role === 'assistant' && !msg.meta?.replayState) {
+          throw new TypeError("Cannot read properties of undefined (reading 'replayState')")
+        }
+      }
+      return callIndex === 1 ? 'Hey. What is on your mind?' : '中文也可以聊。'
+    })
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    engine.registerTwin({ dir: personaDir })
+
+    const r1 = await engine.chat({ id: 'demo-engineer', message: 'hello' })
+    assert.equal(r1.turn.assistant, 'Hey. What is on your mind?')
+
+    const r2 = await engine.chat({ id: 'demo-engineer', message: '你好 你会讲中文吗' })
+    assert.equal(r2.turn.assistant, '中文也可以聊。')
+
+    const secondReqMsgs = llm.calls[1].messages
+    assert.equal(secondReqMsgs.some(m => m.role === 'assistant'), false)
+    const secondUserText = secondReqMsgs.at(-1).content[0].text
+    assert.match(secondUserText, /对方：hello/)
+    assert.match(secondUserText, /你：Hey\. What is on your mind\?/)
+    assert.match(secondUserText, /你好 你会讲中文吗/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
