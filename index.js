@@ -563,6 +563,7 @@ export function apply(ctx) {
     twinState: () => twinEngine.state(),
     twinRegister: body => twinEngine.registerTwin(body),
     twinUnregister: id => twinEngine.unregisterTwin(id),
+    twinSettings: body => twinEngine.updateSettings(body),
     twinDetail: id => twinEngine.detail(id),
     twinRebuildIndex: body => twinEngine.rebuildIndex(body),
     twinSaveBde: body => twinEngine.saveBde(body),

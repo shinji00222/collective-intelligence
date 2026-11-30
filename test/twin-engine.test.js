@@ -238,3 +238,61 @@ test('checkHoldoutGate rejects patches that regress passing items even when mean
   assert.equal(gate.delta, 3)
   assert.equal(gate.regressions.length, 1)
 })
+
+test('single-twin: per-persona ragEnabled toggle skips episodic recall in chat and eval', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-rag-toggle-'))
+  try {
+    const personaDir = makeTempPersonaDir(root)
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      if (sys.includes('保真度评审员')) {
+        return JSON.stringify({
+          stance: 4, decisionPath: 4, evaluationRule: 4, styleAndBoundary: 4,
+          missingRuleLayer: 'none', diagnosis: '正常',
+        })
+      }
+      return '只按核心原则回答。'
+    })
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    engine.registerTwin({ dir: personaDir })
+
+    const updated = engine.updateSettings({ id: 'demo-engineer', ragEnabled: false })
+    assert.equal(updated.ragEnabled, false)
+    assert.equal(engine.state().twins[0].ragEnabled, false)
+
+    const { turn: offTurn } = await engine.chat({ id: 'demo-engineer', message: '常用效率软件年费翻倍订阅你会怎么选？' })
+    assert.equal(offTurn.ragEnabled, false)
+    assert.equal(offTurn.recalled.length, 0)
+    const sysOff = llm.calls[0].messages[0].content[0].text
+    assert.match(sysOff, /情景记忆检索已关闭/)
+    assert.equal(sysOff.includes('没必要被一家绑死'), false)
+
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'holdout',
+      content: JSON.stringify({
+        id: 'h-rag-1',
+        sourceId: 'src-other',
+        eventDate: '2025-06-01',
+        topic: 'tool-pricing',
+        question: '订阅软件涨价怎么处理？',
+        referenceAnswer: '换开源。',
+      }),
+    })
+    const evalOff = await engine.runEval({ id: 'demo-engineer', split: 'holdout' })
+    assert.equal(evalOff.ragEnabled, false)
+    assert.deepEqual(evalOff.results[0].recalledIds, [])
+
+    const reEnabled = engine.updateSettings({ id: 'demo-engineer', ragEnabled: true })
+    assert.equal(reEnabled.ragEnabled, true)
+    const { turn: onTurn } = await engine.chat({ id: 'demo-engineer', message: '常用效率软件年费翻倍订阅你会怎么选？' })
+    assert.equal(onTurn.ragEnabled, true)
+    assert.equal(onTurn.recalled.length, 2)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

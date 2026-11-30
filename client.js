@@ -1500,6 +1500,20 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function handleToggleRag(checked) {
+        if (!selectedId || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          await call('/twin/settings', { id: selectedId, ragEnabled: Boolean(checked) })
+          setNotice(checked ? '已开启该人格的情景记忆 RAG' : '已关闭该人格的情景记忆 RAG（仅使用 B/D/E 核心认知）')
+          await loadState(selectedId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
       const builtinTabs = [
         { id: 'chat', label: '纯对话（零工具）' },
         { id: 'memory', label: '核心 BDE 与情景记忆' },
@@ -1528,7 +1542,7 @@ window.__ModuleLoader__.load({
               key: item.id, type: 'button', className: 'dpm_rosterButton',
               'aria-pressed': selectedId === item.id,
               onClick: () => { setSelectedId(item.id); void loadDetail(item.id) },
-            }, h(IconDigitalTwin, { size: 16 }), h('span', null, `${item.displayName} (v${item.revision})`))),
+            }, h(IconDigitalTwin, { size: 16 }), h('span', null, `${item.displayName} (v${item.revision})${item.ragEnabled === false ? ' · 无RAG' : ''}`))),
             !twins.length && h('p', { className: 'dpm_hint' }, '尚未挂载任何个人数字孪生目录'),
           ),
           detail ? h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
@@ -1542,21 +1556,32 @@ window.__ModuleLoader__.load({
             tab === 'chat' && h('div', { className: 'dpm_card' },
               h('div', { className: 'dpm_cardHeader' },
                 h('h2', { className: 'dpm_cardTitle' }, `${detail.meta.displayName} · 零工具纯对话`),
-                h(Button, {
-                  disabled: busy,
-                  onClick: async () => { await call('/twin/chat/clear', { id: selectedId }); await loadDetail(selectedId) },
-                }, '清空对话'),
+                h('div', { className: 'dpm_actions' },
+                  h('span', { className: 'dpm_label' }, '开启情景记忆 RAG'),
+                  h(Switch, {
+                    checked: detail.meta?.ragEnabled !== false,
+                    label: '开启情景记忆 RAG',
+                    disabled: busy,
+                    onChange: handleToggleRag,
+                  }),
+                  h(Button, {
+                    disabled: busy,
+                    onClick: async () => { await call('/twin/chat/clear', { id: selectedId }); await loadDetail(selectedId) },
+                  }, '清空对话'),
+                ),
               ),
               h('div', { className: 'dpm_chatLog' },
                 ...(detail.chatHistory || []).flatMap(turn => [
                   h('div', { key: turn.id + '-u', className: 'dpm_bubbleUser' }, turn.user),
                   h('div', { key: turn.id + '-a', className: 'dpm_bubbleTwin' },
                     h('div', null, turn.assistant),
-                    turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
-                      h('span', null, '本轮联想记忆：'),
-                      ...turn.recalled.map(r => h('span', { key: r.id, className: 'dpm_recallChip' },
-                        `${r.eventDate || '未知年份'} · ${r.topic} (${r.score})`)),
-                    ) : h('div', { className: 'dpm_recallChips' }, '未触发特定情景记忆，基于 B/D/E 核心认知作答'),
+                    turn.ragEnabled === false
+                      ? h('div', { className: 'dpm_recallChips' }, '已关闭 RAG · 仅基于 B/D/E 核心认知作答')
+                      : turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
+                        h('span', null, '本轮联想记忆：'),
+                        ...turn.recalled.map(r => h('span', { key: r.id, className: 'dpm_recallChip' },
+                          `${r.eventDate || '未知年份'} · ${r.topic} (${r.score})`)),
+                      ) : h('div', { className: 'dpm_recallChips' }, '未触发特定情景记忆，基于 B/D/E 核心认知作答'),
                   ),
                 ]),
                 !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '发一句话试试：系统会常驻注入 core/bde.md，并按当前话题动态联想 3–5 条情景记忆，绝不调用外部工具。'),
@@ -1604,7 +1629,16 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dpm_card' },
                 h('div', { className: 'dpm_cardHeader' },
                   h('h2', { className: 'dpm_cardTitle' }, `情景记忆卡片 episodic/（共 ${detail.cards?.length || 0} 条）`),
-                  h(Button, { disabled: busy, onClick: handleRebuildIndex }, '重建混合 RAG 索引'),
+                  h('div', { className: 'dpm_actions' },
+                    h('span', { className: 'dpm_label' }, '开启情景记忆 RAG'),
+                    h(Switch, {
+                      checked: detail.meta?.ragEnabled !== false,
+                      label: '开启情景记忆 RAG',
+                      disabled: busy,
+                      onChange: handleToggleRag,
+                    }),
+                    h(Button, { disabled: busy, onClick: handleRebuildIndex }, '重建混合 RAG 索引'),
+                  ),
                 ),
                 h('div', { className: 'dpm_scoreGrid' },
                   h(Input, { value: embEndpoint, placeholder: '可选：Embedding API Endpoint', onChange: v => setEmbEndpoint(typeof v === 'string' ? v : v.target.value) }),
