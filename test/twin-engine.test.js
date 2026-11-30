@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { apply } from '../index.js'
 import { createTwinEngine } from '../lib/twin/engine.js'
 import { checkHoldoutGate } from '../lib/twin/calibrator.js'
 
@@ -293,6 +294,72 @@ test('single-twin: per-persona ragEnabled toggle skips episodic recall in chat a
     assert.equal(onTurn.ragEnabled, true)
     assert.equal(onTurn.recalled.length, 2)
   } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('apply(ctx) uses ctx.provide under strict Cordis proxy and still registers /twin web routes', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-cordis-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = root
+  const cleanups = []
+  const routes = new Map()
+  const provided = new Map()
+
+  const target = {
+    logger: { warn() {}, info() {} },
+    agents: { get: () => null, list: () => [] },
+    sessions: { get: () => null },
+    systemPrompt: { section: () => () => {}, context: () => () => {} },
+    tools: {},
+    llm: { async *stream() {} },
+    connection: {
+      fetch: {
+        register({ path, methods, fetch }) {
+          for (const method of methods) routes.set(`${method} ${path}`, fetch)
+          return async () => {}
+        },
+      },
+    },
+    sessionQuery: {
+      async filterSessions() { return [] },
+      async readTitleSnapshots() { return [] },
+      async filterEvents() { return [] },
+      async observeSession() { throw new Error('not found') },
+    },
+    provide(key, value) { provided.set(key, value) },
+    on() {},
+    effect(fn) {
+      const cleanup = fn()
+      if (typeof cleanup === 'function') cleanups.push(cleanup)
+    },
+  }
+
+  // Mimic Cordis strict Context proxy that throws on direct property assignment.
+  const strictCtx = new Proxy(target, {
+    set(_obj, prop) {
+      throw new TypeError(`Cannot set property ${String(prop)} on strict Cordis context`)
+    },
+  })
+
+  try {
+    apply(strictCtx)
+    assert.equal(provided.has('personaTwin'), true)
+    assert.equal(routes.has('GET /api/persona-continuity/twin/state'), true)
+    assert.equal(routes.has('POST /api/persona-continuity/twin/settings'), true)
+
+    const res = await routes.get('GET /api/persona-continuity/twin/state')(
+      new Request('http://localhost/api/persona-continuity/twin/state'),
+    )
+    assert.equal(res.status, 200)
+    const body = await res.json()
+    assert.deepEqual(body.twins, [])
+  } finally {
+    for (const cleanup of cleanups) {
+      try { await cleanup() } catch {}
+    }
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
     rmSync(root, { recursive: true, force: true })
   }
 })

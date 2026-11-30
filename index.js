@@ -583,7 +583,11 @@ export function apply(ctx) {
     signal: lifetime.signal,
   })
   // Expose extensible twin engine registry on ctx for external DSH plugins.
-  ctx.personaTwin = twinEngine
+  try {
+    ctx.provide?.('personaTwin', twinEngine)
+  } catch {
+    // Non-Cordis test harness fallback.
+  }
 
   ctx.effect(() => {
     const poll = () => {
