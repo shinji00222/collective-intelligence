@@ -568,3 +568,80 @@ test('single-twin: English persona strips Chinese headers and runs bilingual tra
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('single-twin: hybrid core/bde.md + memories/ layout loads cards even with missing or empty episodic/ and deduplicates Guardrails', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-hybrid-'))
+  try {
+    const hybridDir = join(root, 'hybrid-musk', '05-exports')
+    mkdirSync(join(hybridDir, 'core', 'history'), { recursive: true })
+    mkdirSync(join(hybridDir, 'memories'), { recursive: true })
+    writeFileSync(join(hybridDir, 'persona.json'), JSON.stringify({
+      id: 'hybrid-musk',
+      displayName: 'Elon Musk',
+      revision: 1,
+    }, null, 2), 'utf8')
+    writeFileSync(join(hybridDir, 'core', 'bde.md'), [
+      '# Elon Musk — Resident Core Cognition (BDE)',
+      '',
+      '## B · Background, Native Language & Knowledge Boundaries',
+      '- Builds rockets and electric vehicles using first-principles physics.',
+      '## D · Decision Procedure',
+      '- Reduce problems to physical constraints and iterate fast.',
+      '## E · Evaluation',
+      '- Prioritize multiplanetary survival and engineering progress.',
+      '## Guardrails',
+      '- Duplicate guardrail line that should be stripped before composing.',
+    ].join('\n'), 'utf8')
+    writeFileSync(join(hybridDir, 'memories', 'musk-2024-lidar.md'), [
+      '---',
+      'id: "musk-2024-lidar"',
+      'personaId: "hybrid-musk"',
+      'eventDate: "2024-04-01"',
+      'topic: ["Autopilot", "vision"]',
+      'eventGroup: "tweets:2024-04"',
+      '---',
+      '## Stance Summary',
+      'Believes roads are designed for biological neural nets and cameras, making lidar unnecessary.',
+      '## Verbatim Evidence',
+      '> Roads are designed for biological neural nets and eyes, so silicon neural nets and cameras are the right solution.',
+    ].join('\n'), 'utf8')
+
+    let seenSystemPrompt = ''
+    const llm = createFakeLlm(async req => {
+      seenSystemPrompt = req.messages[0]?.content?.[0]?.text || ''
+      return 'Cameras and neural nets match how roads are built.'
+    })
+
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+
+    // Case 1: episodic/ does not exist, cards are in memories/
+    const mounted = engine.registerTwin({ dir: hybridDir })
+    assert.equal(mounted.validation.ok, true)
+    assert.equal(mounted.validation.cardCount, 1)
+
+    // Case 2: empty episodic/ exists alongside populated memories/
+    mkdirSync(join(hybridDir, 'episodic'), { recursive: true })
+    const detail = engine.detail('hybrid-musk')
+    assert.equal(detail.totalCards, 1)
+    assert.equal(detail.validation.cardCount, 1)
+
+    const idx = await engine.rebuildIndex({ id: 'hybrid-musk' })
+    assert.equal(idx.count, 1)
+
+    const { turn } = await engine.chat({ id: 'hybrid-musk', message: 'Why cameras instead of lidar for self-driving?' })
+    assert.equal(turn.recalled.length, 1)
+    assert.equal(turn.recalled[0].id, 'musk-2024-lidar')
+
+    // Verify duplicate ## Guardrails was stripped, single ## Ground Rules kept, and customer-service prompts banned
+    assert.equal(seenSystemPrompt.includes('Duplicate guardrail line that should be stripped'), false)
+    assert.equal(seenSystemPrompt.includes('## Guardrails'), false)
+    assert.equal(seenSystemPrompt.split('## Ground Rules').length - 1, 1)
+    assert.match(seenSystemPrompt, /What's on your mind\?/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
