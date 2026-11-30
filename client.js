@@ -54,7 +54,7 @@ window.__ModuleLoader__.load({
 
     const css = `
 .dpm_root{display:grid;gap:16px;width:100%;max-width:680px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
-.dpm_workspace{box-sizing:border-box;height:100%;overflow:auto;padding:clamp(16px,4vw,48px);color:var(--dsw-alias-label-primary)}
+.dpm_workspace{box-sizing:border-box;width:100%;height:100%;overflow:auto;padding:clamp(16px,4vw,48px);color:var(--dsw-alias-label-primary)}
 .dpm_workspaceTitle{margin:0 0 24px;font-size:24px;line-height:1.3;font-weight:600}
 .dpm_workspaceGrid{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,680px);gap:clamp(16px,3vw,32px);align-items:start}
 .dpm_roster{display:grid;gap:6px;min-width:0}
@@ -1745,6 +1745,35 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist', id: workspace, order: 21, label: () => t('workspaceTitle'), locale: ns,
         }, props => h(IconUserOutline16, { ...props, 'aria-hidden': true })))
+        // Register into Tobs Bot mode workspace rail right below `#` (bh:channels) and above bell (-100).
+        ctx.inject?.(['dockPanels'], dockCtx => {
+          if (typeof dockCtx?.dockPanels?.register !== 'function') return
+          dockCtx.effect(() => {
+            let title = ''
+            let release = () => {}
+            const reconcile = () => {
+              const next = t('digitalTwinTitle')
+              if (next === title) return
+              title = next
+              release()
+              release = dockCtx.dockPanels.register({
+                id: digitalTwin,
+                title,
+                icon: 'brain',
+                scope: 'global',
+                order: -150,
+                defaultPosition: { zone: 'center' },
+                component: () => h(DigitalTwinWorkspace),
+              })
+            }
+            reconcile()
+            const unsubscribe = ctx.locale.subscribe?.(reconcile)
+            return () => {
+              unsubscribe?.()
+              release()
+            }
+          })
+        })
       },
     }
   },
