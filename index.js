@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { Store } from './lib/store.js'
 import { extract, rememberableInput, reviewMemories, textBlocks } from './lib/extract.js'
 import { registerWeb } from './lib/web.js'
+import { createTwinEngine } from './lib/twin/engine.js'
 import {
   chunksFromEvents, historyRequest, listSessionsForImport, modelFromEvents, readConversationChunks,
   readTurnSource, recentMemorySources, retrieveHistory,
@@ -559,7 +560,29 @@ export function apply(ctx) {
       const dismissed = store.dismissFailed(id)
       return { dismissed, ...store.importProgress(id) }
     },
+    twinState: () => twinEngine.state(),
+    twinRegister: body => twinEngine.registerTwin(body),
+    twinUnregister: id => twinEngine.unregisterTwin(id),
+    twinDetail: id => twinEngine.detail(id),
+    twinRebuildIndex: body => twinEngine.rebuildIndex(body),
+    twinSaveBde: body => twinEngine.saveBde(body),
+    twinRollbackBde: body => twinEngine.rollbackBde(body),
+    twinChat: body => twinEngine.chat(body),
+    twinClearChat: id => twinEngine.clearChat(id),
+    twinUploadEval: body => twinEngine.uploadEval(body),
+    twinRunEval: body => twinEngine.runEval(body),
+    twinRunCalibration: body => twinEngine.runCalibration(body),
   }
+
+  const twinEngine = createTwinEngine({
+    root: join(root, name),
+    llm: ctx.llm,
+    resolveModel: () => resolveModel(''),
+    logger: ctx.logger,
+    signal: lifetime.signal,
+  })
+  // Expose extensible twin engine registry on ctx for external DSH plugins.
+  ctx.personaTwin = twinEngine
 
   ctx.effect(() => {
     const poll = () => {

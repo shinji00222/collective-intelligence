@@ -100,6 +100,18 @@ window.__ModuleLoader__.load({
 .dpm_empty{margin:0;padding:20px 12px;text-align:center;font-size:13px;color:var(--dsw-alias-label-tertiary);border-radius:12px;border:0.5px dashed var(--dsw-alias-border-l3)}
 .dpm_pickerBtn{max-width:clamp(80px, 16vw, 168px);padding:0 10px;border-radius:18px}
 .dpm_select{box-sizing:border-box;height:36px;padding:0 10px;border-radius:8px;border:0.5px solid var(--dsw-alias-border-l4);background:var(--dsw-specific-input-major, var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none}
+.dpm_twinLayout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start;max-width:1120px}
+@media(max-width:860px){.dpm_twinLayout{grid-template-columns:minmax(0,1fr)}}
+.dpm_tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:0.5px solid var(--dsw-alias-border-l2);padding-bottom:10px}
+.dpm_tabBtn{padding:6px 12px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.dpm_tabBtn:hover,.dpm_tabBtn[aria-selected=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dpm_chatLog{display:grid;gap:12px;max-height:460px;overflow:auto;padding:12px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2)}
+.dpm_bubbleUser{justify-self:end;max-width:82%;padding:10px 14px;border-radius:14px;background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary);white-space:pre-wrap;font-size:13px;line-height:20px}
+.dpm_bubbleTwin{justify-self:start;max-width:88%;display:grid;gap:8px;padding:12px 14px;border-radius:14px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-3);white-space:pre-wrap;font-size:13px;line-height:21px}
+.dpm_recallChips{display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:0.5px dashed var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-tertiary)}
+.dpm_recallChip{padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-module-platform)}
+.dpm_scoreGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.dpm_scoreBox{padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l3);display:grid;gap:2px}
 `
     const styleId = 'dsh-persona-twin/styles'
     if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(styleId) + ']') === null) {
@@ -114,6 +126,7 @@ window.__ModuleLoader__.load({
       zh: {
         title: '人格孪生',
         workspaceTitle: '人格工作台',
+        digitalTwinTitle: '数字孪生',
         normal: '普通会话',
         persona: '人格',
         selectPersona: '选择人格',
@@ -201,6 +214,7 @@ window.__ModuleLoader__.load({
       en: {
         title: 'Persona Twin',
         workspaceTitle: 'Persona Workspace',
+        digitalTwinTitle: 'Digital Twin',
         normal: 'Standard chat',
         persona: 'Persona',
         selectPersona: 'Select persona',
@@ -1279,6 +1293,431 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // Frontend extension point: external plugins can register custom tabs into the Digital Twin workspace.
+    const twinTabRegistry = {
+      tabs: [],
+      listeners: new Set(),
+      registerTab(tab) {
+        if (!tab || !tab.id || typeof tab.render !== 'function') return () => {}
+        this.tabs = [...this.tabs.filter(item => item.id !== tab.id), { order: 50, ...tab }]
+          .sort((a, b) => (a.order ?? 50) - (b.order ?? 50))
+        for (const fn of this.listeners) fn()
+        return () => {
+          this.tabs = this.tabs.filter(item => item.id !== tab.id)
+          for (const fn of this.listeners) fn()
+        }
+      },
+      subscribe(fn) {
+        this.listeners.add(fn)
+        return () => this.listeners.delete(fn)
+      },
+    }
+    if (typeof window !== 'undefined') {
+      window.__DshDigitalTwin__ = { registerTab: tab => twinTabRegistry.registerTab(tab) }
+    }
+
+    function IconDigitalTwin(props) {
+      const size = props?.size ?? 18
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+      h('circle', { cx: 9, cy: 8, r: 3.2 }),
+      h('circle', { cx: 16.5, cy: 9.5, r: 2.5 }),
+      h('path', { d: 'M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5' }),
+      h('path', { d: 'M14.5 19c.4-2.2 1.8-3.5 3.7-3.5 1.1 0 2 .5 2.5 1.4' }))
+    }
+
+    function DigitalTwinWorkspace() {
+      const [twins, setTwins] = useState([])
+      const [plugins, setPlugins] = useState(null)
+      const [selectedId, setSelectedId] = useState('')
+      const [detail, setDetail] = useState(null)
+      const [tab, setTab] = useState('chat')
+      const [extTabs, setExtTabs] = useState(() => twinTabRegistry.tabs)
+      const [busy, setBusy] = useState(false)
+      const [error, setError] = useState('')
+      const [notice, setNotice] = useState('')
+
+      // Mount / create modal state
+      const [mountOpen, setMountOpen] = useState(false)
+      const [mountMode, setMountMode] = useState('mount')
+      const [mountDir, setMountDir] = useState('')
+      const [newId, setNewId] = useState('')
+      const [newName, setNewName] = useState('')
+
+      // Chat state
+      const [chatInput, setChatInput] = useState('')
+      // BDE edit state
+      const [bdeDraft, setBdeDraft] = useState('')
+      const [embEndpoint, setEmbEndpoint] = useState('')
+      const [embModel, setEmbModel] = useState('')
+      const [embKey, setEmbKey] = useState('')
+      // Eval upload state
+      const [evalSplit, setEvalSplit] = useState('train')
+      const [evalJsonl, setEvalJsonl] = useState('')
+
+      useEffect(() => twinTabRegistry.subscribe(() => setExtTabs([...twinTabRegistry.tabs])), [])
+
+      async function loadState(preferId) {
+        setError('')
+        try {
+          const data = await call('/twin/state')
+          const list = data.twins || []
+          setTwins(list)
+          setPlugins(data.plugins || null)
+          const nextId = preferId || (list.some(x => x.id === selectedId) ? selectedId : (list[0]?.id || ''))
+          setSelectedId(nextId)
+          if (nextId) await loadDetail(nextId)
+          else setDetail(null)
+        } catch (err) {
+          setError(err.message)
+        }
+      }
+
+      async function loadDetail(id) {
+        if (!id) return
+        setError('')
+        try {
+          const d = await call('/twin/detail?id=' + encodeURIComponent(id))
+          setDetail(d)
+          setBdeDraft(d.bde || '')
+          setEmbEndpoint(d.meta?.embedding?.endpoint || '')
+          setEmbModel(d.meta?.embedding?.model || '')
+          setEmbKey(d.meta?.embedding?.apiKey || '')
+        } catch (err) {
+          setError(err.message)
+        }
+      }
+
+      useEffect(() => { void loadState() }, [])
+
+      async function handleMount() {
+        setBusy(true); setError(''); setNotice('')
+        try {
+          const res = mountMode === 'mount'
+            ? await call('/twin/register', { dir: mountDir })
+            : await call('/twin/register', { create: true, id: newId, displayName: newName, baseDir: mountDir })
+          setMountOpen(false); setMountDir(''); setNewId(''); setNewName('')
+          setNotice(`已挂载数字孪生「${res.displayName || res.id}」`)
+          await loadState(res.id)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleSendChat() {
+        if (!selectedId || !chatInput.trim() || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          await call('/twin/chat', { id: selectedId, message: chatInput.trim() })
+          setChatInput('')
+          await loadDetail(selectedId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleSaveBde() {
+        if (!selectedId || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          const res = await call('/twin/bde/save', { id: selectedId, bde: bdeDraft, reason: 'manual' })
+          setNotice(`已保存 core/bde.md（版本 rev-${res.revision}）`)
+          await loadDetail(selectedId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleRebuildIndex() {
+        if (!selectedId || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          const embedding = embEndpoint.trim() && embModel.trim()
+            ? { endpoint: embEndpoint.trim(), model: embModel.trim(), apiKey: embKey.trim() || undefined }
+            : null
+          const res = await call('/twin/index/rebuild', { id: selectedId, embedding })
+          setNotice(`索引已更新：共 ${res.count} 张情景卡片，含向量 ${res.withVectors} 张`)
+          await loadDetail(selectedId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleUploadEval() {
+        if (!selectedId || !evalJsonl.trim() || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          const res = await call('/twin/eval/upload', { id: selectedId, split: evalSplit, content: evalJsonl })
+          const warn = (res.overlapIds?.length || res.overlapSources?.length)
+            ? `（注意：与另一集存在重叠 ID:${res.overlapIds.length} / sourceId:${res.overlapSources.length}）`
+            : ''
+          setNotice(`已更新 ${res.split}.jsonl，共 ${res.count} 题${warn}`)
+          setEvalJsonl('')
+          await loadDetail(selectedId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleRunEval(split) {
+        if (!selectedId || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          const run = await call('/twin/eval/run', { id: selectedId, split })
+          setNotice(`${split} 评测完成：均分 ${run.summary.avgTotal}/20（共 ${run.summary.count} 题）`)
+          await loadDetail(selectedId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleCalibrate() {
+        if (!selectedId || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          const run = await call('/twin/calibrate/run', { id: selectedId, maxRounds: 3, maxNoGainRounds: 2 })
+          setNotice(`无梯度校准完成：共合并 ${run.mergedCount} 轮，当前 holdout 均分 ${run.finalHoldoutSummary?.avgTotal ?? '-'}/20`)
+          await loadDetail(selectedId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const builtinTabs = [
+        { id: 'chat', label: '纯对话（零工具）' },
+        { id: 'memory', label: '核心 BDE 与情景记忆' },
+        { id: 'calibrate', label: '测试集与校准闭环' },
+        { id: 'plugins', label: '插件扩展' },
+      ]
+      const allTabs = [...builtinTabs, ...extTabs]
+      const activeExtTab = extTabs.find(item => item.id === tab)
+
+      return h('div', { className: 'dpm_workspace' },
+        h('div', { className: 'dpm_toolbar', style: { maxWidth: 1120, marginBottom: 18 } },
+          h('div', { className: 'dpm_toolbarLeft' },
+            h('h1', { className: 'dpm_workspaceTitle', style: { margin: 0 } }, '数字孪生'),
+            h(Tag, null, '纯聊天 · 零工具 · 混合 RAG · 无梯度校准'),
+          ),
+          h('div', { className: 'dpm_toolbarRight' },
+            h(Button, { onClick: () => setMountOpen(true), disabled: busy }, '挂载 / 新建人格目录'),
+            h(Button, { onClick: () => loadState(selectedId), disabled: busy }, '刷新'),
+          ),
+        ),
+        error && h('p', { className: 'dpm_error', style: { marginBottom: 12 } }, error),
+        notice && h('p', { className: 'dpm_notice', style: { marginBottom: 12, maxWidth: 1120 } }, notice),
+        h('div', { className: 'dpm_twinLayout' },
+          h('nav', { className: 'dpm_roster', 'aria-label': '数字孪生列表' },
+            ...twins.map(item => h('button', {
+              key: item.id, type: 'button', className: 'dpm_rosterButton',
+              'aria-pressed': selectedId === item.id,
+              onClick: () => { setSelectedId(item.id); void loadDetail(item.id) },
+            }, h(IconDigitalTwin, { size: 16 }), h('span', null, `${item.displayName} (v${item.revision})`))),
+            !twins.length && h('p', { className: 'dpm_hint' }, '尚未挂载任何个人数字孪生目录'),
+          ),
+          detail ? h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
+            h('div', { className: 'dpm_tabs', role: 'tablist' },
+              ...allTabs.map(item => h('button', {
+                key: item.id, type: 'button', role: 'tab', className: 'dpm_tabBtn',
+                'aria-selected': tab === item.id,
+                onClick: () => setTab(item.id),
+              }, item.label)),
+            ),
+            tab === 'chat' && h('div', { className: 'dpm_card' },
+              h('div', { className: 'dpm_cardHeader' },
+                h('h2', { className: 'dpm_cardTitle' }, `${detail.meta.displayName} · 零工具纯对话`),
+                h(Button, {
+                  disabled: busy,
+                  onClick: async () => { await call('/twin/chat/clear', { id: selectedId }); await loadDetail(selectedId) },
+                }, '清空对话'),
+              ),
+              h('div', { className: 'dpm_chatLog' },
+                ...(detail.chatHistory || []).flatMap(turn => [
+                  h('div', { key: turn.id + '-u', className: 'dpm_bubbleUser' }, turn.user),
+                  h('div', { key: turn.id + '-a', className: 'dpm_bubbleTwin' },
+                    h('div', null, turn.assistant),
+                    turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
+                      h('span', null, '本轮联想记忆：'),
+                      ...turn.recalled.map(r => h('span', { key: r.id, className: 'dpm_recallChip' },
+                        `${r.eventDate || '未知年份'} · ${r.topic} (${r.score})`)),
+                    ) : h('div', { className: 'dpm_recallChips' }, '未触发特定情景记忆，基于 B/D/E 核心认知作答'),
+                  ),
+                ]),
+                !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '发一句话试试：系统会常驻注入 core/bde.md，并按当前话题动态联想 3–5 条情景记忆，绝不调用外部工具。'),
+              ),
+              h('div', { className: 'dpm_field' },
+                h('textarea', {
+                  className: 'dpm_textarea', value: chatInput, disabled: busy,
+                  placeholder: '输入话题或追问（Ctrl+Enter 发送）…',
+                  onChange: e => setChatInput(e.target.value),
+                  onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void handleSendChat() },
+                }),
+                h('div', { className: 'dpm_actions' },
+                  h(Button, { disabled: busy || !chatInput.trim(), onClick: handleSendChat }, busy ? '思考中…' : '发送'),
+                ),
+              ),
+            ),
+            tab === 'memory' && h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
+              h('div', { className: 'dpm_card' },
+                h('div', { className: 'dpm_cardHeader' },
+                  h('h2', { className: 'dpm_cardTitle' }, `常驻核心认知 core/bde.md（当前 v${detail.meta.revision}）`),
+                  h('span', { className: 'dpm_mono' }, detail.dir),
+                ),
+                h('textarea', {
+                  className: 'dpm_textarea', style: { minHeight: 220 }, value: bdeDraft,
+                  onChange: e => setBdeDraft(e.target.value),
+                }),
+                h('div', { className: 'dpm_actions' },
+                  h(Button, { disabled: busy, onClick: handleSaveBde }, '保存新版本（自动归档历史）'),
+                ),
+                detail.history?.length > 0 && h('div', { className: 'dpm_list' },
+                  h('span', { className: 'dpm_label' }, '历史快照回滚（core/history/）'),
+                  ...detail.history.slice(0, 6).map(hist => h('div', { key: hist.file, className: 'dpm_sourceRow' },
+                    h('span', { className: 'dpm_mono' }, hist.file),
+                    h(Button, {
+                      disabled: busy,
+                      onClick: async () => {
+                        setBusy(true)
+                        try { await call('/twin/bde/rollback', { id: selectedId, file: hist.file }); await loadDetail(selectedId) }
+                        catch (err) { setError(err.message) } finally { setBusy(false) }
+                      },
+                    }, '回滚到此版本'),
+                  )),
+                ),
+              ),
+              h('div', { className: 'dpm_card' },
+                h('div', { className: 'dpm_cardHeader' },
+                  h('h2', { className: 'dpm_cardTitle' }, `情景记忆卡片 episodic/（共 ${detail.cards?.length || 0} 条）`),
+                  h(Button, { disabled: busy, onClick: handleRebuildIndex }, '重建混合 RAG 索引'),
+                ),
+                h('div', { className: 'dpm_scoreGrid' },
+                  h(Input, { value: embEndpoint, placeholder: '可选：Embedding API Endpoint', onChange: v => setEmbEndpoint(typeof v === 'string' ? v : v.target.value) }),
+                  h(Input, { value: embModel, placeholder: '可选：Embedding Model', onChange: v => setEmbModel(typeof v === 'string' ? v : v.target.value) }),
+                  h(Input, { value: embKey, placeholder: '可选：API Key', onChange: v => setEmbKey(typeof v === 'string' ? v : v.target.value) }),
+                ),
+                h('div', { className: 'dpm_list' },
+                  ...(detail.cards || []).map(card => h('div', { key: card.id, className: 'dpm_detailBox' },
+                    h('div', { className: 'dpm_itemTop' },
+                      h('span', { className: 'dpm_itemTitle' }, `${card.eventDate || '缺年份'} · ${card.topic} (${card.file})`),
+                      card.warnings?.length > 0 && h(Tag, null, card.warnings.join('；')),
+                    ),
+                    card.evidence?.length > 0 && h('p', { className: 'dpm_hint' }, '原话：' + card.evidence.join(' / ')),
+                  )),
+                  !(detail.cards || []).length && h('p', { className: 'dpm_empty' }, '请按规范将带 eventDate 与逐字 evidence 的 .md 卡片放入 episodic/ 目录后点击刷新。'),
+                ),
+              ),
+            ),
+            tab === 'calibrate' && h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
+              h('div', { className: 'dpm_card' },
+                h('h2', { className: 'dpm_cardTitle' }, '随时上传 / 更新测试集（与人格目录完全解耦）'),
+                h('div', { className: 'dpm_meta' },
+                  h('span', null, `当前 train.jsonl：${detail.evalStats?.trainCount || 0} 题`),
+                  h('span', null, `当前 holdout.jsonl：${detail.evalStats?.holdoutCount || 0} 题`),
+                ),
+                h('div', { className: 'dpm_actions' },
+                  h('select', { className: 'dpm_select', value: evalSplit, onChange: e => setEvalSplit(e.target.value) },
+                    h('option', { value: 'train' }, '练习集 (train.jsonl)'),
+                    h('option', { value: 'holdout' }, '盲测集 (holdout.jsonl)'),
+                  ),
+                  h(Button, { disabled: busy || !evalJsonl.trim(), onClick: handleUploadEval }, '上传并覆盖该集'),
+                ),
+                h('textarea', {
+                  className: 'dpm_textarea', value: evalJsonl,
+                  placeholder: '粘贴 JSONL（每行包含 id, sourceId, eventDate, topic, question, referenceAnswer, keyPoints）…',
+                  onChange: e => setEvalJsonl(e.target.value),
+                }),
+              ),
+              h('div', { className: 'dpm_card' },
+                h('h2', { className: 'dpm_cardTitle' }, '无梯度学习与 holdout 门禁校准'),
+                h('div', { className: 'dpm_actions' },
+                  h(Button, { disabled: busy || !detail.evalStats?.holdoutCount, onClick: () => handleRunEval('holdout') }, '跑 holdout 基线分'),
+                  h(Button, { disabled: busy || !detail.evalStats?.trainCount, onClick: () => handleRunEval('train') }, '跑 train 诊断'),
+                  h(Button, {
+                    disabled: busy || !detail.evalStats?.trainCount || !detail.evalStats?.holdoutCount,
+                    onClick: handleCalibrate,
+                  }, busy ? '校准运行中…' : '启动无梯度自动校准（最多 3 轮）'),
+                ),
+                h('div', { className: 'dpm_list' },
+                  ...(detail.runs || []).map(run => h('div', { key: run.id, className: 'dpm_detailBox' },
+                    h('div', { className: 'dpm_itemTop' },
+                      h('span', { className: 'dpm_itemTitle' }, `${run.kind === 'calibration' ? '自动校准' : `评测 (${run.split})`} · ${run.id}`),
+                      h(Tag, null, `rev-${run.revision}`),
+                    ),
+                    run.summary && h('div', { className: 'dpm_meta' },
+                      h('span', null, `总分 ${run.summary.avgTotal}/20`),
+                      h('span', null, `立场 ${run.summary.avgDims?.stance}`),
+                      h('span', null, `D路径 ${run.summary.avgDims?.decisionPath}`),
+                      h('span', null, `E底线 ${run.summary.avgDims?.evaluationRule}`),
+                      h('span', null, `风格边界 ${run.summary.avgDims?.styleAndBoundary}`),
+                    ),
+                    run.rounds?.length > 0 && h('div', { className: 'dpm_list' },
+                      ...run.rounds.map((rd, idx) => h('p', { key: idx, className: 'dpm_hint' },
+                        `第 ${rd.round} 轮 [${rd.status}]：${rd.gate?.reason || rd.reason || ''}${rd.proposal?.summary ? ' | 补丁：' + rd.proposal.summary : ''}`)),
+                    ),
+                  )),
+                  !(detail.runs || []).length && h('p', { className: 'dpm_empty' }, '暂无评测或校准记录'),
+                ),
+              ),
+            ),
+            tab === 'plugins' && h('div', { className: 'dpm_card' },
+              h('h2', { className: 'dpm_cardTitle' }, '数字孪生插件扩展点（TwinRegistry）'),
+              h('p', { className: 'dpm_hint' }, '后端可通过 ctx.personaTwin.registry.use(plugin) 注册自定义 Retriever / Composer / Evaluator / Optimizer 与 Hook；前端可通过 window.__DshDigitalTwin__.registerTab(...) 扩展工作台标签页。'),
+              ...['retrievers', 'composers', 'evaluators', 'optimizers'].map(kind => h('div', { key: kind, className: 'dpm_detailBox' },
+                h('span', { className: 'dpm_label' }, kind),
+                ...(plugins?.[kind] || []).map(p => h('div', { key: p.id, className: 'dpm_meta' },
+                  h('span', { className: 'dpm_mono' }, p.id),
+                  h('span', null, `${p.name} — ${p.description}`),
+                )),
+              )),
+            ),
+            activeExtTab && h('div', { className: 'dpm_card' },
+              activeExtTab.render({ twinId: selectedId, detail, callApi: call, refresh: () => loadDetail(selectedId) }),
+            ),
+          ) : h('div', { className: 'dpm_card' },
+            h('p', { className: 'dpm_empty' }, '点击右上角「挂载 / 新建人格目录」，选择你按标准结构整理好的本地人格文件夹即可开始纯对话与校准。'),
+          ),
+        ),
+        mountOpen && h(Modal, { open: true, title: '挂载或新建个人数字孪生目录', onClose: () => setMountOpen(false) },
+          h('div', { className: 'dpm_root' },
+            h('div', { className: 'dpm_actions' },
+              h(Button, { onClick: () => setMountMode('mount') }, '挂载已有目录'),
+              h(Button, { onClick: () => setMountMode('create') }, '新建空标准目录'),
+            ),
+            mountMode === 'create' && h('div', { className: 'dpm_field' },
+              h('label', { className: 'dpm_label' }, '人格 ID（英文短横线）'),
+              h(Input, { value: newId, placeholder: '例如：lin-engineer', onChange: v => setNewId(typeof v === 'string' ? v : v.target.value) }),
+              h('label', { className: 'dpm_label' }, '显示名称'),
+              h(Input, { value: newName, placeholder: '例如：林工', onChange: v => setNewName(typeof v === 'string' ? v : v.target.value) }),
+            ),
+            h('div', { className: 'dpm_field' },
+              h('label', { className: 'dpm_label' }, mountMode === 'mount' ? '本地人格文件夹路径（需含 core/bde.md）' : '可选父目录（留空默认放 ~/.dsh/persona-continuity/twins/）'),
+              h(Input, { value: mountDir, placeholder: 'C:\\path\\to\\persona-folder', onChange: v => setMountDir(typeof v === 'string' ? v : v.target.value) }),
+            ),
+            h('div', { className: 'dpm_actions' },
+              h(Button, { disabled: busy, onClick: handleMount }, busy ? '处理中…' : '确认'),
+              h(Button, { onClick: () => setMountOpen(false) }, '取消'),
+            ),
+          ),
+        ),
+      )
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
@@ -1291,6 +1730,14 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
           name: 'conversation.input.left', id: ns, order: 32, locale: ns,
         }, props => h(Picker, { key: String(props.sessionId ?? ''), ...props, t })))
+        const digitalTwin = ns + '-digital-twin'
+        ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main', key: digitalTwin,
+        }, () => h(DigitalTwinWorkspace)))
+        // Placed at order 11 so it appears right below the `#` rail entry.
+        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist', id: digitalTwin, order: 11, label: () => t('digitalTwinTitle'), locale: ns,
+        }, props => h(IconDigitalTwin, { ...props, 'aria-hidden': true })))
         const workspace = ns + '-workspace'
         ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main', key: workspace,

@@ -1,0 +1,240 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { createTwinEngine } from '../lib/twin/engine.js'
+import { checkHoldoutGate } from '../lib/twin/calibrator.js'
+
+function createFakeLlm(handler) {
+  const calls = []
+  return {
+    calls,
+    async *stream(req) {
+      calls.push(req)
+      const text = await handler(req, calls.length)
+      yield { type: 'text-delta', text }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
+  }
+}
+
+function makeTempPersonaDir(baseDir) {
+  const dir = join(baseDir, 'demo-engineer')
+  mkdirSync(join(dir, 'core', 'history'), { recursive: true })
+  mkdirSync(join(dir, 'episodic'), { recursive: true })
+  writeFileSync(join(dir, 'persona.json'), JSON.stringify({
+    id: 'demo-engineer',
+    displayName: '林工',
+    revision: 1,
+  }, null, 2), 'utf8')
+  writeFileSync(join(dir, 'core', 'bde.md'), [
+    '## B · Background',
+    '- 十年后端工程师，不关注娱乐八卦，被问到直接说不知道。',
+    '## D · Decision Procedure',
+    '- 面对工具选型先算迁移成本和长期锁定风险。',
+    '## E · Evaluation',
+    '- 效率软件年费超过 1000 元直接放弃，优先开源替代。',
+  ].join('\n'), 'utf8')
+  writeFileSync(join(dir, 'episodic', '2021-04-pricing.md'), [
+    '---',
+    'id: mem-2021-pricing',
+    'eventDate: 2021-04-10',
+    'topic: tool-pricing',
+    'sourceId: src-old-blog',
+    'tags: [定价, 订阅, 效率软件]',
+    '---',
+    '### 事件与立场',
+    '2021 年认为只要省时间，付费订阅效率软件也无所谓。',
+    '### 本人原话（Evidence）',
+    '> "那会儿觉得一年花几百买个省心挺划算的。"',
+  ].join('\n'), 'utf8')
+  writeFileSync(join(dir, 'episodic', '2025-05-pricing.md'), [
+    '---',
+    'id: mem-2025-pricing',
+    'eventDate: 2025-05-18',
+    'topic: tool-pricing',
+    'sourceId: src-new-interview',
+    'tags: [定价, 开源, 订阅, 效率软件]',
+    '---',
+    '### 事件与立场',
+    '2025 年效率软件涨价后，明确转向开源替代，拒绝被订阅锁定。',
+    '### 本人原话（Evidence）',
+    '> "涨到两千块我肯定换开源的，没必要被一家绑死。"',
+  ].join('\n'), 'utf8')
+  return dir
+}
+
+test('single-twin: pure chat zero tools, hybrid RAG temporal recall, and plugin extensibility', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-test-'))
+  try {
+    const personaDir = makeTempPersonaDir(root)
+    const llm = createFakeLlm(async () => '我肯定不续费了，直接换开源替代，没必要被订阅绑死。')
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+      embedFn: async texts => texts.map(t => (t.includes('开源') || t.includes('定价') || t.includes('订阅') ? [1, 0] : [0, 1])),
+    })
+
+    const mounted = engine.registerTwin({ dir: personaDir })
+    assert.equal(mounted.id, 'demo-engineer')
+    assert.equal(mounted.validation.ok, true)
+
+    const idx = await engine.rebuildIndex({ id: 'demo-engineer' })
+    assert.equal(idx.count, 2)
+    assert.equal(idx.withVectors, 2)
+
+    // Register an external plugin hook to verify extensibility.
+    let hookTriggered = false
+    const dispose = engine.registry.use({
+      id: 'test-ext-plugin',
+      name: 'Test Extension',
+      setup(reg) {
+        reg.registerHook('afterRetrieve', payload => {
+          hookTriggered = true
+          return payload
+        })
+      },
+    })
+    assert.equal(engine.state().plugins.bundles.length, 1)
+
+    const { turn } = await engine.chat({ id: 'demo-engineer', message: '常用效率软件年费翻倍订阅你会怎么选？' })
+    assert.equal(hookTriggered, true)
+    assert.equal(turn.recalled.length, 2)
+    const newer = turn.recalled.find(r => r.id === 'mem-2025-pricing')
+    const older = turn.recalled.find(r => r.id === 'mem-2021-pricing')
+    assert.equal(newer.isLatestForTopic, true)
+    assert.equal(older.isLatestForTopic, false)
+
+    // Verify ZERO tools passed to llm.stream and system prompt contains BDE + eventDate + evidence.
+    assert.equal(llm.calls.length, 1)
+    assert.equal(llm.calls[0].tools, undefined)
+    const sys = llm.calls[0].messages[0].content[0].text
+    assert.match(sys, /2025-05-18/)
+    assert.match(sys, /没必要被一家绑死/)
+    assert.match(sys, /最新/)
+
+    dispose()
+    assert.equal(engine.state().plugins.bundles.length, 0)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('single-twin: decoupled eval upload, sourceId leak guard, and gradient-free holdout gate', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-cal-'))
+  try {
+    const personaDir = makeTempPersonaDir(root)
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      const user = req.messages.at(-1)?.content?.[0]?.text || ''
+      if (sys.includes('保真度评审员')) {
+        const parsed = JSON.parse(user)
+        const improved = parsed.twinAnswer.includes('升级后认知')
+        return JSON.stringify({
+          stance: improved ? 5 : 3,
+          decisionPath: improved ? 4 : 3,
+          evaluationRule: improved ? 5 : 3,
+          styleAndBoundary: improved ? 4 : 3,
+          missingRuleLayer: improved ? 'none' : 'E',
+          diagnosis: improved ? '完全贴合' : '缺少对长期锁定风险的明确底线',
+        })
+      }
+      if (sys.includes('无梯度个人数字孪生认知迭代优化器')) {
+        return JSON.stringify({
+          summary: '补充 E 标尺中对长期生态锁定的否决红线',
+          changes: ['在 E 标尺补充锁定红线'],
+          candidateBde: [
+            '## B · Background',
+            '- 十年后端工程师，不关注娱乐八卦。',
+            '## D · Decision Procedure',
+            '- 先算迁移成本与长期锁定风险。',
+            '## E · Evaluation',
+            '- 升级后认知：效率软件年费超 1000 或存在生态锁定直接一票否决。',
+          ].join('\n'),
+        })
+      }
+      // Pure chat generation during eval: verify sourceId leak guard excluded src-new-interview on holdout!
+      if (user.includes('盲测涨价')) {
+        assert.equal(sys.includes('mem-2025-pricing'), false)
+        assert.equal(sys.includes('涨到两千块我肯定换开源的'), false)
+      }
+      return sys.includes('升级后认知') ? '升级后认知：直接换开源，拒绝锁定。' : '可以考虑继续用。'
+    })
+
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    engine.registerTwin({ dir: personaDir })
+
+    const trainUp = engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'train',
+      content: JSON.stringify({
+        id: 't-1',
+        sourceId: 'src-train-01',
+        eventDate: '2025-06-01',
+        topic: 'tool-pricing',
+        question: '订阅软件涨价怎么处理？',
+        referenceAnswer: '换开源，拒绝锁定。',
+      }),
+    })
+    assert.equal(trainUp.count, 1)
+
+    const holdoutUp = engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'holdout',
+      content: JSON.stringify({
+        id: 'h-1',
+        sourceId: 'src-new-interview',
+        eventDate: '2025-06-02',
+        topic: 'tool-pricing',
+        question: '盲测涨价：软件年费翻倍怎么办？',
+        referenceAnswer: '直接切开源。',
+      }),
+    })
+    assert.equal(holdoutUp.count, 1)
+
+    const cal = await engine.runCalibration({
+      id: 'demo-engineer',
+      maxRounds: 2,
+      maxNoGainRounds: 1,
+      lowScoreThreshold: 15,
+    })
+
+    assert.equal(cal.mergedCount, 1)
+    assert.equal(cal.rounds[0].status, 'merged')
+    assert.equal(cal.rounds[0].gate.delta, 6)
+    assert.equal(cal.rounds[1].status, 'converged')
+
+    const detail = engine.detail('demo-engineer')
+    assert.equal(detail.meta.revision, 2)
+    assert.equal(detail.history.length, 1)
+    assert.match(detail.bde, /升级后认知/)
+
+    // Verify rollback restores previous BDE cleanly.
+    const rolled = engine.rollbackBde({ id: 'demo-engineer', file: detail.history[0].file })
+    assert.equal(rolled.revision, 3)
+    assert.equal(rolled.bde.includes('升级后认知'), false)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('checkHoldoutGate rejects patches that regress passing items even when mean improves', () => {
+  const off = [
+    { id: 'h1', question: 'q1', total: 16 },
+    { id: 'h2', question: 'q2', total: 8 },
+  ]
+  const on = [
+    { id: 'h1', question: 'q1', total: 12 }, // regressed below passThreshold 14!
+    { id: 'h2', question: 'q2', total: 18 },
+  ]
+  const gate = checkHoldoutGate(off, on, { passThreshold: 14, maxAllowedDrop: 1 })
+  assert.equal(gate.accepted, false)
+  assert.equal(gate.delta, 3)
+  assert.equal(gate.regressions.length, 1)
+})
