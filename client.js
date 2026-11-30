@@ -1373,6 +1373,7 @@ window.__ModuleLoader__.load({
       // Eval upload state
       const [evalSplit, setEvalSplit] = useState('train')
       const [evalJsonl, setEvalJsonl] = useState('')
+      const evalFileRef = React.useRef(null)
 
       useEffect(() => twinTabRegistry.subscribe(() => setExtTabs([...twinTabRegistry.tabs])), [])
 
@@ -1645,7 +1646,7 @@ window.__ModuleLoader__.load({
               ),
               h('div', { className: 'dpm_card' },
                 h('div', { className: 'dpm_cardHeader' },
-                  h('h2', { className: 'dpm_cardTitle' }, `情景记忆卡片 episodic/（共 ${detail.cards?.length || 0} 条）`),
+                  h('h2', { className: 'dpm_cardTitle' }, `情景记忆卡片（共 ${detail.totalCards ?? detail.cards?.length ?? 0} 条）`),
                   h('div', { className: 'dpm_actions' },
                     h(Tag, null, detail.meta?.ragEnabled !== false ? 'RAG 已开' : 'RAG 已关'),
                     h('span', { className: 'dpm_label' }, '开启情景记忆 RAG'),
@@ -1663,6 +1664,7 @@ window.__ModuleLoader__.load({
                   h(Input, { value: embModel, placeholder: '可选：Embedding Model', onChange: v => setEmbModel(typeof v === 'string' ? v : v.target.value) }),
                   h(Input, { value: embKey, placeholder: '可选：API Key', onChange: v => setEmbKey(typeof v === 'string' ? v : v.target.value) }),
                 ),
+                (detail.totalCards ?? 0) > (detail.cards?.length ?? 0) && h('p', { className: 'dpm_hint' }, `当前共 ${detail.totalCards} 张记忆卡片，下方仅预览前 ${detail.cards.length} 条；对话与评测时会全量参与混合 RAG 检索。`),
                 h('div', { className: 'dpm_list' },
                   ...(detail.cards || []).map(card => h('div', { key: card.id, className: 'dpm_detailBox' },
                     h('div', { className: 'dpm_itemTop' },
@@ -1671,7 +1673,7 @@ window.__ModuleLoader__.load({
                     ),
                     card.evidence?.length > 0 && h('p', { className: 'dpm_hint' }, '原话：' + card.evidence.join(' / ')),
                   )),
-                  !(detail.cards || []).length && h('p', { className: 'dpm_empty' }, '请按规范将带 eventDate 与逐字 evidence 的 .md 卡片放入 episodic/ 目录后点击刷新。'),
+                  !(detail.cards || []).length && h('p', { className: 'dpm_empty' }, '请按规范将带 eventDate 与逐字 evidence 的 .md 卡片放入 episodic/ 或 memories/ 目录后点击刷新。'),
                 ),
               ),
             ),
@@ -1687,11 +1689,26 @@ window.__ModuleLoader__.load({
                     h('option', { value: 'train' }, '练习集 (train.jsonl)'),
                     h('option', { value: 'holdout' }, '盲测集 (holdout.jsonl)'),
                   ),
+                  h('input', {
+                    ref: evalFileRef,
+                    type: 'file',
+                    accept: '.jsonl,.json,.txt',
+                    style: { display: 'none' },
+                    onChange: async e => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      const text = await file.text()
+                      setEvalJsonl(text)
+                      setNotice(`已读取本地文件 ${file.name}，点击「上传并覆盖该集」即可生效`)
+                      e.target.value = ''
+                    },
+                  }),
+                  h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: () => evalFileRef.current?.click() }, '选择本地 .jsonl 文件'),
                   h(Button, { size: 'sm', variant: 'primary', disabled: busy || !evalJsonl.trim(), onClick: handleUploadEval }, '上传并覆盖该集'),
                 ),
                 h('textarea', {
                   className: 'dpm_textarea', value: evalJsonl,
-                  placeholder: '粘贴 JSONL（每行包含 id, sourceId, eventDate, topic, question, referenceAnswer, keyPoints）…',
+                  placeholder: '选择本地 .jsonl 文件或直接粘贴内容（兼容 referenceAnswer 与 bde-persona-forge 的 ground_truth / event_date / event_group）…',
                   onChange: e => setEvalJsonl(e.target.value),
                 }),
               ),
@@ -1759,7 +1776,7 @@ window.__ModuleLoader__.load({
               h(Input, { value: newName, placeholder: '例如：林工', onChange: v => setNewName(typeof v === 'string' ? v : v.target.value) }),
             ),
             h('div', { className: 'dpm_field' },
-              h('label', { className: 'dpm_label' }, mountMode === 'mount' ? '本地人格文件夹路径（需含 core/bde.md）' : '可选父目录（留空默认放 ~/.dsh/persona-continuity/twins/）'),
+              h('label', { className: 'dpm_label' }, mountMode === 'mount' ? '本地人格文件夹路径（支持 core/bde.md + episodic/ 或 bde-persona-forge 的 05-exports）' : '可选父目录（留空默认放 ~/.dsh/persona-continuity/twins/）'),
               h(Input, { value: mountDir, placeholder: 'C:\\path\\to\\persona-folder', onChange: v => setMountDir(typeof v === 'string' ? v : v.target.value) }),
             ),
             h('div', { className: 'dpm_actions' },

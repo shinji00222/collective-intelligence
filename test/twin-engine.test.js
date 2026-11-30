@@ -363,3 +363,94 @@ test('apply(ctx) uses ctx.provide under strict Cordis proxy and still registers 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('single-twin: natively mounts bde-persona-forge 05-exports layout and prevents event_group leak', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-forge-'))
+  try {
+    const forgeDir = join(root, 'demo-person', '05-exports')
+    mkdirSync(join(forgeDir, 'memories'), { recursive: true })
+    mkdirSync(join(forgeDir, 'eval'), { recursive: true })
+    writeFileSync(join(forgeDir, 'system_prompt_bde.md'), [
+      '# Demo Person — 常驻核心认知层 (BDE)',
+      '',
+      '## B · Background',
+      '- 专注第一性原理工程思考。',
+      '## D · Decision Procedure',
+      '- 拆解物理极限成本。',
+      '## E · Evaluation',
+      '- 拒绝低效官僚流程。',
+    ].join('\n'), 'utf8')
+    writeFileSync(join(forgeDir, 'memories', 'demo-2020-03.md'), [
+      '---',
+      'id: "demo-2020-03-a1"',
+      'personaId: "demo-person"',
+      'eventDate: "2020-03-26"',
+      'topic: ["Physics", "Simulation"]',
+      'source: "podcast"',
+      'eventGroup: "podcast:ep-01"',
+      '---',
+      '## 立场摘要',
+      '人类对物理规律的理解仍非常浅层。',
+      '## 逐字原话 (evidence)',
+      '> Our grasp of physics is like a dog understanding a human.',
+    ].join('\n'), 'utf8')
+    // Export's own eval/ must NOT be auto-read during runtime chat.
+    writeFileSync(join(forgeDir, 'eval', 'holdout.jsonl'), '{"bad":"should never auto-load"}\n', 'utf8')
+
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      const user = req.messages.at(-1)?.content?.[0]?.text || ''
+      if (sys.includes('保真度评审员')) {
+        return JSON.stringify({
+          stance: 5, decisionPath: 4, evaluationRule: 4, styleAndBoundary: 5,
+          missingRuleLayer: 'none', diagnosis: '准确',
+        })
+      }
+      if (user.includes('physics analogy')) {
+        // Must exclude same eventGroup memory card during holdout eval.
+        assert.equal(sys.includes('demo-2020-03-a1'), false)
+      }
+      return 'We know very little about fundamental physics yet.'
+    })
+
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+
+    const mounted = engine.registerTwin({ dir: forgeDir })
+    assert.equal(mounted.id, 'demo-person')
+    assert.equal(mounted.layout, 'forge')
+    assert.equal(mounted.meta.displayName, 'Demo Person')
+    assert.equal(mounted.validation.ok, true)
+    assert.equal(mounted.validation.cardCount, 1)
+
+    const idx = await engine.rebuildIndex({ id: 'demo-person' })
+    assert.equal(idx.count, 1)
+
+    const { turn } = await engine.chat({ id: 'demo-person', message: 'What do you think of our understanding of physics?' })
+    assert.equal(turn.recalled.length, 1)
+    assert.equal(turn.recalled[0].id, 'demo-2020-03-a1')
+
+    const holdoutUp = engine.uploadEval({
+      id: 'demo-person',
+      split: 'holdout',
+      content: JSON.stringify({
+        id: 'holdout-1',
+        event_date: '2020-03-26',
+        event_group: 'podcast:ep-01',
+        question: 'Describe your physics analogy.',
+        ground_truth: 'Like a dog understanding a human.',
+        is_boundary_negative: false,
+        rubric_focus: ['stance', 'evaluation'],
+      }),
+    })
+    assert.equal(holdoutUp.count, 1)
+
+    const ev = await engine.runEval({ id: 'demo-person', split: 'holdout' })
+    assert.deepEqual(ev.results[0].recalledIds, [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
