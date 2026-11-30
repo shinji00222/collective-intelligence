@@ -1599,6 +1599,20 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function handleToggleTranslate(checked) {
+        if (!selectedId || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          await call('/twin/settings', { id: selectedId, autoTranslate: Boolean(checked) })
+          setNotice(checked ? '已开启中英双向桥接（英文思考，中文译回）' : '已关闭中英双向桥接')
+          await loadState(selectedId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
       const builtinTabs = [
         { id: 'chat', label: '纯对话（零工具）' },
         { id: 'memory', label: '核心 BDE 与情景记忆' },
@@ -1660,6 +1674,16 @@ window.__ModuleLoader__.load({
               ),
             ),
             h('div', { className: 'dpm_actions' },
+              detail?.personaLanguage === 'en' && h(React.Fragment, null,
+                h(Tag, null, detail.meta?.autoTranslate !== false ? '中英桥接' : '直连英文'),
+                h('span', { className: 'dpm_label' }, '中英桥接'),
+                h(Switch, {
+                  checked: detail.meta?.autoTranslate !== false,
+                  label: '开启中英双向翻译桥接',
+                  disabled: busy,
+                  onChange: handleToggleTranslate,
+                }),
+              ),
               detail && h(Tag, null, detail.meta?.ragEnabled !== false ? 'RAG 已开' : 'RAG 已关'),
               detail && h('span', { className: 'dpm_label' }, '情景记忆 RAG'),
               detail && h(Switch, {
@@ -1691,18 +1715,22 @@ window.__ModuleLoader__.load({
                 ),
                 h('div', { className: 'dpm_chatLog' },
                   ...(detail.chatHistory || []).flatMap(turn => [
-                    h('div', { key: turn.id + '-u', className: 'dpm_bubbleUser' }, turn.user),
+                    h('div', { key: turn.id + '-u', className: 'dpm_bubbleUser' },
+                      h('div', null, turn.user),
+                      turn.userTranslated && h('div', { style: { fontSize: 11, opacity: 0.72, marginTop: 4 } }, `→ EN: ${turn.userTranslated}`),
+                    ),
                     h('div', { key: turn.id + '-a', className: 'dpm_bubbleTwin' },
                       h('div', null, turn.assistant),
+                      turn.assistantOriginal && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, `英文原声：${turn.assistantOriginal}`),
                       turn.ragEnabled === false
-                        ? h('div', { className: 'dpm_recallChips' }, '已关闭 RAG · 仅基于 B/D/E 核心认知作答')
+                        ? h('div', { className: 'dpm_recallChips' }, '已关闭 RAG · 仅基于核心认知作答')
                         : turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
                           h('span', null, '本轮联想记忆：'),
                           ...turn.recalled.map(r => h('span', {
                             key: r.id, className: 'dpm_recallChip',
                             title: r.evidence?.length ? r.evidence.join(' / ') : '',
                           }, `${r.eventDate || '未知年份'} · ${r.topic} (${r.score})`)),
-                        ) : h('div', { className: 'dpm_recallChips' }, '未触发特定情景记忆，基于 B/D/E 核心认知作答'),
+                        ) : h('div', { className: 'dpm_recallChips' }, '未触发特定情景记忆，基于核心认知作答'),
                     ),
                   ]),
                   !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '在独立数字孪生工作区中开始对话：系统会常驻注入 B/D/E 核心认知，并按当前话题动态联想 3–5 条真实记忆卡片（若开启 RAG），绝不调用任何外部工具。'),
@@ -1841,7 +1869,7 @@ window.__ModuleLoader__.load({
               tab === 'plugins' && h('div', { className: 'dpm_card' },
                 h('h2', { className: 'dpm_cardTitle' }, '数字孪生插件扩展点（TwinRegistry）'),
                 h('p', { className: 'dpm_hint' }, '后端可通过 ctx.inject([\'personaTwin\']) 注册自定义 Retriever / Composer / Evaluator / Optimizer 与 Hook；前端可通过 window.__DshDigitalTwin__.registerTab(...) 扩展工作台标签页。'),
-                ...['retrievers', 'composers', 'evaluators', 'optimizers'].map(kind => h('div', { key: kind, className: 'dpm_detailBox' },
+                ...['retrievers', 'composers', 'evaluators', 'optimizers', 'translators'].map(kind => h('div', { key: kind, className: 'dpm_detailBox' },
                   h('span', { className: 'dpm_label' }, kind),
                   ...(plugins?.[kind] || []).map(p => h('div', { key: p.id, className: 'dpm_meta' },
                     h('span', { className: 'dpm_mono' }, p.id),

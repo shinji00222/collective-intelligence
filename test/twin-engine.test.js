@@ -269,7 +269,7 @@ test('single-twin: per-persona ragEnabled toggle skips episodic recall in chat a
     assert.equal(offTurn.ragEnabled, false)
     assert.equal(offTurn.recalled.length, 0)
     const sysOff = llm.calls[0].messages[0].content[0].text
-    assert.match(sysOff, /情景记忆检索已关闭/)
+    assert.match(sysOff, /已关闭混合 RAG/)
     assert.equal(sysOff.includes('没必要被一家绑死'), false)
 
     engine.uploadEval({
@@ -484,8 +484,86 @@ test('single-twin: multi-turn chat avoids bare assistant messages that break DSH
     assert.equal(secondReqMsgs.some(m => m.role === 'assistant'), false)
     const secondUserText = secondReqMsgs.at(-1).content[0].text
     assert.match(secondUserText, /对方：hello/)
-    assert.match(secondUserText, /你：Hey\. What is on your mind\?/)
+    assert.match(secondUserText, /林工：Hey\. What is on your mind\?/)
     assert.match(secondUserText, /你好 你会讲中文吗/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('single-twin: English persona strips Chinese headers and runs bilingual translation bridge', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-bilingual-'))
+  try {
+    const forgeDir = join(root, 'elon-demo', '05-exports')
+    mkdirSync(join(forgeDir, 'memories'), { recursive: true })
+    writeFileSync(join(forgeDir, 'system_prompt_bde.md'), [
+      '# Elon Demo — 常驻核心认知层 (BDE)',
+      '',
+      '## B · Background（背景、底层信念与知识边界）',
+      '### 核心背景与信念',
+      '- Builds rockets and electric vehicles using first-principles physics thinking and rapid hardware iteration.',
+      '### 知识与兴趣边界（不懂或不关心的领域直接说不知道，禁止编造）',
+      '- Not a clinical doctor; defers medical specifics to specialists.',
+      '## D · Decision Procedure（思考起手式）',
+      '- Reduce problems to fundamental physical constraints and iterate fast.',
+      '## E · Evaluation（评估标尺）',
+      '- Prioritize multiplanetary survival and engineering progress over media praise.',
+      '## 底线约束',
+      '- 去 AI 腔',
+    ].join('\n'), 'utf8')
+    writeFileSync(join(forgeDir, 'memories', 'musk-2024-starship.md'), [
+      '---',
+      'id: "musk-2024-starship"',
+      'personaId: "elon-demo"',
+      'eventDate: "2024-06-06"',
+      'topic: ["Starship", "SpaceX"]',
+      'eventGroup: "spacex:starship-flight"',
+      '---',
+      '## 立场摘要',
+      'Failure in early Starship test flights is expected engineering data to iterate faster.',
+      '## 逐字原话 (evidence)',
+      '> Failure is an option here. If things are not failing, you are not innovating enough.',
+    ].join('\n'), 'utf8')
+
+    const personaPromptsSeen = []
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      const usr = req.messages.at(-1)?.content?.[0]?.text || ''
+      if (sys.includes('precise bilingual translator')) {
+        return usr.includes('星舰') ? 'Why keep launching Starship if rockets keep exploding?' : 'What about Mars?'
+      }
+      if (sys.includes('高精度口语翻译器')) {
+        return usr.includes('bottlenecks') ? '失败本来就是选项之一，不然说明迭代不够快。' : '去火星。'
+      }
+      personaPromptsSeen.push({ sys, usr })
+      return 'Failure is an option. Every flight gives us real hardware data to fix bottlenecks.'
+    })
+
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    engine.registerTwin({ dir: forgeDir })
+
+    const r1 = await engine.chat({ id: 'elon-demo', message: '星舰老炸为什么还要一直试飞？' })
+    assert.equal(r1.turn.translated, true)
+    assert.equal(r1.turn.userTranslated, 'Why keep launching Starship if rockets keep exploding?')
+    assert.equal(r1.turn.assistantOriginal, 'Failure is an option. Every flight gives us real hardware data to fix bottlenecks.')
+    assert.equal(r1.turn.assistant, '失败本来就是选项之一，不然说明迭代不够快。')
+    assert.equal(r1.turn.recalled.length, 1)
+    assert.equal(r1.turn.recalled[0].id, 'musk-2024-starship')
+
+    // Verify ZERO Chinese characters leaked into the English persona's system or user prompt, and quote isn't duplicated.
+    assert.equal(/[\u4e00-\u9fff]/.test(personaPromptsSeen[0].sys), false)
+    assert.equal(/[\u4e00-\u9fff]/.test(personaPromptsSeen[0].usr), false)
+    assert.equal(personaPromptsSeen[0].sys.split('If things are not failing').length - 1, 1)
+
+    // Turn 2: history fed to Elon Demo must use turn 1's English query & English original reply!
+    await engine.chat({ id: 'elon-demo', message: '那火星呢？' })
+    assert.equal(/[\u4e00-\u9fff]/.test(personaPromptsSeen[1].usr), false)
+    assert.match(personaPromptsSeen[1].usr, /Why keep launching Starship/)
+    assert.match(personaPromptsSeen[1].usr, /Failure is an option/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

@@ -1,6 +1,6 @@
 {
   "name": "dsh-persona-twin",
-  "version": "0.2.0-preview.26",
+  "version": "0.2.0-preview.27",
   "type": "module",
   "publishConfig": {
     "access": "public"
@@ -46,6 +46,7 @@
     "lib/twin/retriever.js",
     "lib/twin/composer.js",
     "lib/twin/calibrator.js",
+    "lib/twin/translator.js",
     "lib/twin/engine.js",
     "locale",
     "docs/research.md",
@@ -59,7 +60,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "check": "node --check index.js && node --check client.js && node --check lib/store.js && node --check lib/local-memory.js && node --check lib/extract.js && node --check lib/web.js && node --check lib/history.js && node --check lib/simulation.js && node --check lib/twin/registry.js && node --check lib/twin/storage.js && node --check lib/twin/retriever.js && node --check lib/twin/composer.js && node --check lib/twin/calibrator.js && node --check lib/twin/engine.js && node --check scripts/pack-with-tobs.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/store.js && node --check lib/local-memory.js && node --check lib/extract.js && node --check lib/web.js && node --check lib/history.js && node --check lib/simulation.js && node --check lib/twin/registry.js && node --check lib/twin/storage.js && node --check lib/twin/retriever.js && node --check lib/twin/composer.js && node --check lib/twin/calibrator.js && node --check lib/twin/translator.js && node --check lib/twin/engine.js && node --check scripts/pack-with-tobs.mjs",
     "test": "node --test",
     "pack:tobs": "node scripts/pack-with-tobs.mjs"
   },
