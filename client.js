@@ -3,6 +3,8 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const { createElement: h, useEffect, useId, useState } = React
+    const ReactDOM = (() => { try { return require('react-dom') } catch { return null } })()
+    const createPortal = ReactDOM?.createPortal
     const primitives = require('@deepseek-ai/dsh-client-ui-primitives')
     const { Button, Menu, Modal, Input } = primitives
     const Switch = primitives.Switch ?? (({ checked, label, disabled, onChange }) =>
@@ -103,27 +105,37 @@ window.__ModuleLoader__.load({
 .dpm_empty{margin:0;padding:20px 12px;text-align:center;font-size:13px;color:var(--dsw-alias-label-tertiary);border-radius:12px;border:0.5px dashed var(--dsw-alias-border-l3)}
 .dpm_pickerBtn{max-width:clamp(80px, 16vw, 168px);padding:0 10px;border-radius:18px}
 .dpm_select{box-sizing:border-box;height:36px;padding:0 10px;border-radius:8px;border:0.5px solid var(--dsw-alias-border-l4);background:var(--dsw-specific-input-major, var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none}
-.dpm_twinShell{box-sizing:border-box;width:100%;height:100%;overflow:auto;padding:14px 16px;color:var(--dsw-alias-label-primary);container-type:inline-size;container-name:twin-shell}
-.dpm_twinHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-bottom:12px;margin-bottom:12px;border-bottom:0.5px solid var(--dsw-alias-border-l2);max-width:1120px}
-.dpm_twinTitle{margin:0;font-size:17px;line-height:1.35;font-weight:600}
-.dpm_twinLayout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;max-width:1120px}
-.dpm_twinRoster{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
-.dpm_twinChip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:0.5px solid var(--dsw-alias-border-l3);border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:inherit;font:inherit;font-size:12px;line-height:18px;cursor:pointer;max-width:100%;box-sizing:border-box}
-.dpm_twinChip span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dpm_twinChip:hover,.dpm_twinChip[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-state-business-primary)}
-@container twin-shell (min-width:720px){
-  .dpm_twinShell{padding:24px 32px}
-  .dpm_twinTitle{font-size:20px}
-  .dpm_twinLayout{grid-template-columns:200px minmax(0,1fr);gap:20px}
-  .dpm_twinRoster{display:grid;grid-template-columns:minmax(0,1fr)}
-  .dpm_twinChip{justify-content:flex-start;width:100%;padding:8px 10px;font-size:13px}
+.dpm_studioOverlay{position:absolute;z-index:30;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1, #15161a);border:0.5px solid var(--dsw-alias-border-l3);border-radius:10px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.35)}
+.dpm_studioInline{box-sizing:border-box;width:100%;height:100%;display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1, transparent);overflow:hidden}
+.dpm_studio{box-sizing:border-box;width:100%;height:100%;min-height:0;display:grid;grid-template-columns:252px minmax(0,1fr);color:var(--dsw-alias-label-primary);container-type:inline-size;container-name:twin-studio}
+.dpm_studioSide{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;padding:16px 14px;border-right:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);overflow:auto}
+.dpm_studioBrand{display:grid;gap:6px}
+.dpm_studioTitle{margin:0;font-size:18px;line-height:1.3;font-weight:600;display:flex;align-items:center;gap:8px}
+.dpm_studioRoster{display:grid;gap:6px;align-content:start;flex:1 1 auto;min-height:0;overflow:auto}
+.dpm_studioPerson{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-radius:10px;border:0.5px solid transparent;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer;text-align:left;width:100%;box-sizing:border-box}
+.dpm_studioPerson:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dpm_studioPerson[aria-pressed=true]{background:var(--dsw-alias-bg-layer-3);border-color:var(--dsw-alias-state-business-primary)}
+.dpm_studioPersonMain{display:grid;gap:2px;min-width:0;flex:1}
+.dpm_studioPersonName{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dpm_studioPersonMeta{font-size:11px;color:var(--dsw-alias-label-tertiary)}
+.dpm_studioMain{box-sizing:border-box;display:flex;flex-direction:column;height:100%;min-width:0;min-height:0;overflow:hidden}
+.dpm_studioTop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px;border-bottom:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);flex-shrink:0}
+.dpm_studioTopLeft{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+.dpm_studioBody{flex:1 1 auto;min-height:0;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.dpm_chatPane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px}
+.dpm_chatLog{flex:1 1 auto;min-height:180px;display:flex;flex-direction:column;gap:12px;overflow:auto;padding:16px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2)}
+.dpm_chatComposer{display:grid;gap:8px;flex-shrink:0}
+.dpm_memSplit{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+@container twin-studio (max-width:740px){
+  .dpm_studio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .dpm_studioSide{height:auto;max-height:170px;border-right:0;border-bottom:0.5px solid var(--dsw-alias-border-l2)}
+  .dpm_memSplit{grid-template-columns:minmax(0,1fr)}
 }
-.dpm_tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:0.5px solid var(--dsw-alias-border-l2);padding-bottom:10px}
+.dpm_tabs{display:flex;gap:4px;flex-wrap:wrap}
 .dpm_tabBtn{padding:6px 12px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
 .dpm_tabBtn:hover,.dpm_tabBtn[aria-selected=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dpm_chatLog{display:grid;gap:12px;max-height:460px;overflow:auto;padding:12px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2)}
-.dpm_bubbleUser{justify-self:end;max-width:82%;padding:10px 14px;border-radius:14px;background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary);white-space:pre-wrap;font-size:13px;line-height:20px}
-.dpm_bubbleTwin{justify-self:start;max-width:88%;display:grid;gap:8px;padding:12px 14px;border-radius:14px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-3);white-space:pre-wrap;font-size:13px;line-height:21px}
+.dpm_bubbleUser{align-self:flex-end;max-width:78%;padding:10px 14px;border-radius:14px;background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary);white-space:pre-wrap;font-size:13px;line-height:20px}
+.dpm_bubbleTwin{align-self:flex-start;max-width:84%;display:grid;gap:8px;padding:12px 14px;border-radius:14px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-3);white-space:pre-wrap;font-size:13px;line-height:21px}
 .dpm_recallChips{display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:0.5px dashed var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-tertiary)}
 .dpm_recallChip{padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-module-platform)}
 .dpm_scoreGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
@@ -1345,7 +1357,7 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M14.5 19c.4-2.2 1.8-3.5 3.7-3.5 1.1 0 2 .5 2.5 1.4' }))
     }
 
-    function DigitalTwinWorkspace() {
+    function DigitalTwinWorkspace({ dockPanels = null, panelId = '' } = {}) {
       const [twins, setTwins] = useState([])
       const [plugins, setPlugins] = useState(null)
       const [selectedId, setSelectedId] = useState('')
@@ -1355,6 +1367,9 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
       const [notice, setNotice] = useState('')
+      const [isDockOpen, setIsDockOpen] = useState(() => (dockPanels && panelId ? dockPanels.isOpen(panelId) : true))
+      const [dockHost, setDockHost] = useState(null)
+      const [overlayBounds, setOverlayBounds] = useState({ left: 60, right: 6, top: 6, bottom: 6 })
 
       // Mount / create modal state
       const [mountOpen, setMountOpen] = useState(false)
@@ -1376,6 +1391,59 @@ window.__ModuleLoader__.load({
       const evalFileRef = React.useRef(null)
 
       useEffect(() => twinTabRegistry.subscribe(() => setExtTabs([...twinTabRegistry.tabs])), [])
+
+      useEffect(() => {
+        if (!dockPanels || !panelId) return
+        const sync = () => setIsDockOpen(dockPanels.isOpen(panelId))
+        sync()
+        return dockPanels.subscribe(sync)
+      }, [dockPanels, panelId])
+
+      useEffect(() => {
+        if (!dockPanels || !panelId || typeof document === 'undefined') return
+        if (!isDockOpen) {
+          setDockHost(null)
+          return
+        }
+        const updateBounds = () => {
+          const dockEl = document.querySelector('.bh-dock[data-workspace-dock]') || document.querySelector('.bh-dock')
+          if (!dockEl) return
+          setDockHost(dockEl)
+          const railEl = dockEl.querySelector('.bh-workspace-rail')
+          const dockRect = dockEl.getBoundingClientRect()
+          if (!railEl || dockRect.width <= 0) {
+            setOverlayBounds({ left: 6, right: 6, top: 6, bottom: 6 })
+            return
+          }
+          const railRect = railEl.getBoundingClientRect()
+          const railCenter = railRect.left + railRect.width / 2
+          const dockCenter = dockRect.left + dockRect.width / 2
+          if (railCenter <= dockCenter) {
+            setOverlayBounds({
+              left: Math.max(6, Math.ceil(railRect.right - dockRect.left) + 6),
+              right: 6,
+              top: 6,
+              bottom: 6,
+            })
+          } else {
+            setOverlayBounds({
+              left: 6,
+              right: Math.max(6, Math.ceil(dockRect.right - railRect.left) + 6),
+              top: 6,
+              bottom: 6,
+            })
+          }
+        }
+        updateBounds()
+        const dockEl = document.querySelector('.bh-dock[data-workspace-dock]') || document.querySelector('.bh-dock')
+        const ro = typeof ResizeObserver === 'function' && dockEl ? new ResizeObserver(updateBounds) : null
+        if (ro && dockEl) ro.observe(dockEl)
+        window.addEventListener('resize', updateBounds)
+        return () => {
+          ro?.disconnect()
+          window.removeEventListener('resize', updateBounds)
+        }
+      }, [dockPanels, panelId, isDockOpen])
 
       async function loadState(preferId) {
         setError('')
@@ -1540,227 +1608,253 @@ window.__ModuleLoader__.load({
       const allTabs = [...builtinTabs, ...extTabs]
       const activeExtTab = extTabs.find(item => item.id === tab)
 
-      return h('div', { className: 'dpm_twinShell' },
-        h('div', { className: 'dpm_twinHeader' },
-          h('div', { className: 'dpm_toolbarLeft' },
-            h('h1', { className: 'dpm_twinTitle' }, '数字孪生'),
-            h(Tag, null, '零工具纯聊 · 混合 RAG · 无梯度校准'),
+      const studioContent = h('div', { className: 'dpm_studio' },
+        h('aside', { className: 'dpm_studioSide' },
+          h('div', { className: 'dpm_studioBrand' },
+            h('h1', { className: 'dpm_studioTitle' },
+              h(IconDigitalTwin, { size: 20 }),
+              h('span', null, '数字孪生'),
+            ),
+            h('p', { className: 'dpm_hint' }, '独立纯聊工作区 · 零工具 · 混合 RAG · 无梯度校准'),
+            h('div', { className: 'dpm_actions' },
+              h(Button, { size: 'sm', variant: 'primary', onClick: () => setMountOpen(true), disabled: busy }, '挂载 / 新建人格'),
+              h(Button, { size: 'sm', variant: 'outline', onClick: () => loadState(selectedId), disabled: busy }, '刷新'),
+            ),
           ),
-          h('div', { className: 'dpm_actions' },
-            h(Button, { size: 'sm', variant: 'primary', onClick: () => setMountOpen(true), disabled: busy }, '挂载 / 新建人格目录'),
-            h(Button, { size: 'sm', variant: 'outline', onClick: () => loadState(selectedId), disabled: busy }, '刷新'),
-          ),
-        ),
-        error && h('p', { className: 'dpm_error', style: { marginBottom: 12 } }, error),
-        notice && h('p', { className: 'dpm_notice', style: { marginBottom: 12, maxWidth: 1120 } }, notice),
-        h('div', { className: 'dpm_twinLayout' },
-          h('nav', { className: 'dpm_twinRoster', 'aria-label': '数字孪生列表' },
-            ...twins.map(item => h('button', {
-              key: item.id, type: 'button', className: 'dpm_twinChip',
+          h('nav', { className: 'dpm_studioRoster', 'aria-label': '数字孪生列表' },
+            ...twins.map(item => h('div', {
+              key: item.id, role: 'button', tabIndex: 0, className: 'dpm_studioPerson',
               'aria-pressed': selectedId === item.id,
               onClick: () => { setSelectedId(item.id); void loadDetail(item.id) },
-            }, h(IconDigitalTwin, { size: 15 }), h('span', null, `${item.displayName} (v${item.revision})${item.ragEnabled === false ? ' · 无RAG' : ''}`))),
-            !twins.length && h('p', { className: 'dpm_hint' }, '尚未挂载任何个人数字孪生目录'),
-          ),
-          detail ? h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
-            h('div', { className: 'dpm_tabs', role: 'tablist' },
-              ...allTabs.map(item => h('button', {
-                key: item.id, type: 'button', role: 'tab', className: 'dpm_tabBtn',
-                'aria-selected': tab === item.id,
-                onClick: () => setTab(item.id),
-              }, item.label)),
+              onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(item.id); void loadDetail(item.id) } },
+            },
+            h('div', { className: 'dpm_studioPersonMain' },
+              h('span', { className: 'dpm_studioPersonName' }, item.displayName),
+              h('span', { className: 'dpm_studioPersonMeta' }, `v${item.revision} · ${item.ragEnabled === false ? '无 RAG' : '混合 RAG'}`),
             ),
-            tab === 'chat' && h('div', { className: 'dpm_card' },
-              h('div', { className: 'dpm_cardHeader' },
-                h('h2', { className: 'dpm_cardTitle' }, `${detail.meta.displayName} · 零工具纯对话`),
-                h('div', { className: 'dpm_actions' },
-                  h(Tag, null, detail.meta?.ragEnabled !== false ? 'RAG 已开' : 'RAG 已关'),
-                  h('span', { className: 'dpm_label' }, '开启情景记忆 RAG'),
-                  h(Switch, {
-                    checked: detail.meta?.ragEnabled !== false,
-                    label: '开启情景记忆 RAG',
-                    disabled: busy,
-                    onChange: handleToggleRag,
-                  }),
+            h(Button, {
+              size: 'sm', variant: 'ghost', disabled: busy, title: '移除挂载（不删除本地文件）',
+              onClick: async e => {
+                e.stopPropagation()
+                setBusy(true)
+                try {
+                  await call('/twin/unregister', { id: item.id })
+                  setNotice(`已移除挂载「${item.displayName}」（本地文件保留未删）`)
+                  await loadState(selectedId === item.id ? '' : selectedId)
+                } catch (err) { setError(err.message) } finally { setBusy(false) }
+              },
+            }, '×'))),
+            !twins.length && h('p', { className: 'dpm_empty' }, '尚未挂载任何个人数字孪生目录'),
+          ),
+        ),
+        h('main', { className: 'dpm_studioMain' },
+          h('header', { className: 'dpm_studioTop' },
+            h('div', { className: 'dpm_studioTopLeft' },
+              detail && h('strong', { style: { fontSize: 15 } }, detail.meta.displayName),
+              detail && h('div', { className: 'dpm_tabs', role: 'tablist' },
+                ...allTabs.map(item => h('button', {
+                  key: item.id, type: 'button', role: 'tab', className: 'dpm_tabBtn',
+                  'aria-selected': tab === item.id,
+                  onClick: () => setTab(item.id),
+                }, item.label)),
+              ),
+            ),
+            h('div', { className: 'dpm_actions' },
+              detail && h(Tag, null, detail.meta?.ragEnabled !== false ? 'RAG 已开' : 'RAG 已关'),
+              detail && h('span', { className: 'dpm_label' }, '情景记忆 RAG'),
+              detail && h(Switch, {
+                checked: detail.meta?.ragEnabled !== false,
+                label: '开启情景记忆 RAG',
+                disabled: busy,
+                onChange: handleToggleRag,
+              }),
+              dockPanels && panelId && h(Button, {
+                size: 'sm', variant: 'outline',
+                onClick: () => {
+                  dockPanels.close(panelId)
+                  dockPanels.open('bh:channels')
+                },
+              }, '返回 Bot 对话'),
+            ),
+          ),
+          h('div', { className: 'dpm_studioBody' },
+            error && h('p', { className: 'dpm_error' }, error),
+            notice && h('p', { className: 'dpm_notice' }, notice),
+            detail ? h(React.Fragment, null,
+              tab === 'chat' && h('div', { className: 'dpm_chatPane' },
+                h('div', { className: 'dpm_cardHeader' },
+                  h('span', { className: 'dpm_hint' }, `${detail.meta.displayName}（v${detail.meta.revision}）· 纯文本零工具对话 · 共 ${detail.totalCards ?? detail.cards?.length ?? 0} 张记忆卡片`),
                   h(Button, {
                     size: 'sm', variant: 'outline', disabled: busy,
                     onClick: async () => { await call('/twin/chat/clear', { id: selectedId }); await loadDetail(selectedId) },
                   }, '清空对话'),
                 ),
-              ),
-              h('div', { className: 'dpm_chatLog' },
-                ...(detail.chatHistory || []).flatMap(turn => [
-                  h('div', { key: turn.id + '-u', className: 'dpm_bubbleUser' }, turn.user),
-                  h('div', { key: turn.id + '-a', className: 'dpm_bubbleTwin' },
-                    h('div', null, turn.assistant),
-                    turn.ragEnabled === false
-                      ? h('div', { className: 'dpm_recallChips' }, '已关闭 RAG · 仅基于 B/D/E 核心认知作答')
-                      : turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
-                        h('span', null, '本轮联想记忆：'),
-                        ...turn.recalled.map(r => h('span', { key: r.id, className: 'dpm_recallChip' },
-                          `${r.eventDate || '未知年份'} · ${r.topic} (${r.score})`)),
-                      ) : h('div', { className: 'dpm_recallChips' }, '未触发特定情景记忆，基于 B/D/E 核心认知作答'),
-                  ),
-                ]),
-                !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '发一句话试试：系统会常驻注入 core/bde.md，并按当前话题动态联想 3–5 条情景记忆，绝不调用外部工具。'),
-              ),
-              h('div', { className: 'dpm_field' },
-                h('textarea', {
-                  className: 'dpm_textarea', value: chatInput, disabled: busy,
-                  placeholder: '输入话题或追问（Ctrl+Enter 发送）…',
-                  onChange: e => setChatInput(e.target.value),
-                  onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void handleSendChat() },
-                }),
-                h('div', { className: 'dpm_actions' },
-                  h(Button, { size: 'sm', variant: 'primary', disabled: busy || !chatInput.trim(), onClick: handleSendChat }, busy ? '思考中…' : '发送'),
+                h('div', { className: 'dpm_chatLog' },
+                  ...(detail.chatHistory || []).flatMap(turn => [
+                    h('div', { key: turn.id + '-u', className: 'dpm_bubbleUser' }, turn.user),
+                    h('div', { key: turn.id + '-a', className: 'dpm_bubbleTwin' },
+                      h('div', null, turn.assistant),
+                      turn.ragEnabled === false
+                        ? h('div', { className: 'dpm_recallChips' }, '已关闭 RAG · 仅基于 B/D/E 核心认知作答')
+                        : turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
+                          h('span', null, '本轮联想记忆：'),
+                          ...turn.recalled.map(r => h('span', {
+                            key: r.id, className: 'dpm_recallChip',
+                            title: r.evidence?.length ? r.evidence.join(' / ') : '',
+                          }, `${r.eventDate || '未知年份'} · ${r.topic} (${r.score})`)),
+                        ) : h('div', { className: 'dpm_recallChips' }, '未触发特定情景记忆，基于 B/D/E 核心认知作答'),
+                    ),
+                  ]),
+                  !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '在独立数字孪生工作区中开始对话：系统会常驻注入 B/D/E 核心认知，并按当前话题动态联想 3–5 条真实记忆卡片（若开启 RAG），绝不调用任何外部工具。'),
                 ),
-              ),
-            ),
-            tab === 'memory' && h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
-              h('div', { className: 'dpm_card' },
-                h('div', { className: 'dpm_cardHeader' },
-                  h('h2', { className: 'dpm_cardTitle' }, `常驻核心认知 core/bde.md（当前 v${detail.meta.revision}）`),
-                  h('span', { className: 'dpm_mono' }, detail.dir),
-                ),
-                h('textarea', {
-                  className: 'dpm_textarea', style: { minHeight: 220 }, value: bdeDraft,
-                  onChange: e => setBdeDraft(e.target.value),
-                }),
-                h('div', { className: 'dpm_actions' },
-                  h(Button, { size: 'sm', variant: 'primary', disabled: busy, onClick: handleSaveBde }, '保存新版本（自动归档历史）'),
-                ),
-                detail.history?.length > 0 && h('div', { className: 'dpm_list' },
-                  h('span', { className: 'dpm_label' }, '历史快照回滚（core/history/）'),
-                  ...detail.history.slice(0, 6).map(hist => h('div', { key: hist.file, className: 'dpm_sourceRow' },
-                    h('span', { className: 'dpm_mono' }, hist.file),
-                    h(Button, {
-                      size: 'sm', variant: 'outline', disabled: busy,
-                      onClick: async () => {
-                        setBusy(true)
-                        try { await call('/twin/bde/rollback', { id: selectedId, file: hist.file }); await loadDetail(selectedId) }
-                        catch (err) { setError(err.message) } finally { setBusy(false) }
-                      },
-                    }, '回滚到此版本'),
-                  )),
-                ),
-              ),
-              h('div', { className: 'dpm_card' },
-                h('div', { className: 'dpm_cardHeader' },
-                  h('h2', { className: 'dpm_cardTitle' }, `情景记忆卡片（共 ${detail.totalCards ?? detail.cards?.length ?? 0} 条）`),
+                h('div', { className: 'dpm_chatComposer' },
+                  h('textarea', {
+                    className: 'dpm_textarea', value: chatInput, disabled: busy,
+                    placeholder: `向「${detail.meta.displayName}」提问或追问（Ctrl+Enter 发送）…`,
+                    onChange: e => setChatInput(e.target.value),
+                    onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void handleSendChat() },
+                  }),
                   h('div', { className: 'dpm_actions' },
-                    h(Tag, null, detail.meta?.ragEnabled !== false ? 'RAG 已开' : 'RAG 已关'),
-                    h('span', { className: 'dpm_label' }, '开启情景记忆 RAG'),
-                    h(Switch, {
-                      checked: detail.meta?.ragEnabled !== false,
-                      label: '开启情景记忆 RAG',
-                      disabled: busy,
-                      onChange: handleToggleRag,
-                    }),
+                    h(Button, { size: 'sm', variant: 'primary', disabled: busy || !chatInput.trim(), onClick: handleSendChat }, busy ? '思考中…' : '发送消息'),
+                  ),
+                ),
+              ),
+              tab === 'memory' && h('div', { className: 'dpm_memSplit' },
+                h('div', { className: 'dpm_card' },
+                  h('div', { className: 'dpm_cardHeader' },
+                    h('h2', { className: 'dpm_cardTitle' }, `常驻核心认知 BDE（当前 v${detail.meta.revision}）`),
+                  ),
+                  h('span', { className: 'dpm_mono' }, detail.dir),
+                  h('textarea', {
+                    className: 'dpm_textarea', style: { minHeight: 320 }, value: bdeDraft,
+                    onChange: e => setBdeDraft(e.target.value),
+                  }),
+                  h('div', { className: 'dpm_actions' },
+                    h(Button, { size: 'sm', variant: 'primary', disabled: busy, onClick: handleSaveBde }, '保存新版本（自动归档历史）'),
+                  ),
+                  detail.history?.length > 0 && h('div', { className: 'dpm_list' },
+                    h('span', { className: 'dpm_label' }, '历史快照回滚（core/history/）'),
+                    ...detail.history.slice(0, 6).map(hist => h('div', { key: hist.file, className: 'dpm_sourceRow' },
+                      h('span', { className: 'dpm_mono' }, hist.file),
+                      h(Button, {
+                        size: 'sm', variant: 'outline', disabled: busy,
+                        onClick: async () => {
+                          setBusy(true)
+                          try { await call('/twin/bde/rollback', { id: selectedId, file: hist.file }); await loadDetail(selectedId) }
+                          catch (err) { setError(err.message) } finally { setBusy(false) }
+                        },
+                      }, '回滚到此版本'),
+                    )),
+                  ),
+                ),
+                h('div', { className: 'dpm_card' },
+                  h('div', { className: 'dpm_cardHeader' },
+                    h('h2', { className: 'dpm_cardTitle' }, `情景记忆卡片（共 ${detail.totalCards ?? detail.cards?.length ?? 0} 条）`),
                     h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: handleRebuildIndex }, '重建混合 RAG 索引'),
                   ),
-                ),
-                h('div', { className: 'dpm_scoreGrid' },
-                  h(Input, { value: embEndpoint, placeholder: '可选：Embedding API Endpoint', onChange: v => setEmbEndpoint(typeof v === 'string' ? v : v.target.value) }),
-                  h(Input, { value: embModel, placeholder: '可选：Embedding Model', onChange: v => setEmbModel(typeof v === 'string' ? v : v.target.value) }),
-                  h(Input, { value: embKey, placeholder: '可选：API Key', onChange: v => setEmbKey(typeof v === 'string' ? v : v.target.value) }),
-                ),
-                (detail.totalCards ?? 0) > (detail.cards?.length ?? 0) && h('p', { className: 'dpm_hint' }, `当前共 ${detail.totalCards} 张记忆卡片，下方仅预览前 ${detail.cards.length} 条；对话与评测时会全量参与混合 RAG 检索。`),
-                h('div', { className: 'dpm_list' },
-                  ...(detail.cards || []).map(card => h('div', { key: card.id, className: 'dpm_detailBox' },
-                    h('div', { className: 'dpm_itemTop' },
-                      h('span', { className: 'dpm_itemTitle' }, `${card.eventDate || '缺年份'} · ${card.topic} (${card.file})`),
-                      card.warnings?.length > 0 && h(Tag, null, card.warnings.join('；')),
-                    ),
-                    card.evidence?.length > 0 && h('p', { className: 'dpm_hint' }, '原话：' + card.evidence.join(' / ')),
-                  )),
-                  !(detail.cards || []).length && h('p', { className: 'dpm_empty' }, '请按规范将带 eventDate 与逐字 evidence 的 .md 卡片放入 episodic/ 或 memories/ 目录后点击刷新。'),
-                ),
-              ),
-            ),
-            tab === 'calibrate' && h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
-              h('div', { className: 'dpm_card' },
-                h('h2', { className: 'dpm_cardTitle' }, '随时上传 / 更新测试集（与人格目录完全解耦）'),
-                h('div', { className: 'dpm_meta' },
-                  h('span', null, `当前 train.jsonl：${detail.evalStats?.trainCount || 0} 题`),
-                  h('span', null, `当前 holdout.jsonl：${detail.evalStats?.holdoutCount || 0} 题`),
-                ),
-                h('div', { className: 'dpm_actions' },
-                  h('select', { className: 'dpm_select', value: evalSplit, onChange: e => setEvalSplit(e.target.value) },
-                    h('option', { value: 'train' }, '练习集 (train.jsonl)'),
-                    h('option', { value: 'holdout' }, '盲测集 (holdout.jsonl)'),
+                  h('div', { className: 'dpm_scoreGrid' },
+                    h(Input, { value: embEndpoint, placeholder: '可选：Embedding API Endpoint', onChange: v => setEmbEndpoint(typeof v === 'string' ? v : v.target.value) }),
+                    h(Input, { value: embModel, placeholder: '可选：Embedding Model', onChange: v => setEmbModel(typeof v === 'string' ? v : v.target.value) }),
+                    h(Input, { value: embKey, placeholder: '可选：API Key', onChange: v => setEmbKey(typeof v === 'string' ? v : v.target.value) }),
                   ),
-                  h('input', {
-                    ref: evalFileRef,
-                    type: 'file',
-                    accept: '.jsonl,.json,.txt',
-                    style: { display: 'none' },
-                    onChange: async e => {
-                      const file = e.target.files?.[0]
-                      if (!file) return
-                      const text = await file.text()
-                      setEvalJsonl(text)
-                      setNotice(`已读取本地文件 ${file.name}，点击「上传并覆盖该集」即可生效`)
-                      e.target.value = ''
-                    },
+                  (detail.totalCards ?? 0) > (detail.cards?.length ?? 0) && h('p', { className: 'dpm_hint' }, `当前共 ${detail.totalCards} 张记忆卡片，下方仅预览前 ${detail.cards.length} 条；对话与评测时会全量参与混合 RAG 检索。`),
+                  h('div', { className: 'dpm_list' },
+                    ...(detail.cards || []).map(card => h('div', { key: card.id, className: 'dpm_detailBox' },
+                      h('div', { className: 'dpm_itemTop' },
+                        h('span', { className: 'dpm_itemTitle' }, `${card.eventDate || '缺年份'} · ${card.topic} (${card.file})`),
+                        card.warnings?.length > 0 && h(Tag, null, card.warnings.join('；')),
+                      ),
+                      card.evidence?.length > 0 && h('p', { className: 'dpm_hint' }, '原话：' + card.evidence.join(' / ')),
+                    )),
+                    !(detail.cards || []).length && h('p', { className: 'dpm_empty' }, '请按规范将带 eventDate 与逐字 evidence 的 .md 卡片放入 episodic/ 或 memories/ 目录后点击刷新。'),
+                  ),
+                ),
+              ),
+              tab === 'calibrate' && h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
+                h('div', { className: 'dpm_card' },
+                  h('h2', { className: 'dpm_cardTitle' }, '随时上传 / 更新测试集（与人格目录完全解耦）'),
+                  h('div', { className: 'dpm_meta' },
+                    h('span', null, `当前 train.jsonl：${detail.evalStats?.trainCount || 0} 题`),
+                    h('span', null, `当前 holdout.jsonl：${detail.evalStats?.holdoutCount || 0} 题`),
+                  ),
+                  h('div', { className: 'dpm_actions' },
+                    h('select', { className: 'dpm_select', value: evalSplit, onChange: e => setEvalSplit(e.target.value) },
+                      h('option', { value: 'train' }, '练习集 (train.jsonl)'),
+                      h('option', { value: 'holdout' }, '盲测集 (holdout.jsonl)'),
+                    ),
+                    h('input', {
+                      ref: evalFileRef,
+                      type: 'file',
+                      accept: '.jsonl,.json,.txt',
+                      style: { display: 'none' },
+                      onChange: async e => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        const text = await file.text()
+                        setEvalJsonl(text)
+                        setNotice(`已读取本地文件 ${file.name}，点击「上传并覆盖该集」即可生效`)
+                        e.target.value = ''
+                      },
+                    }),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: () => evalFileRef.current?.click() }, '选择本地 .jsonl 文件'),
+                    h(Button, { size: 'sm', variant: 'primary', disabled: busy || !evalJsonl.trim(), onClick: handleUploadEval }, '上传并覆盖该集'),
+                  ),
+                  h('textarea', {
+                    className: 'dpm_textarea', value: evalJsonl,
+                    placeholder: '选择本地 .jsonl 文件或直接粘贴内容（兼容 referenceAnswer 与 bde-persona-forge 的 ground_truth / event_date / event_group）…',
+                    onChange: e => setEvalJsonl(e.target.value),
                   }),
-                  h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: () => evalFileRef.current?.click() }, '选择本地 .jsonl 文件'),
-                  h(Button, { size: 'sm', variant: 'primary', disabled: busy || !evalJsonl.trim(), onClick: handleUploadEval }, '上传并覆盖该集'),
                 ),
-                h('textarea', {
-                  className: 'dpm_textarea', value: evalJsonl,
-                  placeholder: '选择本地 .jsonl 文件或直接粘贴内容（兼容 referenceAnswer 与 bde-persona-forge 的 ground_truth / event_date / event_group）…',
-                  onChange: e => setEvalJsonl(e.target.value),
-                }),
+                h('div', { className: 'dpm_card' },
+                  h('h2', { className: 'dpm_cardTitle' }, '无梯度学习与 holdout 门禁校准'),
+                  h('div', { className: 'dpm_actions' },
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || !detail.evalStats?.holdoutCount, onClick: () => handleRunEval('holdout') }, '跑 holdout 基线分'),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || !detail.evalStats?.trainCount, onClick: () => handleRunEval('train') }, '跑 train 诊断'),
+                    h(Button, {
+                      size: 'sm', variant: 'primary',
+                      disabled: busy || !detail.evalStats?.trainCount || !detail.evalStats?.holdoutCount,
+                      onClick: handleCalibrate,
+                    }, busy ? '校准运行中…' : '启动无梯度自动校准（最多 3 轮）'),
+                  ),
+                  h('div', { className: 'dpm_list' },
+                    ...(detail.runs || []).map(run => h('div', { key: run.id, className: 'dpm_detailBox' },
+                      h('div', { className: 'dpm_itemTop' },
+                        h('span', { className: 'dpm_itemTitle' }, `${run.kind === 'calibration' ? '自动校准' : `评测 (${run.split})`} · ${run.id}`),
+                        h(Tag, null, `rev-${run.revision}`),
+                      ),
+                      run.summary && h('div', { className: 'dpm_meta' },
+                        h('span', null, `总分 ${run.summary.avgTotal}/20`),
+                        h('span', null, `立场 ${run.summary.avgDims?.stance}`),
+                        h('span', null, `D路径 ${run.summary.avgDims?.decisionPath}`),
+                        h('span', null, `E底线 ${run.summary.avgDims?.evaluationRule}`),
+                        h('span', null, `风格边界 ${run.summary.avgDims?.styleAndBoundary}`),
+                      ),
+                      run.rounds?.length > 0 && h('div', { className: 'dpm_list' },
+                        ...run.rounds.map((rd, idx) => h('p', { key: idx, className: 'dpm_hint' },
+                          `第 ${rd.round} 轮 [${rd.status}]：${rd.gate?.reason || rd.reason || ''}${rd.proposal?.summary ? ' | 补丁：' + rd.proposal.summary : ''}`)),
+                      ),
+                    )),
+                    !(detail.runs || []).length && h('p', { className: 'dpm_empty' }, '暂无评测或校准记录'),
+                  ),
+                ),
               ),
-              h('div', { className: 'dpm_card' },
-                h('h2', { className: 'dpm_cardTitle' }, '无梯度学习与 holdout 门禁校准'),
-                h('div', { className: 'dpm_actions' },
-                  h(Button, { size: 'sm', variant: 'outline', disabled: busy || !detail.evalStats?.holdoutCount, onClick: () => handleRunEval('holdout') }, '跑 holdout 基线分'),
-                  h(Button, { size: 'sm', variant: 'outline', disabled: busy || !detail.evalStats?.trainCount, onClick: () => handleRunEval('train') }, '跑 train 诊断'),
-                  h(Button, {
-                    size: 'sm', variant: 'primary',
-                    disabled: busy || !detail.evalStats?.trainCount || !detail.evalStats?.holdoutCount,
-                    onClick: handleCalibrate,
-                  }, busy ? '校准运行中…' : '启动无梯度自动校准（最多 3 轮）'),
-                ),
-                h('div', { className: 'dpm_list' },
-                  ...(detail.runs || []).map(run => h('div', { key: run.id, className: 'dpm_detailBox' },
-                    h('div', { className: 'dpm_itemTop' },
-                      h('span', { className: 'dpm_itemTitle' }, `${run.kind === 'calibration' ? '自动校准' : `评测 (${run.split})`} · ${run.id}`),
-                      h(Tag, null, `rev-${run.revision}`),
-                    ),
-                    run.summary && h('div', { className: 'dpm_meta' },
-                      h('span', null, `总分 ${run.summary.avgTotal}/20`),
-                      h('span', null, `立场 ${run.summary.avgDims?.stance}`),
-                      h('span', null, `D路径 ${run.summary.avgDims?.decisionPath}`),
-                      h('span', null, `E底线 ${run.summary.avgDims?.evaluationRule}`),
-                      h('span', null, `风格边界 ${run.summary.avgDims?.styleAndBoundary}`),
-                    ),
-                    run.rounds?.length > 0 && h('div', { className: 'dpm_list' },
-                      ...run.rounds.map((rd, idx) => h('p', { key: idx, className: 'dpm_hint' },
-                        `第 ${rd.round} 轮 [${rd.status}]：${rd.gate?.reason || rd.reason || ''}${rd.proposal?.summary ? ' | 补丁：' + rd.proposal.summary : ''}`)),
-                    ),
+              tab === 'plugins' && h('div', { className: 'dpm_card' },
+                h('h2', { className: 'dpm_cardTitle' }, '数字孪生插件扩展点（TwinRegistry）'),
+                h('p', { className: 'dpm_hint' }, '后端可通过 ctx.inject([\'personaTwin\']) 注册自定义 Retriever / Composer / Evaluator / Optimizer 与 Hook；前端可通过 window.__DshDigitalTwin__.registerTab(...) 扩展工作台标签页。'),
+                ...['retrievers', 'composers', 'evaluators', 'optimizers'].map(kind => h('div', { key: kind, className: 'dpm_detailBox' },
+                  h('span', { className: 'dpm_label' }, kind),
+                  ...(plugins?.[kind] || []).map(p => h('div', { key: p.id, className: 'dpm_meta' },
+                    h('span', { className: 'dpm_mono' }, p.id),
+                    h('span', null, `${p.name} — ${p.description}`),
                   )),
-                  !(detail.runs || []).length && h('p', { className: 'dpm_empty' }, '暂无评测或校准记录'),
-                ),
-              ),
-            ),
-            tab === 'plugins' && h('div', { className: 'dpm_card' },
-              h('h2', { className: 'dpm_cardTitle' }, '数字孪生插件扩展点（TwinRegistry）'),
-              h('p', { className: 'dpm_hint' }, '后端可通过 ctx.personaTwin / ctx.inject([\'personaTwin\']) 注册自定义 Retriever / Composer / Evaluator / Optimizer 与 Hook；前端可通过 window.__DshDigitalTwin__.registerTab(...) 扩展工作台标签页。'),
-              ...['retrievers', 'composers', 'evaluators', 'optimizers'].map(kind => h('div', { key: kind, className: 'dpm_detailBox' },
-                h('span', { className: 'dpm_label' }, kind),
-                ...(plugins?.[kind] || []).map(p => h('div', { key: p.id, className: 'dpm_meta' },
-                  h('span', { className: 'dpm_mono' }, p.id),
-                  h('span', null, `${p.name} — ${p.description}`),
                 )),
-              )),
+              ),
+              activeExtTab && h('div', { className: 'dpm_card' },
+                activeExtTab.render({ twinId: selectedId, detail, callApi: call, refresh: () => loadDetail(selectedId) }),
+              ),
+            ) : h('div', { className: 'dpm_card' },
+              h('p', { className: 'dpm_empty' }, '点击左侧「挂载 / 新建人格」，选择你整理好的人格目录（支持 core/bde.md + episodic/ 或 bde-persona-forge 的 05-exports）即可开始独立纯对话与校准。'),
             ),
-            activeExtTab && h('div', { className: 'dpm_card' },
-              activeExtTab.render({ twinId: selectedId, detail, callApi: call, refresh: () => loadDetail(selectedId) }),
-            ),
-          ) : h('div', { className: 'dpm_card' },
-            h('p', { className: 'dpm_empty' }, '点击上方「挂载 / 新建人格目录」，选择你按标准结构整理好的本地人格文件夹即可开始纯对话与校准。'),
           ),
         ),
         mountOpen && h(Modal, { open: true, title: '挂载或新建个人数字孪生目录', onClose: () => setMountOpen(false) },
@@ -1786,6 +1880,19 @@ window.__ModuleLoader__.load({
           ),
         ),
       )
+
+      if (dockPanels && panelId && createPortal) {
+        if (!isDockOpen || !dockHost) return null
+        return createPortal(
+          h('section', {
+            className: 'dpm_studioOverlay',
+            'aria-label': '数字孪生独立工作区',
+            style: overlayBounds,
+          }, studioContent),
+          dockHost,
+        )
+      }
+      return h('div', { className: 'dpm_studioInline' }, studioContent)
     }
 
     return {
@@ -1833,7 +1940,7 @@ window.__ModuleLoader__.load({
                 scope: 'global',
                 order: -150,
                 defaultPosition: { zone: 'right' },
-                component: () => h(DigitalTwinWorkspace),
+                component: () => h(DigitalTwinWorkspace, { dockPanels: dockCtx.dockPanels, panelId: digitalTwin }),
               })
             }
             reconcile()
