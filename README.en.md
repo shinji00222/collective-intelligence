@@ -30,7 +30,7 @@ Native sessions in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deeps
 Three ways to use it:
 - **Standalone Plugin**: Drop into DSH to use per-persona cross-session memory directly in native chats.
 - **Full Bot Bundle**: All-in-one package adding sidebar channels, collapsible DM work timelines, intuitive multi-persona group chat, and group-wide workspace permissions.
-- **Personal Digital Twin Studio**: Built-in pure-chat zero-tool workspace powered by 4-layer resident BDES cognition, toggleable hybrid RAG episodic memory, bilingual bridging, and gradient-free offline calibration.
+- **Personal Digital Twin Studio**: Built-in pure-chat zero-tool workspace powered by 4-layer resident BDES cognition, toggleable hybrid RAG episodic memory, auto native-language translation, and gradient-free offline calibration (companion WIP corpus-cleaning tool: [bde-persona-forge](https://github.com/shinji00222/bde-persona-forge)).
 
 <a id="features"></a>
 
@@ -60,8 +60,8 @@ Three ways to use it:
 | Capability | Details |
 | --- | --- |
 | **4-Layer Resident Cognition (BDES)** | Grounds decisions and voice in **B** (background & knowledge boundaries), **D** (executable decision procedure), **E** (evaluation rubrics & veto red lines), and **S** (style, cadence & verbatim voice anchors) — makes authentic decisions even with RAG disabled, with automatic `core/history/` snapshots and one-click rollback. |
-| **Toggleable Hybrid RAG Memory** | Plain local Markdown cards with mandatory `eventDate` and verbatim `evidence`; combines stopword-filtered BM25 with optional vector embeddings and recency anchoring. Natively mounts both standard layouts and `bde-persona-forge` exports. |
-| **Zero-Tool Pure Chat + Bilingual Bridge** | Never exposes external search or file tools during twin chat to preserve real knowledge boundaries; automatically translates Chinese queries into native English for English personas and translates replies back while keeping the original English text and recalled memory chips visible. |
+| **Toggleable Hybrid RAG Memory** | Plain local Markdown cards with mandatory `eventDate` and verbatim `evidence`; combines stopword-filtered BM25 with optional vector embeddings and recency anchoring. Natively mounts both standard layouts and exports from the companion WIP corpus cleaner [bde-persona-forge](https://github.com/shinji00222/bde-persona-forge). |
+| **Zero-Tool Pure Chat + Auto Translation** | Never exposes external search or file tools during twin chat to preserve real knowledge boundaries; **Auto Translation** is enabled by default, automatically translating queries into each persona's native language for thinking & retrieval and translating replies back while keeping the native-language original and recall chips visible. |
 | **Gradient-Free Calibration & Holdout Gate** | Evaluation sets (`train.jsonl` / `holdout.jsonl`) stay completely decoupled from persona folders; runs asynchronous 4-dimension judging with `sourceId` leak guards and a dedicated **Pure-BDES (RAG-Off)** calibration mode, merging patches only when holdout improves with zero regressions. |
 | **Pluggable Extension Points** | Extend Retriever / Composer / Evaluator / Optimizer / Translator and lifecycle hooks via `TwinRegistry`, or inject custom UI tabs via `window.__DshDigitalTwin__.registerTab(...)` (see [docs/single-twin-spec.md](docs/single-twin-spec.md)). |
 
@@ -84,7 +84,7 @@ Three ways to use it:
 <!-- Digital Twin Studio screenshot placeholders (drop PNGs into docs/screenshots/ and uncomment when ready):
 | | |
 | --- | --- |
-| <img src="docs/screenshots/twin-chat-bdes.png" alt="Digital Twin pure chat and BDES decision making" /><br />**Digital Twin Pure Chat (Zero Tools)**: Bilingual bridge with original English transcript and authentic BDES decision making even with RAG off. | <img src="docs/screenshots/twin-rag-recall.png" alt="Hybrid RAG recall chips and temporal anchoring" /><br />**Hybrid RAG Recall**: Dynamically surfaces time-anchored episodic memory cards with dates, topics, and verbatim evidence chips. |
+| <img src="docs/screenshots/twin-chat-bdes.png" alt="Digital Twin pure chat and BDES decision making" /><br />**Digital Twin Pure Chat (Zero Tools)**: Auto-translates queries into each persona's native language with original transcript preview and authentic BDES decision making even with RAG off. | <img src="docs/screenshots/twin-rag-recall.png" alt="Hybrid RAG recall chips and temporal anchoring" /><br />**Hybrid RAG Recall**: Dynamically surfaces time-anchored episodic memory cards with dates, topics, and verbatim evidence chips. |
 | <img src="docs/screenshots/twin-bdes-editor.png" alt="Resident BDES editor and snapshot rollback" /><br />**BDES Editor & Memory Index**: Edit resident B/D/E/S cognition online, roll back `core/history/` snapshots, and rebuild hybrid BM25 + vector indices. | <img src="docs/screenshots/twin-calibration.png" alt="Gradient-free calibration and holdout gate" /><br />**Pure-BDES Calibration Loop**: Upload decoupled `train`/`holdout` sets for async 4-dimension judging and regression-gated BDES updates. |
 -->
 

@@ -478,6 +478,8 @@ test('single-twin: multi-turn chat avoids bare assistant messages that break DSH
       resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
     })
     engine.registerTwin({ dir: personaDir })
+    // Disable autoTranslate here so the test isolates multi-turn replayState formatting.
+    engine.updateSettings({ id: 'demo-engineer', autoTranslate: false })
 
     const r1 = await engine.chat({ id: 'demo-engineer', message: 'hello' })
     assert.equal(r1.turn.assistant, 'Hey. What is on your mind?')
@@ -1000,6 +1002,59 @@ test('composer & calibrator: BDES S-section normalization, RAG-off D/E/S guidanc
     assert.equal(cal.ragEnabled, false)
     assert.equal(cal.mergedCount, 1)
     assert.equal(seenPrompts.every(p => p.includes('已关闭混合 RAG')), true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('translator & engine: auto-translates queries into any declared persona native language (e.g. zh -> ja -> zh)', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-native-lang-'))
+  try {
+    const dir = join(root, 'jp-director')
+    mkdirSync(join(dir, 'core', 'history'), { recursive: true })
+    mkdirSync(join(dir, 'episodic'), { recursive: true })
+    writeFileSync(join(dir, 'persona.json'), JSON.stringify({ id: 'jp-director', displayName: '佐藤', revision: 1 }), 'utf8')
+    writeFileSync(join(dir, 'core', 'bde.md'), [
+      '# 佐藤 — Resident Core Cognition (BDES)',
+      '## B · Background',
+      '- Native language: Japanese',
+      '- Animation director focused on hand-drawn craft.',
+      '## D · Decision Procedure',
+      '- Cut gimmicks and focus on storyboarding.',
+      '## E · Evaluation',
+      '- Reject rushed pipelines.',
+    ].join('\n'), 'utf8')
+
+    const seenPairs = []
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      if (sys.includes('precise bilingual translator')) {
+        assert.match(sys, /from Chinese into natural, idiomatic Japanese/)
+        seenPairs.push('zh->ja')
+        return 'AIアニメについてどう思いますか？'
+      }
+      if (sys.includes('高精度口语翻译器')) {
+        seenPairs.push('ja->zh')
+        return '手绘分镜才是灵魂，工具只是辅助。'
+      }
+      assert.match(sys, /natural conversational Japanese/)
+      return '手描きの絵コンテこそが魂だ。'
+    })
+
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    engine.registerTwin({ dir })
+    const { turn } = await engine.chat({ id: 'jp-director', message: '你怎么看 AI 做动画？' })
+    assert.deepEqual(seenPairs, ['zh->ja', 'ja->zh'])
+    assert.equal(turn.translated, true)
+    assert.equal(turn.personaLanguage, 'ja')
+    assert.equal(turn.userLanguage, 'zh')
+    assert.equal(turn.userTranslated, 'AIアニメについてどう思いますか？')
+    assert.equal(turn.assistantOriginal, '手描きの絵コンテこそが魂だ。')
+    assert.equal(turn.assistant, '手绘分镜才是灵魂，工具只是辅助。')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

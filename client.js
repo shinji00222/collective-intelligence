@@ -1683,7 +1683,7 @@ window.__ModuleLoader__.load({
         setBusy(true); setError(''); setNotice('')
         try {
           await call('/twin/settings', { id: selectedId, autoTranslate: Boolean(checked) })
-          setNotice(checked ? '已开启中英双向桥接（英文思考，中文译回）' : '已关闭中英双向桥接')
+          setNotice(checked ? '已开启自动翻译（提问自动译为角色母语，回复译回你的语言）' : '已关闭自动翻译')
           await loadState(selectedId)
         } catch (err) {
           setError(err.message)
@@ -1753,12 +1753,12 @@ window.__ModuleLoader__.load({
               ),
             ),
             h('div', { className: 'dpm_actions' },
-              detail?.personaLanguage === 'en' && h(React.Fragment, null,
-                h(Tag, null, detail.meta?.autoTranslate !== false ? '中英桥接' : '直连英文'),
-                h('span', { className: 'dpm_label' }, '中英桥接'),
+              detail && h(React.Fragment, null,
+                h(Tag, null, detail.meta?.autoTranslate !== false ? `翻译 → ${String(detail.personaLanguage || '母语').toUpperCase()}` : '不翻译'),
+                h('span', { className: 'dpm_label' }, '自动翻译'),
                 h(Switch, {
                   checked: detail.meta?.autoTranslate !== false,
-                  label: '开启中英双向翻译桥接',
+                  label: '开启自动翻译为角色母语',
                   disabled: busy,
                   onChange: handleToggleTranslate,
                 }),
@@ -1796,11 +1796,11 @@ window.__ModuleLoader__.load({
                   ...(detail.chatHistory || []).flatMap(turn => [
                     h('div', { key: turn.id + '-u', className: 'dpm_bubbleUser' },
                       h('div', null, turn.user),
-                      turn.userTranslated && h('div', { style: { fontSize: 11, opacity: 0.72, marginTop: 4 } }, `→ EN: ${turn.userTranslated}`),
+                      turn.userTranslated && h('div', { style: { fontSize: 11, opacity: 0.72, marginTop: 4 } }, `→ ${String(turn.personaLanguage || '母语').toUpperCase()}: ${turn.userTranslated}`),
                     ),
                     h('div', { key: turn.id + '-a', className: 'dpm_bubbleTwin' },
                       h('div', null, renderInlineMarkdown(turn.assistant)),
-                      turn.assistantOriginal && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, '英文原声：', renderInlineMarkdown(turn.assistantOriginal)),
+                      turn.assistantOriginal && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, `母语原声（${String(turn.personaLanguage || '原语').toUpperCase()}）：`, renderInlineMarkdown(turn.assistantOriginal)),
                       turn.ragEnabled === false
                         ? h('div', { className: 'dpm_recallChips' }, '已关闭 RAG · 仅基于核心认知作答')
                         : turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
