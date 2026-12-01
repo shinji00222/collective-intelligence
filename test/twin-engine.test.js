@@ -645,3 +645,104 @@ test('single-twin: hybrid core/bde.md + memories/ layout loads cards even with m
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('single-twin: eval retries transient length finish and passes reasoning-safe maxTokens + language guard', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-retry-'))
+  try {
+    const personaDir = makeTempPersonaDir(root)
+    let judgeAttempts = 0
+    const judgeMaxTokens = []
+    const answerMaxTokens = []
+    const patcherCalls = []
+
+    const llm = {
+      async *stream(req) {
+        const sys = req.messages[0]?.content?.[0]?.text || ''
+        if (sys.includes('保真度评审员')) {
+          judgeMaxTokens.push(req.maxTokens)
+          judgeAttempts++
+          if (judgeAttempts === 1) {
+            yield { type: 'text-delta', text: '{"stance":4' }
+            yield { type: 'finish', reason: { kind: 'length' } }
+            return
+          }
+          yield {
+            type: 'text-delta',
+            text: JSON.stringify({
+              stance: 3, decisionPath: 3, evaluationRule: 3, styleAndBoundary: 4,
+              missingRuleLayer: 'E', diagnosis: '缺少明确红线',
+            }),
+          }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+          return
+        }
+        if (sys.includes('无梯度个人数字孪生认知迭代优化器')) {
+          patcherCalls.push({ maxTokens: req.maxTokens, sys })
+          yield {
+            type: 'text-delta',
+            text: JSON.stringify({
+              summary: '保持语言一致的规则补充',
+              changes: ['补充红线'],
+              candidateBde: [
+                '## B · Background',
+                '- 十年后端工程师。',
+                '## D · Decision Procedure',
+                '- 先算迁移成本。',
+                '## E · Evaluation',
+                '- 拒绝生态锁定。',
+              ].join('\n'),
+            }),
+          }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+          return
+        }
+        answerMaxTokens.push(req.maxTokens)
+        yield { type: 'text-delta', text: '直接用开源。' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }
+
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-reasoning-model' }),
+    })
+    engine.registerTwin({ dir: personaDir })
+
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'train',
+      content: JSON.stringify({
+        id: 't-retry-1',
+        sourceId: 'src-t',
+        eventDate: '2025-06-01',
+        topic: 'tool-pricing',
+        question: '订阅翻倍怎么选？',
+        referenceAnswer: '直接换开源。',
+      }),
+    })
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'holdout',
+      content: JSON.stringify({
+        id: 'h-retry-1',
+        sourceId: 'src-h',
+        eventDate: '2025-06-02',
+        topic: 'tool-pricing',
+        question: '年费涨价怎么办？',
+        referenceAnswer: '用开源替代。',
+      }),
+    })
+
+    const cal = await engine.runCalibration({ id: 'demo-engineer', maxRounds: 1, lowScoreThreshold: 15 })
+    assert.equal(cal.rounds.length, 1)
+    assert.equal(judgeAttempts >= 2, true)
+    assert.equal(judgeMaxTokens.every(n => n >= 4096), true)
+    assert.equal(answerMaxTokens.every(n => n >= 4096), true)
+    assert.equal(patcherCalls.length, 1)
+    assert.equal(patcherCalls[0].maxTokens >= 8192, true)
+    assert.match(patcherCalls[0].sys, /保持 candidateBde 与原 core\/bde\.md 语言完全一致/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

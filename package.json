@@ -1,6 +1,6 @@
 {
   "name": "dsh-persona-twin",
-  "version": "0.2.0-preview.28",
+  "version": "0.2.0-preview.29",
   "type": "module",
   "publishConfig": {
     "access": "public"
