@@ -95,7 +95,7 @@ test('runtime-v1: two-step generation separates D/E reasoning from S spoken pros
         assert.match(sys, /E 评估标尺与红线/)
         return '内部结论：软件年费翻倍触及 E 锁定红线，必须立刻切回开源方案。'
       }
-      if (sys.includes('把内部决策结论转化为第一人称自然口语回复')) {
+      if (sys.includes('把内部决策结论转化为')) {
         assert.match(sys, /## S · 表达口吻/)
         assert.match(sys, /别被一家绑死/)
         assert.match(usr, /内部决策结论/)
@@ -714,6 +714,53 @@ test('runtime-v1: startJob supports kind=ablation and apply(ctx) registers /twin
     }
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('runtime-v1: composer enforces 1-3 short paragraph brevity and anti-aphorism rules, and engine caps default recallLimit at 2', async () => {
+  const composer = createBdeTemporalComposer()
+  const singleZh = composer.compose({
+    persona: { id: 'p-zh', displayName: '林工' },
+    bde: '## B · Background\n- 工程师\n## D · Decision Procedure\n- 先算成本\n## E · Evaluation\n- 拒绝锁定',
+    recalled: [],
+    ragEnabled: false,
+    personaLanguage: 'zh',
+    userMessage: '方案怎么选？',
+  })
+  assert.match(singleZh.systemPrompt, /1–3 个简短自然段/)
+  assert.match(singleZh.systemPrompt, /去掉专栏作家腔/)
+
+  const spokenEn = composer.composeSpokenReply({
+    persona: { id: 'p-en', displayName: 'Sam' },
+    bde: '## B · Background\n- Builder.\n## S · Style\n- Blunt.',
+    recalled: [],
+    ragEnabled: false,
+    personaLanguage: 'en',
+    userMessage: 'Option A or B?',
+    reasoningDraft: 'Option B.',
+  })
+  assert.match(spokenEn.systemPrompt, /1–3 short conversational paragraphs/)
+  assert.match(spokenEn.systemPrompt, /avoid aphorisms, metaphors, and em-dash contrasts/)
+
+  const root = mkdtempSync(join(tmpdir(), 'twin-default-limit-'))
+  try {
+    const dir = makeRichPersonaDir(root)
+    const llm = createFakeLlm(async () => '直接选开源。')
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    engine.registerTwin({ dir })
+    let seenLimit = null
+    engine.registry.registerHook('beforeRetrieve', payload => {
+      seenLimit = payload.limit
+      return payload
+    })
+    await engine.chat({ id: 'lin-engineer', message: 'SQLite 定价和开源订阅怎么选？' })
+    assert.equal(seenLimit, 2)
+  } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })

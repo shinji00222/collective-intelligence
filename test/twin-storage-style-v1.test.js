@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { TwinStorage, normalizeStyleExamples, normalizeVoiceAnchors, parseEvalJsonl } from '../lib/twin/storage.js'
 import { createBdeTemporalComposer } from '../lib/twin/composer.js'
-import { createHybridRagRetriever } from '../lib/twin/retriever.js'
+import { createHybridRagRetriever, buildEpisodicIndex } from '../lib/twin/retriever.js'
 import { buildTranslateInstruction, createLlmBilingualTranslator } from '../lib/twin/translator.js'
 
 test('storage: independent voice-anchors.json read/save, normalization, cap at 5, and eval decoupling', () => {
@@ -495,6 +495,93 @@ test('storage & composer: readPersonaMeta and updatePersonaSettings preserve sty
     assert.deepEqual(normalizeStyleExamples('not-an-array'), [])
     const cleared = storage.updatePersonaSettings('forge-demo', { styleExamples: [] })
     assert.equal(cleared.styleExamples, undefined)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('retriever: sparse high-precision mode returns 0 cards for abstract questions even with noisy vectors, and hits explicit entity mentions', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-sparse-recall-'))
+  try {
+    const memoriesDir = join(root, 'memories')
+    mkdirSync(memoriesDir, { recursive: true })
+    const topics = [
+      { id: 'c-vaccines', topic: 'vaccines', tags: ['health', 'public'], text: 'Discussed vaccine safety testing process and public reviews over six months.' },
+      { id: 'c-demographics', topic: 'demographics', tags: ['population', 'birthrate'], text: 'Population decline is a long term problem that cuts economic growth in half.' },
+      { id: 'c-nasa', topic: 'nasa', tags: ['rockets', 'contracts'], text: 'NASA fixed-price contracts get results at half the cost and faster market timeline.' },
+      { id: 'c-autopilot', topic: 'autopilot', tags: ['fsd', 'vision'], text: 'Autopilot vision neural nets ship updates quickly without slow external review gates.' },
+    ]
+    const cards = []
+    for (let i = 0; i < 11; i++) {
+      cards.push({
+        id: `filler-${i}`,
+        file: `filler-${i}.md`,
+        eventDate: `2024-01-${String(i + 1).padStart(2, '0')}`,
+        topic: `misc-${i}`,
+        sourceId: `src-filler-${i}`,
+        tags: ['general'],
+        summary: `Random unrelated episode ${i} about daily engineering work and scheduling.`,
+        body: `Random unrelated episode ${i} about daily engineering work and scheduling.`,
+        evidence: [`Quote number ${i}.`],
+      })
+    }
+    for (const item of topics) {
+      cards.push({
+        id: item.id,
+        file: `${item.id}.md`,
+        eventDate: '2025-03-01',
+        topic: item.topic,
+        sourceId: `src-${item.id}`,
+        tags: item.tags,
+        summary: item.text,
+        body: item.text,
+        evidence: [item.text],
+      })
+    }
+
+    const retriever = createHybridRagRetriever()
+    const abstractQuestion = 'Option A is safe and compliant, gets good external reviews, but slows progress by six months and doubles costs; Option B aggressively cuts half the process, will get slammed publicly, but cuts cost in half and gets to market first. How would you break down this problem?'
+
+    // 1. Pure lexical mode must return 0 cards on abstract question sharing only generic words.
+    const lexEmpty = await retriever.retrieve({
+      query: abstractQuestion,
+      memoriesDir,
+      cards,
+      limit: 2,
+    })
+    assert.deepEqual(lexEmpty, [])
+
+    // 2. Hybrid vector mode with realistic ~0.70 embedding noise floor must ALSO return 0 cards when nothing genuinely stands out.
+    const noisyEmbedFn = async texts => texts.map(t => {
+      if (t.includes('Option A is safe')) return [1, 0, 0]
+      if (t.includes('vaccine') || t.includes('Population')) return [0.76, 0.65, 0]
+      return [0.73, 0.68, 0]
+    })
+    await buildEpisodicIndex(memoriesDir, cards, { embedFn: noisyEmbedFn })
+    const vecEmpty = await retriever.retrieve({
+      query: abstractQuestion,
+      memoriesDir,
+      cards,
+      limit: 2,
+      embedFn: noisyEmbedFn,
+    })
+    assert.deepEqual(vecEmpty, [])
+
+    // 3. Explicit entity mention (Autopilot) with strong vector match returns Autopilot precisely.
+    const entityEmbedFn = async texts => texts.map(t => {
+      if (t.includes('Autopilot') || t.includes('autopilot')) return [1, 0, 0]
+      return [0.68, 0.73, 0]
+    })
+    await buildEpisodicIndex(memoriesDir, cards, { embedFn: entityEmbedFn })
+    const hit = await retriever.retrieve({
+      query: 'Why did you remove radar on Autopilot?',
+      memoriesDir,
+      cards,
+      limit: 2,
+      embedFn: entityEmbedFn,
+    })
+    assert.equal(hit.length, 1)
+    assert.equal(hit[0].id, 'c-autopilot')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
