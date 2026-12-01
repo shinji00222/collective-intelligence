@@ -1365,6 +1365,7 @@ window.__ModuleLoader__.load({
       const [tab, setTab] = useState('chat')
       const [extTabs, setExtTabs] = useState(() => twinTabRegistry.tabs)
       const [busy, setBusy] = useState(false)
+      const [job, setJob] = useState(null)
       const [error, setError] = useState('')
       const [notice, setNotice] = useState('')
       const [isDockOpen, setIsDockOpen] = useState(() => (dockPanels && panelId ? dockPanels.isOpen(panelId) : true))
@@ -1467,6 +1468,7 @@ window.__ModuleLoader__.load({
         try {
           const d = await call('/twin/detail?id=' + encodeURIComponent(id))
           setDetail(d)
+          setJob(d.activeJob || null)
           setBdeDraft(d.bde || '')
           setEmbEndpoint(d.meta?.embedding?.endpoint || '')
           setEmbModel(d.meta?.embedding?.model || '')
@@ -1477,6 +1479,31 @@ window.__ModuleLoader__.load({
       }
 
       useEffect(() => { void loadState() }, [])
+
+      useEffect(() => {
+        if (!selectedId || job?.status !== 'running') return
+        let alive = true
+        const poll = async () => {
+          try {
+            const next = await call('/twin/job/status?id=' + encodeURIComponent(selectedId))
+            if (!alive || !next) return
+            setJob(next)
+            if (next.status === 'done') {
+              setNotice(next.message || '任务已完成')
+              await loadState(selectedId)
+            } else if (next.status === 'error') {
+              setError(next.error || '任务执行失败')
+            } else if (next.status === 'cancelled') {
+              setNotice(next.message || '已取消当前任务')
+            }
+          } catch {}
+        }
+        const timer = setInterval(() => { void poll() }, 2000)
+        return () => {
+          alive = false
+          clearInterval(timer)
+        }
+      }, [selectedId, job?.status])
 
       async function handleMount() {
         setBusy(true); setError(''); setNotice('')
@@ -1558,12 +1585,12 @@ window.__ModuleLoader__.load({
       }
 
       async function handleRunEval(split) {
-        if (!selectedId || busy) return
+        if (!selectedId || busy || job?.status === 'running') return
         setBusy(true); setError(''); setNotice('')
         try {
-          const run = await call('/twin/eval/run', { id: selectedId, split })
-          setNotice(`${split} 评测完成：均分 ${run.summary.avgTotal}/20（共 ${run.summary.count} 题）`)
-          await loadDetail(selectedId)
+          const res = await call('/twin/job/start', { kind: 'eval', id: selectedId, split })
+          setJob(res.job || null)
+          setNotice(res.job?.message || `已启动 ${split} 评测…`)
         } catch (err) {
           setError(err.message)
         } finally {
@@ -1572,16 +1599,27 @@ window.__ModuleLoader__.load({
       }
 
       async function handleCalibrate() {
-        if (!selectedId || busy) return
+        if (!selectedId || busy || job?.status === 'running') return
         setBusy(true); setError(''); setNotice('')
         try {
-          const run = await call('/twin/calibrate/run', { id: selectedId, maxRounds: 3, maxNoGainRounds: 2 })
-          setNotice(`无梯度校准完成：共合并 ${run.mergedCount} 轮，当前 holdout 均分 ${run.finalHoldoutSummary?.avgTotal ?? '-'}/20`)
-          await loadDetail(selectedId)
+          const res = await call('/twin/job/start', { kind: 'calibration', id: selectedId, maxRounds: 3, maxNoGainRounds: 2 })
+          setJob(res.job || null)
+          setNotice(res.job?.message || '已启动无梯度自动校准…')
         } catch (err) {
           setError(err.message)
         } finally {
           setBusy(false)
+        }
+      }
+
+      async function handleCancelJob() {
+        if (!selectedId) return
+        try {
+          const res = await call('/twin/job/cancel', { id: selectedId })
+          if (res.job) setJob(res.job)
+          setNotice('已请求取消当前任务')
+        } catch (err) {
+          setError(err.message)
         }
       }
 
@@ -1836,32 +1874,42 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'dpm_card' },
                   h('h2', { className: 'dpm_cardTitle' }, '无梯度学习与 holdout 门禁校准'),
                   h('div', { className: 'dpm_actions' },
-                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || !detail.evalStats?.holdoutCount, onClick: () => handleRunEval('holdout') }, '跑 holdout 基线分'),
-                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || !detail.evalStats?.trainCount, onClick: () => handleRunEval('train') }, '跑 train 诊断'),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.holdoutCount, onClick: () => handleRunEval('holdout') }, '跑 holdout 基线分'),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.trainCount, onClick: () => handleRunEval('train') }, '跑 train 诊断'),
                     h(Button, {
                       size: 'sm', variant: 'primary',
-                      disabled: busy || !detail.evalStats?.trainCount || !detail.evalStats?.holdoutCount,
+                      disabled: busy || job?.status === 'running' || !detail.evalStats?.trainCount || !detail.evalStats?.holdoutCount,
                       onClick: handleCalibrate,
-                    }, busy ? '校准运行中…' : '启动无梯度自动校准（最多 3 轮）'),
+                    }, job?.status === 'running' ? '后台校准中…' : '启动无梯度自动校准（最多 3 轮）'),
+                    job?.status === 'running' && h(Button, { size: 'sm', variant: 'outline', onClick: handleCancelJob }, '取消任务'),
+                  ),
+                  job?.status === 'running' && h('div', { className: 'dpm_detailBox' },
+                    h('div', { className: 'dpm_itemTop' },
+                      h('span', { className: 'dpm_itemTitle' }, job.message || '后台任务运行中…'),
+                      h(Tag, null, job.total ? `${job.done}/${job.total}` : '处理中'),
+                    ),
                   ),
                   h('div', { className: 'dpm_list' },
-                    ...(detail.runs || []).map(run => h('div', { key: run.id, className: 'dpm_detailBox' },
-                      h('div', { className: 'dpm_itemTop' },
-                        h('span', { className: 'dpm_itemTitle' }, `${run.kind === 'calibration' ? '自动校准' : `评测 (${run.split})`} · ${run.id}`),
-                        h(Tag, null, `rev-${run.revision}`),
-                      ),
-                      run.summary && h('div', { className: 'dpm_meta' },
-                        h('span', null, `总分 ${run.summary.avgTotal}/20`),
-                        h('span', null, `立场 ${run.summary.avgDims?.stance}`),
-                        h('span', null, `D路径 ${run.summary.avgDims?.decisionPath}`),
-                        h('span', null, `E底线 ${run.summary.avgDims?.evaluationRule}`),
-                        h('span', null, `风格边界 ${run.summary.avgDims?.styleAndBoundary}`),
-                      ),
-                      run.rounds?.length > 0 && h('div', { className: 'dpm_list' },
-                        ...run.rounds.map((rd, idx) => h('p', { key: idx, className: 'dpm_hint' },
-                          `第 ${rd.round} 轮 [${rd.status}]：${rd.gate?.reason || rd.reason || ''}${rd.proposal?.summary ? ' | 补丁：' + rd.proposal.summary : ''}`)),
-                      ),
-                    )),
+                    ...(detail.runs || []).map(run => {
+                      const summary = run.summary || run.finalHoldoutSummary
+                      return h('div', { key: run.id, className: 'dpm_detailBox' },
+                        h('div', { className: 'dpm_itemTop' },
+                          h('span', { className: 'dpm_itemTitle' }, `${run.kind === 'calibration' ? `自动校准（合并 ${run.mergedCount ?? 0} 轮）` : `评测 (${run.split})`} · ${run.id}`),
+                          h(Tag, null, `rev-${run.revision}`),
+                        ),
+                        summary && h('div', { className: 'dpm_meta' },
+                          h('span', null, `总分 ${summary.avgTotal}/20`),
+                          h('span', null, `立场 ${summary.avgDims?.stance}`),
+                          h('span', null, `D路径 ${summary.avgDims?.decisionPath}`),
+                          h('span', null, `E底线 ${summary.avgDims?.evaluationRule}`),
+                          h('span', null, `风格边界 ${summary.avgDims?.styleAndBoundary}`),
+                        ),
+                        run.rounds?.length > 0 && h('div', { className: 'dpm_list' },
+                          ...run.rounds.map((rd, idx) => h('p', { key: idx, className: 'dpm_hint' },
+                            `第 ${rd.round} 轮 [${rd.status}]：${rd.gate?.reason || rd.reason || ''}${rd.proposal?.summary ? ' | 补丁：' + rd.proposal.summary : ''}`)),
+                        ),
+                      )
+                    }),
                     !(detail.runs || []).length && h('p', { className: 'dpm_empty' }, '暂无评测或校准记录'),
                   ),
                 ),

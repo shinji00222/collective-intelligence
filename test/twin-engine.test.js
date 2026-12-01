@@ -354,6 +354,9 @@ test('apply(ctx) uses ctx.provide under strict Cordis proxy and still registers 
     assert.equal(res.status, 200)
     const body = await res.json()
     assert.deepEqual(body.twins, [])
+    assert.equal(routes.has('POST /api/persona-continuity/twin/job/start'), true)
+    assert.equal(routes.has('GET /api/persona-continuity/twin/job/status'), true)
+    assert.equal(routes.has('POST /api/persona-continuity/twin/job/cancel'), true)
   } finally {
     for (const cleanup of cleanups) {
       try { await cleanup() } catch {}
@@ -742,6 +745,54 @@ test('single-twin: eval retries transient length finish and passes reasoning-saf
     assert.equal(patcherCalls.length, 1)
     assert.equal(patcherCalls[0].maxTokens >= 8192, true)
     assert.match(patcherCalls[0].sys, /保持 candidateBde 与原 core\/bde\.md 语言完全一致/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('single-twin: startJob runs calibration asynchronously with live status polling', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-job-'))
+  try {
+    const personaDir = makeTempPersonaDir(root)
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      if (sys.includes('保真度评审员')) {
+        return JSON.stringify({
+          stance: 5, decisionPath: 5, evaluationRule: 5, styleAndBoundary: 5,
+          missingRuleLayer: 'none', diagnosis: '完美',
+        })
+      }
+      return '直接换开源。'
+    })
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    engine.registerTwin({ dir: personaDir })
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'train',
+      content: JSON.stringify({ id: 't1', sourceId: 's1', eventDate: '2025-06-01', topic: 'pricing', question: '涨价咋办？', referenceAnswer: '换开源。' }),
+    })
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'holdout',
+      content: JSON.stringify({ id: 'h1', sourceId: 's2', eventDate: '2025-06-02', topic: 'pricing', question: '翻倍咋办？', referenceAnswer: '换开源。' }),
+    })
+
+    const started = engine.startJob({ kind: 'calibration', id: 'demo-engineer', maxRounds: 1 })
+    assert.equal(started.started, true)
+    assert.equal(started.job.status, 'running')
+
+    let current = engine.jobStatus('demo-engineer')
+    for (let i = 0; i < 50 && current?.status === 'running'; i++) {
+      await new Promise(r => setTimeout(r, 20))
+      current = engine.jobStatus('demo-engineer')
+    }
+    assert.equal(current.status, 'done')
+    assert.equal(current.run.kind, 'calibration')
+    assert.equal(current.run.finalHoldoutSummary.avgTotal, 20)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
