@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { apply } from '../index.js'
 import { createTwinEngine } from '../lib/twin/engine.js'
 import { checkHoldoutGate, streamPureText } from '../lib/twin/calibrator.js'
-import { normalizeEnglishBde } from '../lib/twin/composer.js'
+import { createBdeTemporalComposer, normalizeEnglishBde, splitCoreAndStyle } from '../lib/twin/composer.js'
 import { createHybridRagRetriever } from '../lib/twin/retriever.js'
 
 function createFakeLlm(handler) {
@@ -1058,4 +1058,66 @@ test('translator & engine: auto-translates queries into any declared persona nat
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('composer: moves S to tail for recency, strips S from Stage 1 draft, and appends styleExamples warmup', () => {
+  const bde = [
+    '# Demo — Core Cognition (BDES)',
+    '## B · Background',
+    '- Builder focused on physics.',
+    '## D · Decision Procedure',
+    '- 1. Cut unnecessary steps first.',
+    '## E · Evaluation',
+    '- Judge by throughput.',
+    '## S · Style, Cadence & Voice Anchors',
+    '- Open straight with the core claim.',
+    '- "If you can do elementary math, the answer is obvious."',
+  ].join('\n')
+
+  const { coreBde, styleSection } = splitCoreAndStyle(bde)
+  assert.doesNotMatch(coreBde, /Open straight with the core claim/)
+  assert.match(styleSection, /Open straight with the core claim/)
+
+  const composer = createBdeTemporalComposer()
+  const styleExamples = [
+    { user: 'Too many meetings?', assistant: 'Walk out if you are not adding value.' },
+  ]
+
+  const single = composer.compose({
+    persona: { id: 'demo', displayName: 'Demo', styleExamples },
+    bde,
+    recalled: [],
+    ragEnabled: false,
+    personaLanguage: 'en',
+    userMessage: 'Should we add an approval committee?',
+  })
+  const guardIdx = single.systemPrompt.indexOf('## Ground Rules')
+  const memIdx = single.systemPrompt.indexOf('## Episodic Memory')
+  const sIdx = single.systemPrompt.indexOf('## S · How You Talk')
+  const warmupIdx = single.systemPrompt.indexOf('## Spoken Style Warmup')
+  assert.ok(guardIdx > 0 && memIdx > guardIdx && sIdx > memIdx && warmupIdx > sIdx)
+  assert.equal(single.messages.length, 2)
+
+  const draft = composer.composeReasoningDraft({
+    persona: { id: 'demo', displayName: 'Demo' },
+    bde,
+    recalled: [],
+    ragEnabled: false,
+    personaLanguage: 'en',
+    userMessage: 'Should we add an approval committee?',
+  })
+  assert.doesNotMatch(draft.systemPrompt, /Open straight with the core claim/)
+  assert.match(draft.systemPrompt, /Cut unnecessary steps first/)
+
+  const spoken = composer.composeSpokenReply({
+    persona: { id: 'demo', displayName: 'Demo', styleExamples },
+    bde,
+    recalled: [],
+    ragEnabled: false,
+    personaLanguage: 'en',
+    userMessage: 'Should we add an approval committee?',
+    reasoningDraft: 'Delete the committee.',
+  })
+  assert.ok(spoken.systemPrompt.indexOf('## S · How You Talk') > spoken.systemPrompt.indexOf('## Ground Rules'))
+  assert.match(spoken.systemPrompt, /Walk out if you are not adding value/)
 })
