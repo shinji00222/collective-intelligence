@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { apply } from '../index.js'
 import { createTwinEngine } from '../lib/twin/engine.js'
-import { checkHoldoutGate } from '../lib/twin/calibrator.js'
+import { checkHoldoutGate, streamPureText } from '../lib/twin/calibrator.js'
 
 function createFakeLlm(handler) {
   const calls = []
@@ -740,11 +740,12 @@ test('single-twin: eval retries transient length finish and passes reasoning-saf
     const cal = await engine.runCalibration({ id: 'demo-engineer', maxRounds: 1, lowScoreThreshold: 15 })
     assert.equal(cal.rounds.length, 1)
     assert.equal(judgeAttempts >= 2, true)
-    assert.equal(judgeMaxTokens.every(n => n >= 4096), true)
-    assert.equal(answerMaxTokens.every(n => n >= 4096), true)
+    assert.equal(judgeMaxTokens.every(n => n >= 8192), true)
+    assert.equal(answerMaxTokens.every(n => n >= 8192), true)
     assert.equal(patcherCalls.length, 1)
-    assert.equal(patcherCalls[0].maxTokens >= 8192, true)
+    assert.equal(patcherCalls[0].maxTokens >= 16384, true)
     assert.match(patcherCalls[0].sys, /保持 candidateBde 与原 core\/bde\.md 语言完全一致/)
+    assert.match(patcherCalls[0].sys, /1–2 条/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -793,6 +794,60 @@ test('single-twin: startJob runs calibration asynchronously with live status pol
     assert.equal(current.status, 'done')
     assert.equal(current.run.kind, 'calibration')
     assert.equal(current.run.finalHoldoutSummary.avgTotal, 20)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('single-twin: streamPureText keeps non-empty max-tokens output, rejects empty max-tokens, and chat/translator use >= 8192 maxTokens', async () => {
+  const nonEmptyMaxTokensLlm = {
+    async *stream() {
+      yield { type: 'text-delta', text: 'Partial but usable answer.' }
+      yield { type: 'finish', reason: { kind: 'max-tokens' } }
+    },
+  }
+  const text = await streamPureText(nonEmptyMaxTokensLlm, { provider: 'p', model: 'm', sessionId: 's1', messages: [] })
+  assert.equal(text, 'Partial but usable answer.')
+
+  const emptyMaxTokensLlm = {
+    async *stream() {
+      yield { type: 'finish', reason: { kind: 'max-tokens' } }
+    },
+  }
+  await assert.rejects(
+    streamPureText(emptyMaxTokensLlm, { provider: 'p', model: 'm', sessionId: 's2', messages: [] }),
+    /max-tokens/,
+  )
+
+  const root = mkdtempSync(join(tmpdir(), 'twin-tokens-'))
+  try {
+    const forgeDir = join(root, 'en-person', '05-exports')
+    mkdirSync(join(forgeDir, 'memories'), { recursive: true })
+    writeFileSync(join(forgeDir, 'core_dummy.txt'), '', 'utf8')
+    writeFileSync(join(forgeDir, 'system_prompt_bde.md'), [
+      '# En Person — Core Cognition',
+      '## B · Background',
+      '- Builds rockets and cars.',
+      '## D · Decision Procedure',
+      '- Reason from physics.',
+      '## E · Evaluation',
+      '- Ship fast.',
+    ].join('\n'), 'utf8')
+
+    const seenMaxTokens = []
+    const llm = createFakeLlm(async req => {
+      seenMaxTokens.push(req.maxTokens)
+      return 'Hello'
+    })
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'thinking-model' }),
+    })
+    engine.registerTwin({ dir: forgeDir })
+    await engine.chat({ id: 'en-person', message: '你好' })
+    assert.equal(seenMaxTokens.length, 3)
+    assert.equal(seenMaxTokens.every(n => n >= 8192), true)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

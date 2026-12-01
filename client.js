@@ -1492,6 +1492,7 @@ window.__ModuleLoader__.load({
               setNotice(next.message || '任务已完成')
               await loadState(selectedId)
             } else if (next.status === 'error') {
+              setNotice('')
               setError(next.error || '任务执行失败')
             } else if (next.status === 'cancelled') {
               setNotice(next.message || '已取消当前任务')
