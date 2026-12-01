@@ -27,9 +27,10 @@
 
 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 的原生会话彼此独立，关掉就忘。装上人格孪生 Bot 后，每个人格都有自己独立的本地 Markdown 记忆目录（无需 Git），持续沉淀偏好、决定和项目进度，换新会话照样接着干。
 
-支持两种用法：
+支持三种用法：
 - **纯插件模式**：直接装进 DSH，在普通会话里用多人格跨会话记忆。
 - **合并包模式（含完整 Bot 模式）**：一步装齐侧栏频道、私聊工作过程时间轴、微信直觉多人格群聊与工作区管理。
+- **个人数字孪生工作台**：内置独立纯聊工作区，支持常驻 BDES 四层核心认知、混合 RAG 情景记忆、中英双向桥接与无梯度离线校准。
 
 <a id="features"></a>
 
@@ -55,6 +56,16 @@
 | **按人格控制内置权限** | 右键人格可单独开关浏览器控制与电脑控制（Computer Use），避免一刀切授权。 |
 | **本地精选人格模板** | 移除上游外部人格市场请求与发布入口，改为纯本地内置 6 个原创实用人格模板（支持搜索、分类筛选、预览设定与一键导入）。 |
 
+### 个人数字孪生工作台（BDES + 混合 RAG + 无梯度校准）
+
+| 能力 | 做了什么 |
+| --- | --- |
+| **常驻四层核心认知（BDES）** | 用 `B`（背景与知识边界）、`D`（可执行决策步骤）、`E`（评估标尺与红线）、`S`（语气、语癖与原声锚点）稳住人物思维和口吻；就算关闭 RAG 也能独立按本人方式判断，编辑自动归档 `core/history/` 快照并支持一键回滚。 |
+| **混合 RAG 情景记忆（可开关）** | 本地 Markdown 卡片必带 `eventDate` 与逐字 `evidence`，内置中英文停用词过滤的 BM25 + 可选向量混合检索，同主题多年份按最新时间锚定；支持直接挂载标准目录或 `bde-persona-forge` 导出目录。 |
+| **纯对话零工具 + 中英桥接** | 数字孪生纯聊绝不暴露外部搜索或文件工具，守住知识边界；外语人格支持中英双向自动桥接（英文原声思考、按原口吻译回中文，气泡内附带英文原声与本轮召回溯源）。 |
+| **无梯度校准与 holdout 门禁** | 测试集（`train.jsonl` / `holdout.jsonl`）与人格目录完全解耦；后台异步四维打分并按 `sourceId` 防泄题，支持**「纯 BDES 校准（关 RAG）」**专项打磨核心决策，仅在盲测涨分且无老题退化时自动合并。 |
+| **可插拔扩展架构** | 后端通过 `TwinRegistry` 扩展 Retriever / Composer / Evaluator / Optimizer / Translator 与生命周期 Hook；前端通过 `window.__DshDigitalTwin__.registerTab(...)` 注入工作台标签页（详见 [docs/single-twin-spec.md](docs/single-twin-spec.md)）。 |
+
 <a id="screenshots"></a>
 
 <br />
@@ -71,6 +82,13 @@
 </p>
 
 *以上 5 张截图均采集自本地隔离运行的 DSH 0.2.2-rc.3 与本插件实机界面，展示对话为示例内容。*
+
+<!-- 数字孪生工作台截图预留位（截好图放到 docs/screenshots/ 后取消注释即可）：
+| | |
+| --- | --- |
+| <img src="docs/screenshots/twin-chat-bdes.png" alt="数字孪生纯对话与 BDES 独立决策" /><br />**数字孪生纯对话（零工具）**：支持中英双向桥接与英文原声对照，关闭 RAG 也能按常驻 BDES 独立决策。 | <img src="docs/screenshots/twin-rag-recall.png" alt="情景记忆 RAG 召回溯源" /><br />**混合 RAG 与召回溯源**：按话题动态联想时间锚定记忆卡片，气泡底部实时展示命中年份、主题与原话依据。 |
+| <img src="docs/screenshots/twin-bdes-editor.png" alt="核心 BDES 编辑与历史快照回滚" /><br />**核心 BDES 与记忆管理**：在线编辑 B/D/E/S 核心认知、回滚历史版本快照，并支持配置 Embedding 重建混合索引。 | <img src="docs/screenshots/twin-calibration.png" alt="无梯度学习与 holdout 门禁校准" /><br />**纯 BDES 无梯度校准**：解耦上传 `train` / `holdout` 测试集，后台异步四维打分，仅在盲测涨分且无老题退化时合并补丁。 |
+-->
 
 <a id="install"></a>
 
@@ -122,6 +140,7 @@ npm run pack:tobs   # 可用 TOBS_DIST=<目录> 指定桌面产物位置
 1. **选人格**：新会话输入框旁点「普通会话」，选一个人格或「＋ 新建人格」（右键可重命名）；已有普通会话也可直接绑定到某个人格并自动提炼入库。
 2. **改设定与看记忆**：在 **「人格工作台」**（或 **「设置 → 人格孪生」**）里编辑人格设定、查看或删掉某条记忆，也可按人格单独关闭自动记忆。
 3. **接上上次的活**：新开会话直接说「继续上次」，或按主题让它翻阅同工作区的历史对话。
+4. **玩转个人数字孪生**：从侧栏打开 **「数字孪生」**，挂载本地人格目录（或新建空目录），可按需切换 **情景记忆 RAG** 与 **中英桥接**，或在「测试集与校准闭环」里上传 `train` / `holdout` 跑无梯度自动校准。
 
 <a id="faq"></a>
 
@@ -171,10 +190,11 @@ npm test        # 单元测试
 | `lib/extract.js` | 模型调用与结构化解析 |
 | `lib/history.js` | 旧对话检索与范围隔离 |
 | `lib/web.js` | 复用 DSH 鉴权的管理路由 |
+| `lib/twin/` | 个人数字孪生引擎：BDES 组装、混合 RAG、中英桥接与无梯度校准 |
 | `test/` | `node:test` 单元测试 |
 | `scripts/pack-with-tobs.mjs` | 打包人格孪生 + 完整 Bot 模式合并包 |
 
-相关文档：[技术调研](docs/research.md) · [项目规划](docs/project-plan.md) · [开发记录](docs/development-log.md)
+相关文档：[数字孪生规范](docs/single-twin-spec.md) · [技术调研](docs/research.md) · [项目规划](docs/project-plan.md) · [开发记录](docs/development-log.md)
 
 </details>
 

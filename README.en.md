@@ -27,9 +27,10 @@
 
 Native sessions in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) are isolated and reset when closed. With Persona Twin Bot, each persona keeps its own local Markdown memory directory (no Git required), accumulating preferences, decisions, and project context across sessions.
 
-Two ways to use it:
+Three ways to use it:
 - **Standalone Plugin**: Drop into DSH to use per-persona cross-session memory directly in native chats.
 - **Full Bot Bundle**: All-in-one package adding sidebar channels, collapsible DM work timelines, intuitive multi-persona group chat, and group-wide workspace permissions.
+- **Personal Digital Twin Studio**: Built-in pure-chat zero-tool workspace powered by 4-layer resident BDES cognition, toggleable hybrid RAG episodic memory, bilingual bridging, and gradient-free offline calibration.
 
 <a id="features"></a>
 
@@ -54,6 +55,16 @@ Two ways to use it:
 | **Per-persona tool controls** | Right-click any persona to toggle built-in browser and computer-use capabilities individually. |
 | **6 built-in offline templates** | Purely local original persona templates with search, category filter, preview, and one-click import. |
 
+### Personal Digital Twin Studio (BDES + Hybrid RAG + Gradient-Free Calibration)
+
+| Capability | Details |
+| --- | --- |
+| **4-Layer Resident Cognition (BDES)** | Grounds decisions and voice in **B** (background & knowledge boundaries), **D** (executable decision procedure), **E** (evaluation rubrics & veto red lines), and **S** (style, cadence & verbatim voice anchors) — makes authentic decisions even with RAG disabled, with automatic `core/history/` snapshots and one-click rollback. |
+| **Toggleable Hybrid RAG Memory** | Plain local Markdown cards with mandatory `eventDate` and verbatim `evidence`; combines stopword-filtered BM25 with optional vector embeddings and recency anchoring. Natively mounts both standard layouts and `bde-persona-forge` exports. |
+| **Zero-Tool Pure Chat + Bilingual Bridge** | Never exposes external search or file tools during twin chat to preserve real knowledge boundaries; automatically translates Chinese queries into native English for English personas and translates replies back while keeping the original English text and recalled memory chips visible. |
+| **Gradient-Free Calibration & Holdout Gate** | Evaluation sets (`train.jsonl` / `holdout.jsonl`) stay completely decoupled from persona folders; runs asynchronous 4-dimension judging with `sourceId` leak guards and a dedicated **Pure-BDES (RAG-Off)** calibration mode, merging patches only when holdout improves with zero regressions. |
+| **Pluggable Extension Points** | Extend Retriever / Composer / Evaluator / Optimizer / Translator and lifecycle hooks via `TwinRegistry`, or inject custom UI tabs via `window.__DshDigitalTwin__.registerTab(...)` (see [docs/single-twin-spec.md](docs/single-twin-spec.md)). |
+
 <a id="screenshots"></a>
 
 ## Screenshots
@@ -69,6 +80,13 @@ Two ways to use it:
 </p>
 
 *All 5 screenshots were captured from an isolated DSH `0.2.2-rc.3` instance running this plugin.*
+
+<!-- Digital Twin Studio screenshot placeholders (drop PNGs into docs/screenshots/ and uncomment when ready):
+| | |
+| --- | --- |
+| <img src="docs/screenshots/twin-chat-bdes.png" alt="Digital Twin pure chat and BDES decision making" /><br />**Digital Twin Pure Chat (Zero Tools)**: Bilingual bridge with original English transcript and authentic BDES decision making even with RAG off. | <img src="docs/screenshots/twin-rag-recall.png" alt="Hybrid RAG recall chips and temporal anchoring" /><br />**Hybrid RAG Recall**: Dynamically surfaces time-anchored episodic memory cards with dates, topics, and verbatim evidence chips. |
+| <img src="docs/screenshots/twin-bdes-editor.png" alt="Resident BDES editor and snapshot rollback" /><br />**BDES Editor & Memory Index**: Edit resident B/D/E/S cognition online, roll back `core/history/` snapshots, and rebuild hybrid BM25 + vector indices. | <img src="docs/screenshots/twin-calibration.png" alt="Gradient-free calibration and holdout gate" /><br />**Pure-BDES Calibration Loop**: Upload decoupled `train`/`holdout` sets for async 4-dimension judging and regression-gated BDES updates. |
+-->
 
 <a id="install"></a>
 
@@ -143,7 +161,7 @@ npm run check   # Syntax check
 npm test        # Unit tests (node:test)
 ```
 
-Verify interactively using an isolated `DSH_HOME` profile.
+Verify interactively using an isolated `DSH_HOME` profile. For the personal digital twin storage schema and plugin extension API, see [docs/single-twin-spec.md](docs/single-twin-spec.md).
 
 <br />
 
