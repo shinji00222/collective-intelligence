@@ -1357,6 +1357,34 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M14.5 19c.4-2.2 1.8-3.5 3.7-3.5 1.1 0 2 .5 2.5 1.4' }))
     }
 
+    function renderInlineMarkdown(text) {
+      const lines = String(text ?? '').split('\n')
+      return lines.map((line, lineIdx) => {
+        const parts = []
+        const tokenRe = /(\*\*[^*]+?\*\*|\*[^*\n]+?\*)/g
+        let last = 0
+        let match
+        let partIdx = 0
+        while ((match = tokenRe.exec(line)) !== null) {
+          if (match.index > last) parts.push(line.slice(last, match.index))
+          const tok = match[0]
+          if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
+            parts.push(h('strong', { key: `b-${lineIdx}-${partIdx++}` }, tok.slice(2, -2)))
+          } else if (tok.startsWith('*') && tok.endsWith('*') && tok.length > 2) {
+            parts.push(h('em', { key: `i-${lineIdx}-${partIdx++}` }, tok.slice(1, -1)))
+          } else {
+            parts.push(tok)
+          }
+          last = tokenRe.lastIndex
+        }
+        if (last < line.length) parts.push(line.slice(last))
+        return h(React.Fragment, { key: `ln-${lineIdx}` },
+          ...(parts.length ? parts : ['']),
+          lineIdx < lines.length - 1 ? h('br', { key: `br-${lineIdx}` }) : null,
+        )
+      })
+    }
+
     function DigitalTwinWorkspace({ dockPanels = null, panelId = '' } = {}) {
       const [twins, setTwins] = useState([])
       const [plugins, setPlugins] = useState(null)
@@ -1389,6 +1417,7 @@ window.__ModuleLoader__.load({
       // Eval upload state
       const [evalSplit, setEvalSplit] = useState('train')
       const [evalJsonl, setEvalJsonl] = useState('')
+      const [calPureBde, setCalPureBde] = useState(true)
       const evalFileRef = React.useRef(null)
 
       useEffect(() => twinTabRegistry.subscribe(() => setExtTabs([...twinTabRegistry.tabs])), [])
@@ -1589,7 +1618,12 @@ window.__ModuleLoader__.load({
         if (!selectedId || busy || job?.status === 'running') return
         setBusy(true); setError(''); setNotice('')
         try {
-          const res = await call('/twin/job/start', { kind: 'eval', id: selectedId, split })
+          const res = await call('/twin/job/start', {
+            kind: 'eval',
+            id: selectedId,
+            split,
+            ...(calPureBde ? { ragEnabled: false } : {}),
+          })
           setJob(res.job || null)
           setNotice(res.job?.message || `已启动 ${split} 评测…`)
         } catch (err) {
@@ -1603,7 +1637,13 @@ window.__ModuleLoader__.load({
         if (!selectedId || busy || job?.status === 'running') return
         setBusy(true); setError(''); setNotice('')
         try {
-          const res = await call('/twin/job/start', { kind: 'calibration', id: selectedId, maxRounds: 3, maxNoGainRounds: 2 })
+          const res = await call('/twin/job/start', {
+            kind: 'calibration',
+            id: selectedId,
+            maxRounds: 3,
+            maxNoGainRounds: 2,
+            ...(calPureBde ? { ragEnabled: false } : {}),
+          })
           setJob(res.job || null)
           setNotice(res.job?.message || '已启动无梯度自动校准…')
         } catch (err) {
@@ -1629,7 +1669,7 @@ window.__ModuleLoader__.load({
         setBusy(true); setError(''); setNotice('')
         try {
           await call('/twin/settings', { id: selectedId, ragEnabled: Boolean(checked) })
-          setNotice(checked ? '已开启该人格的情景记忆 RAG' : '已关闭该人格的情景记忆 RAG（仅使用 B/D/E 核心认知）')
+          setNotice(checked ? '已开启该人格的情景记忆 RAG' : '已关闭该人格的情景记忆 RAG（仅使用 B/D/E/S 核心认知）')
           await loadState(selectedId)
         } catch (err) {
           setError(err.message)
@@ -1654,7 +1694,7 @@ window.__ModuleLoader__.load({
 
       const builtinTabs = [
         { id: 'chat', label: '纯对话（零工具）' },
-        { id: 'memory', label: '核心 BDE 与情景记忆' },
+        { id: 'memory', label: '核心 BDES 与情景记忆' },
         { id: 'calibrate', label: '测试集与校准闭环' },
         { id: 'plugins', label: '插件扩展' },
       ]
@@ -1759,8 +1799,8 @@ window.__ModuleLoader__.load({
                       turn.userTranslated && h('div', { style: { fontSize: 11, opacity: 0.72, marginTop: 4 } }, `→ EN: ${turn.userTranslated}`),
                     ),
                     h('div', { key: turn.id + '-a', className: 'dpm_bubbleTwin' },
-                      h('div', null, turn.assistant),
-                      turn.assistantOriginal && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, `英文原声：${turn.assistantOriginal}`),
+                      h('div', null, renderInlineMarkdown(turn.assistant)),
+                      turn.assistantOriginal && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, '英文原声：', renderInlineMarkdown(turn.assistantOriginal)),
                       turn.ragEnabled === false
                         ? h('div', { className: 'dpm_recallChips' }, '已关闭 RAG · 仅基于核心认知作答')
                         : turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
@@ -1772,7 +1812,7 @@ window.__ModuleLoader__.load({
                         ) : h('div', { className: 'dpm_recallChips' }, '未触发特定情景记忆，基于核心认知作答'),
                     ),
                   ]),
-                  !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '在独立数字孪生工作区中开始对话：系统会常驻注入 B/D/E 核心认知，并按当前话题动态联想 3–5 条真实记忆卡片（若开启 RAG），绝不调用任何外部工具。'),
+                  !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '在独立数字孪生工作区中开始对话：系统会常驻注入 B/D/E/S 核心认知，并按当前话题动态联想 3–5 条真实记忆卡片（若开启 RAG），绝不调用任何外部工具。'),
                 ),
                 h('div', { className: 'dpm_chatComposer' },
                   h('textarea', {
@@ -1789,7 +1829,7 @@ window.__ModuleLoader__.load({
               tab === 'memory' && h('div', { className: 'dpm_memSplit' },
                 h('div', { className: 'dpm_card' },
                   h('div', { className: 'dpm_cardHeader' },
-                    h('h2', { className: 'dpm_cardTitle' }, `常驻核心认知 BDE（当前 v${detail.meta.revision}）`),
+                    h('h2', { className: 'dpm_cardTitle' }, `常驻核心认知 BDES（当前 v${detail.meta.revision}）`),
                   ),
                   h('span', { className: 'dpm_mono' }, detail.dir),
                   h('textarea', {
@@ -1875,6 +1915,13 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'dpm_card' },
                   h('h2', { className: 'dpm_cardTitle' }, '无梯度学习与 holdout 门禁校准'),
                   h('div', { className: 'dpm_actions' },
+                    h('span', { className: 'dpm_label' }, '纯 BDES 校准（关 RAG）'),
+                    h(Switch, {
+                      checked: calPureBde,
+                      label: '纯 BDES 校准（关 RAG）',
+                      disabled: busy || job?.status === 'running',
+                      onChange: checked => setCalPureBde(Boolean(checked)),
+                    }),
                     h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.holdoutCount, onClick: () => handleRunEval('holdout') }, '跑 holdout 基线分'),
                     h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.trainCount, onClick: () => handleRunEval('train') }, '跑 train 诊断'),
                     h(Button, {
@@ -1896,7 +1943,10 @@ window.__ModuleLoader__.load({
                       return h('div', { key: run.id, className: 'dpm_detailBox' },
                         h('div', { className: 'dpm_itemTop' },
                           h('span', { className: 'dpm_itemTitle' }, `${run.kind === 'calibration' ? `自动校准（合并 ${run.mergedCount ?? 0} 轮）` : `评测 (${run.split})`} · ${run.id}`),
-                          h(Tag, null, `rev-${run.revision}`),
+                          h('div', { className: 'dpm_actions' },
+                            h(Tag, null, run.ragEnabled === false ? '纯 BDES（无 RAG）' : '含 RAG'),
+                            h(Tag, null, `rev-${run.revision}`),
+                          ),
                         ),
                         summary && h('div', { className: 'dpm_meta' },
                           h('span', null, `总分 ${summary.avgTotal}/20`),

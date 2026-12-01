@@ -6,6 +6,8 @@ import { test } from 'node:test'
 import { apply } from '../index.js'
 import { createTwinEngine } from '../lib/twin/engine.js'
 import { checkHoldoutGate, streamPureText } from '../lib/twin/calibrator.js'
+import { normalizeEnglishBde } from '../lib/twin/composer.js'
+import { createHybridRagRetriever } from '../lib/twin/retriever.js'
 
 function createFakeLlm(handler) {
   const calls = []
@@ -848,6 +850,156 @@ test('single-twin: streamPureText keeps non-empty max-tokens output, rejects emp
     await engine.chat({ id: 'en-person', message: '你好' })
     assert.equal(seenMaxTokens.length, 3)
     assert.equal(seenMaxTokens.every(n => n >= 8192), true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('retriever: filters English stopwords, ignores stale v1 index.json, and prunes unrelated noise on larger corpora', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-retriever-noise-'))
+  try {
+    const memoriesDir = join(root, 'memories')
+    mkdirSync(memoriesDir, { recursive: true })
+    const cards = []
+    for (let i = 0; i < 14; i++) {
+      cards.push({
+        id: `noise-${i}`,
+        file: `noise-${i}.md`,
+        eventDate: '2025-01-07',
+        topic: i % 2 === 0 ? 'ukraine' : 'greenland',
+        sourceId: `src-${i}`,
+        tags: ['geopolitics'],
+        summary: 'Talking about how they would think right now if you could call that again.',
+        body: 'Talking about how they would think right now if you could call that again.',
+        evidence: ['You were there when they said that would really work again.'],
+      })
+    }
+    cards.push({
+      id: 'openai-card',
+      file: 'openai.md',
+      eventDate: '2024-03-01',
+      topic: 'OpenAI',
+      sourceId: 'src-openai',
+      tags: ['AI', 'nonprofit'],
+      summary: 'OpenAI started as an open-source nonprofit counterweight to Google before shifting closed.',
+      body: 'OpenAI started as an open-source nonprofit counterweight to Google before shifting closed.',
+      evidence: ['OpenAI was supposed to be open source and nonprofit.'],
+    })
+
+    // Write a stale version: 1 index.json with uncleaned stopword tf to verify retriever ignores v1 cache.
+    writeFileSync(join(memoriesDir, 'index.json'), JSON.stringify({
+      version: 1,
+      entries: cards.map(c => ({ id: c.id, tokenCount: 10, tf: { you: 5, were: 5, think: 5, openai: 1 } })),
+    }), 'utf8')
+
+    const retriever = createHybridRagRetriever()
+    const openaiRes = await retriever.retrieve({
+      query: 'You were a co-founder of OpenAI back then. Do you think they made the right call if you could do it again?',
+      memoriesDir,
+      cards,
+      limit: 4,
+    })
+    assert.equal(openaiRes.length, 1)
+    assert.equal(openaiRes[0].id, 'openai-card')
+
+    // Unknown fabricated project name sharing only English stopwords must return empty, NOT noise cards.
+    const heliosRes = await retriever.retrieve({
+      query: 'That battery project called Project Helios-9 that you were talking about — did they kill it again?',
+      memoriesDir,
+      cards,
+      limit: 4,
+    })
+    assert.equal(heliosRes.length, 0)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('composer & calibrator: BDES S-section normalization, RAG-off D/E/S guidance, missingRuleLayer S, and maxAllowedDrop=2 default', async () => {
+  const normalized = normalizeEnglishBde([
+    '# Elon Musk — 常驻核心认知层 (BDES)',
+    '## B · 背景与边界',
+    '- Builds rockets.',
+    '## D · 决策步骤',
+    '- Cut requirements first.',
+    '## E · 评估红线',
+    '- Reject crutches.',
+    '## S · 语气、语癖与原声锚点',
+    '- Plain prose only.',
+  ].join('\n'))
+  assert.match(normalized, /Core Cognition \(BDES\)/)
+  assert.match(normalized, /## S · Style, Cadence & Voice Anchors/)
+  assert.equal(/[\u4e00-\u9fff]/.test(normalized), false)
+
+  // Default maxAllowedDrop=2 allows +/-2 judge jitter if score stays >= passThreshold and mean improves.
+  const gatePass = checkHoldoutGate(
+    [{ id: 'h1', question: 'q1', total: 17 }, { id: 'h2', question: 'q2', total: 10 }],
+    [{ id: 'h1', question: 'q1', total: 15 }, { id: 'h2', question: 'q2', total: 18 }],
+  )
+  assert.equal(gatePass.accepted, true)
+
+  // Calibration can explicitly override ragEnabled=false (pure BDES mode) even when persona meta has ragEnabled=true.
+  const root = mkdtempSync(join(tmpdir(), 'twin-pure-bdes-cal-'))
+  try {
+    const personaDir = makeTempPersonaDir(root)
+    const seenPrompts = []
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      const usr = req.messages.at(-1)?.content?.[0]?.text || ''
+      if (sys.includes('保真度评审员')) {
+        const parsed = JSON.parse(usr)
+        const fixed = parsed.twinAnswer.includes('纯BDES补丁')
+        return JSON.stringify({
+          stance: fixed ? 5 : 3,
+          decisionPath: fixed ? 5 : 3,
+          evaluationRule: fixed ? 5 : 3,
+          styleAndBoundary: fixed ? 5 : 2,
+          missingRuleLayer: fixed ? 'none' : 'S',
+          diagnosis: fixed ? '风格与决策到位' : '使用了清单体，缺少 S 层口语规范',
+        })
+      }
+      if (sys.includes('无梯度个人数字孪生认知迭代优化器')) {
+        assert.match(sys, /missingRuleLayer 为 S/)
+        return JSON.stringify({
+          summary: '补充 S 层去清单体规则',
+          changes: ['禁止 Markdown 小标题清单'],
+          candidateBde: [
+            '## B · Background',
+            '- 十年后端工程师。',
+            '## D · Decision Procedure',
+            '- 先算迁移成本与长期锁定风险。',
+            '## E · Evaluation',
+            '- 年费超 1000 直接淘汰。',
+            '## S · 语气、语癖与原声锚点',
+            '- 纯BDES补丁：直接口语回答，禁止列表。',
+          ].join('\n'),
+        })
+      }
+      seenPrompts.push(sys)
+      return sys.includes('纯BDES补丁') ? '纯BDES补丁：直接换开源。' : '**方案**：可以考虑。'
+    })
+
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    engine.registerTwin({ dir: personaDir }) // default ragEnabled !== false (true)
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'train',
+      content: JSON.stringify({ id: 't1', sourceId: 's-t', eventDate: '2025-06-01', topic: 'tool-pricing', question: '涨价咋办？', referenceAnswer: '换开源。' }),
+    })
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'holdout',
+      content: JSON.stringify({ id: 'h1', sourceId: 's-h', eventDate: '2025-06-02', topic: 'tool-pricing', question: '翻倍咋办？', referenceAnswer: '换开源。' }),
+    })
+
+    const cal = await engine.runCalibration({ id: 'demo-engineer', ragEnabled: false, maxRounds: 2, lowScoreThreshold: 15 })
+    assert.equal(cal.ragEnabled, false)
+    assert.equal(cal.mergedCount, 1)
+    assert.equal(seenPrompts.every(p => p.includes('已关闭混合 RAG')), true)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
