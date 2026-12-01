@@ -1418,6 +1418,8 @@ window.__ModuleLoader__.load({
       const [evalSplit, setEvalSplit] = useState('train')
       const [evalJsonl, setEvalJsonl] = useState('')
       const [calPureBde, setCalPureBde] = useState(true)
+      const [judgeProvider, setJudgeProvider] = useState('')
+      const [judgeModel, setJudgeModel] = useState('')
       const evalFileRef = React.useRef(null)
 
       useEffect(() => twinTabRegistry.subscribe(() => setExtTabs([...twinTabRegistry.tabs])), [])
@@ -1502,6 +1504,8 @@ window.__ModuleLoader__.load({
           setEmbEndpoint(d.meta?.embedding?.endpoint || '')
           setEmbModel(d.meta?.embedding?.model || '')
           setEmbKey(d.meta?.embedding?.apiKey || '')
+          setJudgeProvider(d.meta?.judgeProvider || '')
+          setJudgeModel(d.meta?.judgeModel || '')
         } catch (err) {
           setError(err.message)
         }
@@ -1614,6 +1618,15 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function buildJudgePayload() {
+        const p = judgeProvider.trim()
+        const m = judgeModel.trim()
+        return {
+          ...(p ? { judgeProvider: p } : {}),
+          ...(m ? { judgeModel: m } : {}),
+        }
+      }
+
       async function handleRunEval(split) {
         if (!selectedId || busy || job?.status === 'running') return
         setBusy(true); setError(''); setNotice('')
@@ -1623,9 +1636,29 @@ window.__ModuleLoader__.load({
             id: selectedId,
             split,
             ...(calPureBde ? { ragEnabled: false } : {}),
+            ...buildJudgePayload(),
           })
           setJob(res.job || null)
           setNotice(res.job?.message || `已启动 ${split} 评测…`)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleRunAblation() {
+        if (!selectedId || busy || job?.status === 'running') return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          const res = await call('/twin/job/start', {
+            kind: 'ablation',
+            id: selectedId,
+            split: 'holdout',
+            ...buildJudgePayload(),
+          })
+          setJob(res.job || null)
+          setNotice(res.job?.message || '已启动 4 组消融对照…')
         } catch (err) {
           setError(err.message)
         } finally {
@@ -1643,9 +1676,40 @@ window.__ModuleLoader__.load({
             maxRounds: 3,
             maxNoGainRounds: 2,
             ...(calPureBde ? { ragEnabled: false } : {}),
+            ...buildJudgePayload(),
           })
           setJob(res.job || null)
           setNotice(res.job?.message || '已启动无梯度自动校准…')
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleSaveJudge() {
+        if (!selectedId || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          const p = judgeProvider.trim()
+          const m = judgeModel.trim()
+          await call('/twin/settings', { id: selectedId, judgeProvider: p, judgeModel: m })
+          setNotice(m ? `已保存独立裁判模型：${p ? `${p}/` : ''}${m}` : '已清空独立裁判模型（默认使用当前对话模型）')
+          await loadState(selectedId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleToggleTwoStep(checked) {
+        if (!selectedId || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          await call('/twin/settings', { id: selectedId, twoStepGeneration: Boolean(checked) })
+          setNotice(checked ? '已开启两步推演（先按 D/E 算立场，再按 S 转自然口语）' : '已切换回单步直出')
+          await loadState(selectedId)
         } catch (err) {
           setError(err.message)
         } finally {
@@ -1723,7 +1787,7 @@ window.__ModuleLoader__.load({
             },
             h('div', { className: 'dpm_studioPersonMain' },
               h('span', { className: 'dpm_studioPersonName' }, item.displayName),
-              h('span', { className: 'dpm_studioPersonMeta' }, `v${item.revision} · ${item.ragEnabled === false ? '无 RAG' : '混合 RAG'}`),
+              h('span', { className: 'dpm_studioPersonMeta' }, `v${item.revision} · ${item.ragEnabled === false ? '无 RAG' : '混合 RAG'}${item.twoStepGeneration ? ' · 两步' : ''}`),
             ),
             h(Button, {
               size: 'sm', variant: 'ghost', disabled: busy, title: '移除挂载（不删除本地文件）',
@@ -1770,6 +1834,14 @@ window.__ModuleLoader__.load({
                 label: '开启情景记忆 RAG',
                 disabled: busy,
                 onChange: handleToggleRag,
+              }),
+              detail && h(Tag, null, detail.meta?.twoStepGeneration ? '两步推演' : '单步直出'),
+              detail && h('span', { className: 'dpm_label' }, '两步推演'),
+              detail && h(Switch, {
+                checked: Boolean(detail.meta?.twoStepGeneration),
+                label: '开启两步推演（先 D/E 算立场再转 S 口语）',
+                disabled: busy,
+                onChange: handleToggleTwoStep,
               }),
               dockPanels && panelId && h(Button, {
                 size: 'sm', variant: 'outline',
@@ -1923,6 +1995,7 @@ window.__ModuleLoader__.load({
                       onChange: checked => setCalPureBde(Boolean(checked)),
                     }),
                     h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.holdoutCount, onClick: () => handleRunEval('holdout') }, '跑 holdout 基线分'),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.holdoutCount, onClick: handleRunAblation }, '跑 4 组消融对照'),
                     h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.trainCount, onClick: () => handleRunEval('train') }, '跑 train 诊断'),
                     h(Button, {
                       size: 'sm', variant: 'primary',
@@ -1930,6 +2003,22 @@ window.__ModuleLoader__.load({
                       onClick: handleCalibrate,
                     }, job?.status === 'running' ? '后台校准中…' : '启动无梯度自动校准（最多 3 轮）'),
                     job?.status === 'running' && h(Button, { size: 'sm', variant: 'outline', onClick: handleCancelJob }, '取消任务'),
+                  ),
+                  h('div', { className: 'dpm_actions', style: { marginTop: 8 } },
+                    h('span', { className: 'dpm_label' }, '独立裁判模型（留空默认用当前模型）'),
+                    h(Input, {
+                      value: judgeProvider,
+                      placeholder: 'Provider（可选）',
+                      style: { maxWidth: 160 },
+                      onChange: v => setJudgeProvider(typeof v === 'string' ? v : v.target.value),
+                    }),
+                    h(Input, {
+                      value: judgeModel,
+                      placeholder: '裁判 Model ID（可选）',
+                      style: { maxWidth: 220 },
+                      onChange: v => setJudgeModel(typeof v === 'string' ? v : v.target.value),
+                    }),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: handleSaveJudge }, '保存裁判配置'),
                   ),
                   job?.status === 'running' && h('div', { className: 'dpm_detailBox' },
                     h('div', { className: 'dpm_itemTop' },
@@ -1940,11 +2029,18 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'dpm_list' },
                     ...(detail.runs || []).map(run => {
                       const summary = run.summary || run.finalHoldoutSummary
+                      const title = run.kind === 'calibration'
+                        ? `自动校准（合并 ${run.mergedCount ?? 0} 轮）`
+                        : run.kind === 'ablation'
+                          ? `4 组消融对照 (${run.split || 'holdout'})`
+                          : `评测 (${run.split})`
                       return h('div', { key: run.id, className: 'dpm_detailBox' },
                         h('div', { className: 'dpm_itemTop' },
-                          h('span', { className: 'dpm_itemTitle' }, `${run.kind === 'calibration' ? `自动校准（合并 ${run.mergedCount ?? 0} 轮）` : `评测 (${run.split})`} · ${run.id}`),
+                          h('span', { className: 'dpm_itemTitle' }, `${title} · ${run.id}`),
                           h('div', { className: 'dpm_actions' },
-                            h(Tag, null, run.ragEnabled === false ? '纯 BDES（无 RAG）' : '含 RAG'),
+                            run.kind !== 'ablation' && h(Tag, null, run.ragEnabled === false ? '纯 BDES（无 RAG）' : '含 RAG'),
+                            run.twoStepGeneration && h(Tag, null, '两步推演'),
+                            run.judgeModel && h(Tag, null, `裁判: ${run.judgeModel}`),
                             h(Tag, null, `rev-${run.revision}`),
                           ),
                         ),
@@ -1954,6 +2050,19 @@ window.__ModuleLoader__.load({
                           h('span', null, `D路径 ${summary.avgDims?.decisionPath}`),
                           h('span', null, `E底线 ${summary.avgDims?.evaluationRule}`),
                           h('span', null, `风格边界 ${summary.avgDims?.styleAndBoundary}`),
+                          summary.rebuttalCount > 0 && h('span', null, `反驳守住率 ${Math.round((summary.rebuttalHoldRate ?? 0) * 100)}% (${summary.rebuttalCount}题)`),
+                        ),
+                        run.kind === 'ablation' && run.report?.arms?.length > 0 && h('div', { className: 'dpm_list' },
+                          ...run.report.arms.map(arm => h('div', { key: arm.id, className: 'dpm_meta' },
+                            h('strong', null, arm.label),
+                            h('span', null, `总分 ${arm.summary?.avgTotal ?? '-'}/20`),
+                            !arm.isBaseline && h('span', null, `Δ ${(arm.deltaVsBare?.avgTotal ?? 0) >= 0 ? '+' : ''}${arm.deltaVsBare?.avgTotal ?? 0}`),
+                            h('span', null, `立场 ${arm.summary?.avgDims?.stance ?? '-'}`),
+                            h('span', null, `D ${arm.summary?.avgDims?.decisionPath ?? '-'}`),
+                            h('span', null, `E ${arm.summary?.avgDims?.evaluationRule ?? '-'}`),
+                            h('span', null, `S ${arm.summary?.avgDims?.styleAndBoundary ?? '-'}`),
+                            arm.summary?.rebuttalCount > 0 && h('span', null, `反驳守住 ${Math.round((arm.summary?.rebuttalHoldRate ?? 0) * 100)}%`),
+                          )),
                         ),
                         run.rounds?.length > 0 && h('div', { className: 'dpm_list' },
                           ...run.rounds.map((rd, idx) => h('p', { key: idx, className: 'dpm_hint' },

@@ -573,6 +573,7 @@ export function apply(ctx) {
     twinUploadEval: body => twinEngine.uploadEval(body),
     twinRunEval: body => twinEngine.runEval(body),
     twinRunCalibration: body => twinEngine.runCalibration(body),
+    twinRunAblation: body => twinEngine.runAblation(body),
     twinStartJob: body => twinEngine.startJob(body),
     twinJobStatus: id => twinEngine.jobStatus(id),
     twinCancelJob: id => twinEngine.cancelJob(id),

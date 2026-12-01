@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { apply } from '../index.js'
 import { createBdeTemporalComposer, extractStyleSection } from '../lib/twin/composer.js'
 import { createTwinEngine, rewriteRetrievalQuery, shouldRewriteFollowUp } from '../lib/twin/engine.js'
 
@@ -618,6 +619,101 @@ test('integration-v1: storage voiceAnchors + S-layer back-translation + structur
     const pureBdeArm = ablation.report.arms.find(a => a.id === 'pure-bde')
     assert.ok(pureBdeArm.deltaVsBare.avgTotal > 0)
   } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('runtime-v1: startJob supports kind=ablation and apply(ctx) registers /twin/ablation/run route', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-ablation-job-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = join(root, 'dsh-home')
+  const cleanups = []
+  const routes = new Map()
+  try {
+    const dir = makeRichPersonaDir(root)
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      if (sys.includes('保真度评审员')) {
+        return JSON.stringify({
+          stance: 4, decisionPath: 4, evaluationRule: 4, styleAndBoundary: 4,
+          missingRuleLayer: 'none', diagnosis: '正常',
+        })
+      }
+      return '直接换开源。'
+    })
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    engine.registerTwin({ dir })
+    engine.uploadEval({
+      id: 'lin-engineer',
+      split: 'holdout',
+      content: JSON.stringify({
+        id: 'h-ab-1',
+        sourceId: 'src-ab',
+        eventDate: '2025-06-02',
+        topic: 'tool-pricing',
+        question: '订阅软件涨价怎么选？',
+        referenceAnswer: '换开源。',
+      }),
+    })
+
+    const started = engine.startJob({
+      kind: 'ablation',
+      id: 'lin-engineer',
+      split: 'holdout',
+      judgeProvider: 'judge-p',
+      judgeModel: 'judge-m',
+    })
+    assert.equal(started.started, true)
+    let job = engine.jobStatus('lin-engineer')
+    for (let i = 0; i < 60 && job?.status === 'running'; i++) {
+      await new Promise(r => setTimeout(r, 20))
+      job = engine.jobStatus('lin-engineer')
+    }
+    assert.equal(job.status, 'done')
+    assert.equal(job.run.kind, 'ablation')
+    assert.equal(job.run.judgeModel, 'judge-m')
+    assert.equal(job.run.report.arms.length, 4)
+
+    const ctx = {
+      logger: { warn() {}, info() {} },
+      agents: { get: () => null, list: () => [] },
+      sessions: { get: () => null },
+      systemPrompt: { section: () => () => {}, context: () => () => {} },
+      tools: {},
+      llm: { async *stream() {} },
+      connection: {
+        fetch: {
+          register({ path, methods, fetch }) {
+            for (const method of methods) routes.set(`${method} ${path}`, fetch)
+            return async () => {}
+          },
+        },
+      },
+      sessionQuery: {
+        async filterSessions() { return [] },
+        async readTitleSnapshots() { return [] },
+        async filterEvents() { return [] },
+        async observeSession() { throw new Error('not found') },
+      },
+      provide() {},
+      on() {},
+      effect(fn) {
+        const cleanup = fn()
+        if (typeof cleanup === 'function') cleanups.push(cleanup)
+      },
+    }
+    apply(ctx)
+    assert.equal(routes.has('POST /api/persona-continuity/twin/ablation/run'), true)
+  } finally {
+    for (const cleanup of cleanups) {
+      try { await cleanup() } catch {}
+    }
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
     rmSync(root, { recursive: true, force: true })
   }
 })
