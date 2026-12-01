@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { TwinStorage, normalizeVoiceAnchors, parseEvalJsonl } from '../lib/twin/storage.js'
+import { TwinStorage, normalizeStyleExamples, normalizeVoiceAnchors, parseEvalJsonl } from '../lib/twin/storage.js'
+import { createBdeTemporalComposer } from '../lib/twin/composer.js'
 import { createHybridRagRetriever } from '../lib/twin/retriever.js'
 import { buildTranslateInstruction, createLlmBilingualTranslator } from '../lib/twin/translator.js'
 
@@ -419,4 +420,82 @@ test('translator: injects ## S styleRules into bilingual instructions while keep
   assert.equal(seenSystems.length, 1)
   assert.match(seenSystems[0], /高精度口语翻译器/)
   assert.match(seenSystems[0], /说话直接锋利，保留口语粗粝感/)
+})
+
+test('storage & composer: readPersonaMeta and updatePersonaSettings preserve styleExamples and nativeLanguage', () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-style-examples-'))
+  try {
+    const runtimeDir = join(root, 'runtime')
+    const storage = new TwinStorage(runtimeDir)
+    const twinDir = join(root, 'forge-exports')
+    mkdirSync(join(twinDir, 'core', 'history'), { recursive: true })
+    mkdirSync(join(twinDir, 'memories'), { recursive: true })
+    writeFileSync(join(twinDir, 'core', 'bde.md'), [
+      '# Demo — Core Cognition (BDES)',
+      '## B · Background',
+      '- Physics-first engineer.',
+      '## D · Decision Procedure',
+      '- Delete unnecessary meetings.',
+      '## E · Evaluation',
+      '- Measure raw unit cost.',
+      '## S · Style',
+      '- Lead with the core take.',
+    ].join('\n'), 'utf8')
+    writeFileSync(join(twinDir, 'persona.json'), JSON.stringify({
+      id: 'forge-demo',
+      displayName: 'Forge Demo',
+      nativeLanguage: 'en',
+      ragEnabled: false,
+      styleExamples: [
+        null,
+        { user: '', assistant: 'skip missing user' },
+        { user: '  First   question?  ', assistant: '  Direct   answer.  ' },
+        { user: 'Second question?', assistant: 'Short second answer.' },
+        { user: 'Third question?', assistant: 'Should be capped at 2.' },
+      ],
+    }), 'utf8')
+
+    const mounted = storage.mountTwinDir(twinDir)
+    assert.equal(mounted.meta.nativeLanguage, 'en')
+    assert.deepEqual(mounted.meta.styleExamples, [
+      { user: 'First question?', assistant: 'Direct answer.' },
+      { user: 'Second question?', assistant: 'Short second answer.' },
+    ])
+
+    // Toggling settings must not wipe styleExamples or nativeLanguage.
+    const updated = storage.updatePersonaSettings('forge-demo', {
+      ragEnabled: true,
+      twoStepGeneration: true,
+    })
+    assert.equal(updated.ragEnabled, true)
+    assert.equal(updated.twoStepGeneration, true)
+    assert.equal(updated.nativeLanguage, 'en')
+    assert.deepEqual(updated.styleExamples, mounted.meta.styleExamples)
+
+    const diskMeta = JSON.parse(readFileSync(join(twinDir, 'persona.json'), 'utf8'))
+    assert.equal(diskMeta.nativeLanguage, 'en')
+    assert.deepEqual(diskMeta.styleExamples, mounted.meta.styleExamples)
+
+    const reloaded = new TwinStorage(runtimeDir).readPersonaMeta(twinDir)
+    assert.deepEqual(reloaded.styleExamples, mounted.meta.styleExamples)
+
+    const composed = createBdeTemporalComposer().compose({
+      persona: reloaded,
+      bde: storage.readBde('forge-demo'),
+      recalled: [],
+      ragEnabled: true,
+      personaLanguage: 'en',
+      userMessage: 'How should we run this team?',
+    })
+    assert.match(composed.systemPrompt, /## Spoken Style Warmup/)
+    assert.match(composed.systemPrompt, /User: First question\?/)
+    assert.match(composed.systemPrompt, /Forge Demo: Direct answer\./)
+
+    // Direct helper check for clearing via patch.
+    assert.deepEqual(normalizeStyleExamples('not-an-array'), [])
+    const cleared = storage.updatePersonaSettings('forge-demo', { styleExamples: [] })
+    assert.equal(cleared.styleExamples, undefined)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
