@@ -201,9 +201,9 @@ test('runtime-v1: follow-up query rewrite resolves multi-turn coreference in con
   }
 })
 
-test('runtime-v1: temporal folding collapses older same-topic cards into one-line evolution notes (zh & en)', () => {
+test('runtime-v1: temporal folding separates date-only records from explicit stance updates (zh & en)', () => {
   const composer = createBdeTemporalComposer()
-  const recalled = [
+  const dateOnlyRecalled = [
     {
       id: 'mem-2025-pricing',
       eventDate: '2025-05-18',
@@ -222,19 +222,45 @@ test('runtime-v1: temporal folding collapses older same-topic cards into one-lin
     },
   ]
 
-  const zhOut = composer.compose({
+  // Without explicit stance-change evidence, date difference alone must NOT claim supersession.
+  const zhDateOnly = composer.compose({
     persona: { id: 'p1', displayName: '林工' },
     bde: '## B · Background\n- 工程师\n## S · 表达口吻\n- 直给',
-    recalled,
+    recalled: dateOnlyRecalled,
     ragEnabled: true,
     personaLanguage: 'zh',
     userMessage: '效率软件涨价怎么看？',
   })
-  assert.match(zhOut.systemPrompt, /2025年新原话/)
-  assert.match(zhOut.systemPrompt, /早期关于「tool-pricing」的观点（已被 2025-05-18 更新）/)
-  assert.equal(zhOut.systemPrompt.includes('2021年老原话：那会儿觉得一年花几百挺划算'), false)
+  assert.match(zhDateOnly.systemPrompt, /2025年新原话/)
+  assert.match(zhDateOnly.systemPrompt, /仅时间较早，无明确观点更新证据/)
+  assert.equal(zhDateOnly.systemPrompt.includes('已被 2025-05-18 更新'), false)
 
-  const enOut = composer.compose({
+  // With explicit supersededBy evidence, older stance folds with change & reason details.
+  const zhExplicitUpdate = composer.compose({
+    persona: { id: 'p1', displayName: '林工' },
+    bde: '## B · Background\n- 工程师\n## S · 表达口吻\n- 直给',
+    recalled: [
+      dateOnlyRecalled[0],
+      {
+        ...dateOnlyRecalled[1],
+        supersededBy: {
+          cardId: 'mem-2025-pricing',
+          eventDate: '2025-05-18',
+          changeEvidence: '从愿意付费订阅改为全面切向开源。',
+          reasonEvidence: '软件年费翻倍且导出受限。',
+          reasonMissing: false,
+        },
+      },
+    ],
+    ragEnabled: true,
+    personaLanguage: 'zh',
+    userMessage: '效率软件涨价怎么看？',
+  })
+  assert.match(zhExplicitUpdate.systemPrompt, /早期关于「tool-pricing」的观点（已被 2025-05-18 更新）/)
+  assert.match(zhExplicitUpdate.systemPrompt, /从愿意付费订阅改为全面切向开源/)
+  assert.equal(zhExplicitUpdate.systemPrompt.includes('2021年老原话：那会儿觉得一年花几百挺划算'), false)
+
+  const enDateOnly = composer.compose({
     persona: { id: 'p2', displayName: 'Alex' },
     bde: '## B · Background\n- Engineer.\n## S · Style\n- Blunt.',
     recalled: [
@@ -259,9 +285,45 @@ test('runtime-v1: temporal folding collapses older same-topic cards into one-lin
     personaLanguage: 'en',
     userMessage: 'Thoughts on SaaS pricing?',
   })
-  assert.match(enOut.systemPrompt, /New quote: open source wins/)
-  assert.match(enOut.systemPrompt, /Earlier stance on tool-pricing \(superseded by 2025-05-18\)/)
-  assert.equal(enOut.systemPrompt.includes('Old quote: SaaS saved time back then'), false)
+  assert.match(enDateOnly.systemPrompt, /New quote: open source wins/)
+  assert.match(enDateOnly.systemPrompt, /no explicit stance-change evidence/)
+  assert.equal(enDateOnly.systemPrompt.includes('superseded by 2025-05-18'), false)
+
+  const enExplicitUpdate = composer.compose({
+    persona: { id: 'p2', displayName: 'Alex' },
+    bde: '## B · Background\n- Engineer.\n## S · Style\n- Blunt.',
+    recalled: [
+      {
+        id: 'en-new',
+        eventDate: '2025-05-18',
+        topic: 'tool-pricing',
+        summary: 'Switched completely to self-hosted open source.',
+        evidence: ['New quote: open source wins long term.'],
+        isLatestForTopic: true,
+      },
+      {
+        id: 'en-old',
+        eventDate: '2021-04-10',
+        topic: 'tool-pricing',
+        summary: 'Paid SaaS felt convenient early on.',
+        evidence: ['Old quote: SaaS saved time back then.'],
+        isLatestForTopic: false,
+        supersededBy: {
+          cardId: 'en-new',
+          eventDate: '2025-05-18',
+          changeEvidence: 'Switched from paid SaaS to self-hosted open source.',
+          reasonEvidence: '',
+          reasonMissing: true,
+        },
+      },
+    ],
+    ragEnabled: true,
+    personaLanguage: 'en',
+    userMessage: 'Thoughts on SaaS pricing?',
+  })
+  assert.match(enExplicitUpdate.systemPrompt, /Earlier stance on tool-pricing \(superseded by 2025-05-18\)/)
+  assert.match(enExplicitUpdate.systemPrompt, /missing in evidence/)
+  assert.equal(enExplicitUpdate.systemPrompt.includes('Old quote: SaaS saved time back then'), false)
 })
 
 test('runtime-v1: voiceAnchors inject when RAG is off/empty and translator receives S-layer styleRules', async () => {
