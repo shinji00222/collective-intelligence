@@ -765,3 +765,133 @@ test('runtime-v1: composer enforces 1-3 short paragraph brevity and anti-aphoris
   }
 })
 
+test('reliability: meta.nativeLanguage wins over guessing, calibration survives patch errors, ablation reports progress, and unregister cancels active job', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-engine-hardening-'))
+  try {
+    // 1. meta.nativeLanguage='en' overrides Chinese-heavy BDE/cards in chat & detail.
+    const langDir = join(root, 'mixed-lang')
+    mkdirSync(join(langDir, 'core', 'history'), { recursive: true })
+    mkdirSync(join(langDir, 'episodic'), { recursive: true })
+    writeFileSync(join(langDir, 'persona.json'), JSON.stringify({
+      id: 'mixed-lang',
+      displayName: 'Mixed Twin',
+      nativeLanguage: 'en',
+      revision: 1,
+    }), 'utf8')
+    writeFileSync(join(langDir, 'core', 'bde.md'), [
+      '# Mixed Twin — 中文标题和大量中文背景说明用来干扰脚本检测',
+      '## B · Background',
+      '- 这里故意写满几十个中文字测试是否会压过 meta.nativeLanguage 的显式声明。',
+      '## D · Decision Procedure',
+      '- Always test physical limits first.',
+      '## E · Evaluation',
+      '- Reject bloat.',
+    ].join('\n'), 'utf8')
+
+    let seenLangPrompts = []
+    const langLlm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      if (sys.includes('precise bilingual translator')) return 'Why cut bloat?'
+      if (sys.includes('高精度口语翻译器')) return '先砍冗余。'
+      seenLangPrompts.push(sys)
+      return 'Cut bloat first.'
+    })
+    const langEngine = createTwinEngine({
+      root: join(root, 'rt-lang'),
+      llm: langLlm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    langEngine.registerTwin({ dir: langDir })
+    assert.equal(langEngine.detail('mixed-lang').personaLanguage, 'en')
+    const langTurn = await langEngine.chat({ id: 'mixed-lang', message: '为什么要砍冗余？' })
+    assert.equal(langTurn.turn.personaLanguage, 'en')
+    assert.equal(langTurn.turn.translated, true)
+    assert.match(seenLangPrompts[0], /natural conversational English/)
+
+    // 2. runCalibration survives persistent patcher errors cleanly (records rejected round instead of throwing).
+    const calDir = makeRichPersonaDir(root)
+    let patchCalls = 0
+    const calLlm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      if (sys.includes('保真度评审员')) {
+        return JSON.stringify({
+          stance: 3, decisionPath: 3, evaluationRule: 3, styleAndBoundary: 3,
+          missingRuleLayer: 'E', diagnosis: '需要更清晰红线',
+        })
+      }
+      if (sys.includes('无梯度个人数字孪生认知迭代优化器')) {
+        patchCalls++
+        throw new Error('patcher transient outage')
+      }
+      return '直接换开源。'
+    })
+    const calEngine = createTwinEngine({
+      root: join(root, 'rt-cal'),
+      llm: calLlm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    calEngine.registerTwin({ dir: calDir })
+    calEngine.uploadEval({
+      id: 'lin-engineer',
+      split: 'train',
+      content: JSON.stringify({ id: 't1', sourceId: 's1', eventDate: '2025-06-01', topic: 'pricing', question: '涨价咋办？', referenceAnswer: '换开源。' }),
+    })
+    calEngine.uploadEval({
+      id: 'lin-engineer',
+      split: 'holdout',
+      content: JSON.stringify({ id: 'h1', sourceId: 's2', eventDate: '2025-06-02', topic: 'pricing', question: '翻倍咋办？', referenceAnswer: '换开源。' }),
+    })
+    const calRun = await calEngine.runCalibration({
+      id: 'lin-engineer',
+      ragEnabled: false,
+      maxRounds: 2,
+      maxNoGainRounds: 1,
+      lowScoreThreshold: 15,
+    })
+    assert.equal(patchCalls, 2) // 1 initial attempt + 1 retry
+    assert.equal(calRun.rounds[0].status, 'rejected')
+    assert.match(calRun.rounds[0].gate.reason, /补丁生成或校验失败/)
+    assert.equal(calRun.rounds[1].status, 'converged')
+
+    // 3. runAblation forwards fine-grained progress across 4 arms; unregisterTwin cancels running job.
+    const progressEvents = []
+    let releaseDelay = null
+    const slowLlm = {
+      async *stream(req) {
+        const sys = req.messages[0]?.content?.[0]?.text || ''
+        if (releaseDelay) await releaseDelay
+        const text = sys.includes('保真度评审员')
+          ? JSON.stringify({ stance: 4, decisionPath: 4, evaluationRule: 4, styleAndBoundary: 4, missingRuleLayer: 'none', diagnosis: 'ok' })
+          : '直接选开源。'
+        yield { type: 'text-delta', text }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }
+    const abEngine = createTwinEngine({
+      root: join(root, 'rt-ab'),
+      llm: slowLlm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    abEngine.registerTwin({ dir: calDir })
+    abEngine.uploadEval({
+      id: 'lin-engineer',
+      split: 'holdout',
+      content: JSON.stringify({ id: 'h-p', sourceId: 's-p', eventDate: '2025-06-02', topic: 'pricing', question: '翻倍咋办？', referenceAnswer: '换开源。' }),
+    })
+    await abEngine.runAblation({
+      id: 'lin-engineer',
+      split: 'holdout',
+      onProgress: evt => progressEvents.push(evt),
+    })
+    assert.equal(progressEvents.some(e => e.total === 4 && e.done === 4), true)
+
+    releaseDelay = new Promise(resolve => setTimeout(resolve, 300))
+    const jobRes = abEngine.startJob({ kind: 'eval', id: 'lin-engineer', split: 'holdout' })
+    assert.equal(jobRes.started, true)
+    abEngine.unregisterTwin('lin-engineer')
+    assert.equal(abEngine.jobStatus('lin-engineer')?.status, 'cancelled')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+

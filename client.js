@@ -1421,6 +1421,7 @@ window.__ModuleLoader__.load({
       const [judgeProvider, setJudgeProvider] = useState('')
       const [judgeModel, setJudgeModel] = useState('')
       const evalFileRef = React.useRef(null)
+      const detailReqRef = React.useRef(0)
 
       useEffect(() => twinTabRegistry.subscribe(() => setExtTabs([...twinTabRegistry.tabs])), [])
 
@@ -1495,9 +1496,11 @@ window.__ModuleLoader__.load({
 
       async function loadDetail(id) {
         if (!id) return
+        const reqId = ++detailReqRef.current
         setError('')
         try {
           const d = await call('/twin/detail?id=' + encodeURIComponent(id))
+          if (reqId !== detailReqRef.current) return
           setDetail(d)
           setJob(d.activeJob || null)
           setBdeDraft(d.bde || '')
@@ -1507,6 +1510,8 @@ window.__ModuleLoader__.load({
           setJudgeProvider(d.meta?.judgeProvider || '')
           setJudgeModel(d.meta?.judgeModel || '')
         } catch (err) {
+          if (reqId !== detailReqRef.current) return
+          setDetail(prev => (prev?.id === id ? prev : null))
           setError(err.message)
         }
       }
@@ -1516,10 +1521,15 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (!selectedId || job?.status !== 'running') return
         let alive = true
+        let inFlight = false
+        let pollErrors = 0
         const poll = async () => {
+          if (inFlight || !alive) return
+          inFlight = true
           try {
             const next = await call('/twin/job/status?id=' + encodeURIComponent(selectedId))
             if (!alive || !next) return
+            pollErrors = 0
             setJob(next)
             if (next.status === 'done') {
               setNotice(next.message || '任务已完成')
@@ -1530,7 +1540,15 @@ window.__ModuleLoader__.load({
             } else if (next.status === 'cancelled') {
               setNotice(next.message || '已取消当前任务')
             }
-          } catch {}
+          } catch {
+            pollErrors++
+            if (alive && pollErrors >= 3) {
+              alive = false
+              setError('无法获取后台任务状态，请刷新确认')
+            }
+          } finally {
+            inFlight = false
+          }
         }
         const timer = setInterval(() => { void poll() }, 2000)
         return () => {
@@ -1556,7 +1574,7 @@ window.__ModuleLoader__.load({
       }
 
       async function handleSendChat() {
-        if (!selectedId || !chatInput.trim() || busy) return
+        if (!selectedId || detail?.id !== selectedId || !chatInput.trim() || busy) return
         setBusy(true); setError(''); setNotice('')
         try {
           await call('/twin/chat', { id: selectedId, message: chatInput.trim() })
@@ -1570,7 +1588,7 @@ window.__ModuleLoader__.load({
       }
 
       async function handleSaveBde() {
-        if (!selectedId || busy) return
+        if (!selectedId || detail?.id !== selectedId || busy) return
         setBusy(true); setError(''); setNotice('')
         try {
           const res = await call('/twin/bde/save', { id: selectedId, bde: bdeDraft, reason: 'manual' })
@@ -1584,7 +1602,7 @@ window.__ModuleLoader__.load({
       }
 
       async function handleRebuildIndex() {
-        if (!selectedId || busy) return
+        if (!selectedId || detail?.id !== selectedId || busy) return
         setBusy(true); setError(''); setNotice('')
         try {
           const embedding = embEndpoint.trim() && embModel.trim()
@@ -1601,7 +1619,7 @@ window.__ModuleLoader__.load({
       }
 
       async function handleUploadEval() {
-        if (!selectedId || !evalJsonl.trim() || busy) return
+        if (!selectedId || detail?.id !== selectedId || !evalJsonl.trim() || busy) return
         setBusy(true); setError(''); setNotice('')
         try {
           const res = await call('/twin/eval/upload', { id: selectedId, split: evalSplit, content: evalJsonl })

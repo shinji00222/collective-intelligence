@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { TwinStorage, normalizeStyleExamples, normalizeVoiceAnchors, parseEvalJsonl } from '../lib/twin/storage.js'
 import { createBdeTemporalComposer } from '../lib/twin/composer.js'
 import { createHybridRagRetriever, buildEpisodicIndex } from '../lib/twin/retriever.js'
-import { buildTranslateInstruction, createLlmBilingualTranslator } from '../lib/twin/translator.js'
+import { buildTranslateInstruction, createLlmBilingualTranslator, detectLanguage } from '../lib/twin/translator.js'
 
 test('storage: independent voice-anchors.json read/save, normalization, cap at 5, and eval decoupling', () => {
   const root = mkdtempSync(join(tmpdir(), 'twin-voice-anchors-'))
@@ -582,6 +582,76 @@ test('retriever: sparse high-precision mode returns 0 cards for abstract questio
     })
     assert.equal(hit.length, 1)
     assert.equal(hit[0].id, 'c-autopilot')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('reliability: translator neutral input & inner quotes, storage snapshot/filename/dir/JSON hardening', async () => {
+  // 1. Neutral text (digits/punctuation/emoji) returns '' rather than triggering false en->zh translation.
+  assert.equal(detectLanguage('666'), '')
+  assert.equal(detectLanguage('??? 123'), '')
+  assert.equal(detectLanguage('Hello'), 'en')
+  assert.equal(detectLanguage('你好'), 'zh')
+
+  // 2. Quote stripping only removes outer matched wrapper quotes, preserving internal quoted phrases.
+  const translator = createLlmBilingualTranslator()
+  const preserved = await translator.translate({
+    llm: {
+      async *stream() {
+        yield { type: 'text-delta', text: '"First principles" beats "consensus" every time.' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    },
+    provider: 'p',
+    model: 'm',
+    text: '第一性原理胜过共识',
+    from: 'zh',
+    to: 'en',
+  })
+  assert.equal(preserved, '"First principles" beats "consensus" every time.')
+
+  const unwrapped = await translator.translate({
+    llm: {
+      async *stream() {
+        yield { type: 'text-delta', text: '“先看物理极限，别扯别的。”' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    },
+    provider: 'p',
+    model: 'm',
+    text: 'Check physics first.',
+    from: 'en',
+    to: 'zh',
+  })
+  assert.equal(unwrapped, '先看物理极限，别扯别的。')
+
+  // 3. Storage reliability: snapshot collision guard, invalid runId filename sanitization, .md directory skip, corrupt persona.json.
+  const root = mkdtempSync(join(tmpdir(), 'twin-storage-hardening-'))
+  try {
+    const storage = new TwinStorage(join(root, 'runtime'))
+    const created = storage.createScaffoldTwin({ id: 'hard-demo', displayName: '加固测试' })
+
+    // Pre-create rev-001-manual.md snapshot file so saveBde avoids overwriting it.
+    writeFileSync(join(created.dir, 'core', 'history', 'rev-001-manual.md'), 'old-snapshot-keep', 'utf8')
+    storage.saveBde('hard-demo', '## B\n- Updated\n## D\n- Check\n## E\n- Red line', { reason: 'manual', snapshot: true })
+    const histFiles = storage.listBdeHistory('hard-demo')
+    assert.equal(histFiles.length, 2)
+    assert.equal(histFiles.some(h => h.file === 'rev-001-manual.md' && h.content === 'old-snapshot-keep'), true)
+
+    // Subdirectory ending with .md inside episodic/ must not crash readEpisodicCards with EISDIR.
+    mkdirSync(join(created.dir, 'episodic', 'nested.md'), { recursive: true })
+    assert.deepEqual(storage.readEpisodicCards('hard-demo'), [])
+
+    // Unsafe characters in run.id (such as ':' or '..') are sanitized cleanly on Windows.
+    const savedRun = storage.saveEvalRun('hard-demo', { id: '..\\bad:run/id', kind: 'eval', split: 'holdout', summary: { count: 0, avgTotal: 0 } })
+    assert.equal(/[\\/:*?"<>|]/.test(savedRun.id), false)
+    assert.equal(savedRun.id.startsWith('.'), false)
+    assert.equal(storage.listEvalRuns('hard-demo').some(r => r.id === savedRun.id), true)
+
+    // Corrupted persona.json throws a clear Chinese error instead of raw SyntaxError.
+    writeFileSync(join(created.dir, 'persona.json'), '{broken json', 'utf8')
+    assert.throws(() => storage.readPersonaMeta(created.dir), /persona\.json 格式损坏/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
