@@ -1121,3 +1121,110 @@ test('composer: moves S to tail for recency, strips S from Stage 1 draft, and ap
   assert.ok(spoken.systemPrompt.indexOf('## S · How You Talk') > spoken.systemPrompt.indexOf('## Ground Rules'))
   assert.match(spoken.systemPrompt, /Walk out if you are not adding value/)
 })
+
+test('runCalibration: requireDistinctJudge, cached trainEval + rejectedHistory on rejected round, and pairwiseGate integration', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-cal-hardening-'))
+  try {
+    const personaDir = makeTempPersonaDir(root)
+    let trainGenCalls = 0
+    let patchCalls = 0
+    let pairwiseCalls = 0
+    const seenRejectedHistories = []
+
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      const user = req.messages.at(-1)?.content?.[0]?.text || ''
+      if (sys.includes('盲测成对评审员')) {
+        pairwiseCalls++
+        const parsed = JSON.parse(user)
+        const winner = parsed.answerA.includes('第二轮好补丁')
+          ? 'A'
+          : parsed.answerB.includes('第二轮好补丁')
+            ? 'B'
+            : 'tie'
+        return JSON.stringify({ winner, reason: '第二轮更贴合' })
+      }
+      if (sys.includes('保真度评审员')) {
+        const parsed = JSON.parse(user)
+        const good = parsed.twinAnswer.includes('第二轮好补丁')
+        return JSON.stringify({
+          stance: good ? 5 : 3,
+          decisionPath: good ? 5 : 3,
+          evaluationRule: good ? 5 : 3,
+          styleAndBoundary: 4,
+          missingRuleLayer: good ? 'none' : 'E',
+          diagnosis: good ? '达标' : '缺底线',
+        })
+      }
+      if (sys.includes('无梯度个人数字孪生认知迭代优化器')) {
+        patchCalls++
+        const parsed = JSON.parse(user)
+        seenRejectedHistories.push(parsed.rejectedHistory || [])
+        if (patchCalls === 1) {
+          return JSON.stringify({
+            summary: '第一轮无效补丁',
+            changes: ['无效规则'],
+            patches: [{ section: 'E', op: 'append', content: '第一轮无效补丁规则。' }],
+          })
+        }
+        return JSON.stringify({
+          summary: '第二轮好补丁',
+          changes: ['有效红线'],
+          patches: [{ section: 'E', op: 'append', content: '第二轮好补丁：绝不妥协。' }],
+        })
+      }
+      if (user.includes('练习题')) trainGenCalls++
+      if (sys.includes('第二轮好补丁')) return '第二轮好补丁：绝不妥协。'
+      return '普通回答。'
+    })
+
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'gen-model' }),
+    })
+    engine.registerTwin({ dir: personaDir })
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'train',
+      content: JSON.stringify({ id: 't-1', question: '练习题：怎么选工具？', referenceAnswer: '绝不妥协。' }),
+    })
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'holdout',
+      content: JSON.stringify({ id: 'h-1', question: '盲测题：涨价怎么办？', referenceAnswer: '绝不妥协。' }),
+    })
+
+    // requireDistinctJudge blocks when judgeModel == gen-model
+    await assert.rejects(
+      engine.runCalibration({ id: 'demo-engineer', requireDistinctJudge: true }),
+      /独立裁判/,
+    )
+
+    // With distinct judgeModel + pairwiseGate:
+    // Round 1 patch is rejected (delta=0) -> Round 2 reuses cached trainEval (trainGenCalls stays 1!)
+    // and passes rejectedHistory to round 2 patcher -> Round 2 merges via pairwiseGate!
+    const cal = await engine.runCalibration({
+      id: 'demo-engineer',
+      judgeModel: 'independent-judge',
+      requireDistinctJudge: true,
+      pairwiseGate: true,
+      maxRounds: 2,
+      maxNoGainRounds: 2,
+    })
+
+    assert.equal(cal.sameModelJudge, false)
+    assert.equal(cal.pairwiseGate, true)
+    assert.equal(cal.mergedCount, 1)
+    assert.equal(cal.rounds[0].status, 'rejected')
+    assert.equal(cal.rounds[1].status, 'merged')
+    assert.equal(cal.rounds[1].gate.pairwiseSummary.candidateWins, 1)
+    assert.equal(trainGenCalls, 1) // Round 2 reused Round 1 trainEval!
+    assert.equal(seenRejectedHistories[0].length, 0)
+    assert.equal(seenRejectedHistories[1].length, 1)
+    assert.equal(seenRejectedHistories[1][0].summary, '第一轮无效补丁')
+    assert.equal(pairwiseCalls, 2) // 1 holdout item * 2 directions (forward + reverse)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

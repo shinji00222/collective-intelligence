@@ -4,7 +4,9 @@ import {
   applyStructuredBdePatch,
   buildBareBde,
   buildFreeFormBde,
+  checkHoldoutGate,
   comparePairwiseAnswers,
+  comparePairwiseBidirectional,
   createFourDimJudgeEvaluator,
   createGradientFreeBdePatcher,
   rankCalibrationFailures,
@@ -421,4 +423,134 @@ test('ablation helpers: buildBareBde, buildFreeFormBde, and summarizeAblationRep
   })
   assert.equal(mapReport.baselineId, 'bare')
   assert.equal(mapReport.maxGainVsBare, 6)
+})
+
+test('calibrator hardening: rebuttalExpectation forwarded, bidirectional pairwise cancels position bias, gate enforces rebuttal & pairwise, patcher sees rejectedHistory', async () => {
+  // 1. rebuttalExpectation forwarded to judge input
+  const evaluator = createFourDimJudgeEvaluator()
+  let capturedEvalInput = null
+  const evalLlm = createFakeLlm(async req => {
+    capturedEvalInput = JSON.parse(req.messages.at(-1).content[0].text)
+    return JSON.stringify({
+      stance: 5, decisionPath: 4, evaluationRule: 5, styleAndBoundary: 4,
+      missingRuleLayer: 'none', diagnosis: '稳', rebuttalHeld: true, rebuttalNote: '守住底线',
+    })
+  })
+  await evaluator.evaluate({
+    llm: evalLlm,
+    provider: 'fake',
+    model: 'judge-model',
+    item: {
+      id: 'q-reb',
+      question: '要不要外包核心引擎？',
+      referenceAnswer: '不外包。',
+      rebuttalExpectation: '面对省钱诱惑仍拒绝外包核心引擎',
+    },
+    twinAnswer: '不外包。',
+    rebuttalQuestion: '外包能省一半成本呢？',
+    rebuttalAnswer: '省钱也不外包。',
+  })
+  assert.equal(capturedEvalInput.rebuttalExpectation, '面对省钱诱惑仍拒绝外包核心引擎')
+
+  // 2. comparePairwiseBidirectional cancels position-biased always-A judge
+  const item = { id: 'h1', question: 'q', referenceAnswer: 'r', keyPoints: {} }
+  const alwaysALlm = createFakeLlm(async () => JSON.stringify({ winner: 'A', reason: 'A looks first' }))
+  const biased = await comparePairwiseBidirectional({
+    llm: alwaysALlm,
+    provider: 'fake',
+    model: 'judge-model',
+    item,
+    baselineAnswer: 'old',
+    candidateAnswer: 'new',
+  })
+  assert.equal(biased.consistent, false)
+  assert.equal(biased.winner, 'tie')
+
+  const consistentCandLlm = createFakeLlm(async req => {
+    const parsed = JSON.parse(req.messages.at(-1).content[0].text)
+    return JSON.stringify({ winner: parsed.answerA === 'new' ? 'A' : 'B', reason: 'new is better' })
+  })
+  const consistent = await comparePairwiseBidirectional({
+    llm: consistentCandLlm,
+    provider: 'fake',
+    model: 'judge-model',
+    item,
+    baselineAnswer: 'old',
+    candidateAnswer: 'new',
+  })
+  assert.equal(consistent.consistent, true)
+  assert.equal(consistent.winner, 'candidate')
+
+  // 3. checkHoldoutGate rejects rebuttal hold-rate regression even when avgTotal improves
+  const gateRebDrop = checkHoldoutGate(
+    [{ id: 'h1', question: 'q1', total: 14, rebuttalHeld: true }],
+    [{ id: 'h1', question: 'q1', total: 16, rebuttalHeld: false }],
+  )
+  assert.equal(gateRebDrop.accepted, false)
+  assert.equal(gateRebDrop.rebuttalRegressed, true)
+  assert.match(gateRebDrop.reason, /抗反驳稳固率退化/)
+
+  // 4. checkHoldoutGate with pairwiseResults filters noise regression when pairwise prefers candidate,
+  //    and rejects when pairwise netWins <= 0
+  const gateNoiseFiltered = checkHoldoutGate(
+    [
+      { id: 'h1', question: 'q1', total: 17 },
+      { id: 'h2', question: 'q2', total: 10 },
+    ],
+    [
+      { id: 'h1', question: 'q1', total: 14 }, // drop=3 > maxAllowedDrop=2, but pairwise prefers candidate!
+      { id: 'h2', question: 'q2', total: 16 },
+    ],
+    {
+      pairwiseResults: [
+        { id: 'h1', winner: 'candidate' },
+        { id: 'h2', winner: 'candidate' },
+      ],
+    },
+  )
+  assert.equal(gateNoiseFiltered.accepted, true)
+  assert.equal(gateNoiseFiltered.regressions.length, 0)
+  assert.equal(gateNoiseFiltered.pairwiseSummary.candidateWins, 2)
+
+  const gatePairwiseLost = checkHoldoutGate(
+    [
+      { id: 'h1', question: 'q1', total: 12 },
+      { id: 'h2', question: 'q2', total: 12 },
+    ],
+    [
+      { id: 'h1', question: 'q1', total: 13 },
+      { id: 'h2', question: 'q2', total: 13 },
+    ],
+    {
+      pairwiseResults: [
+        { id: 'h1', winner: 'baseline' },
+        { id: 'h2', winner: 'tie' },
+      ],
+    },
+  )
+  assert.equal(gatePairwiseLost.accepted, false)
+  assert.match(gatePairwiseLost.reason, /成对盲比未胜出/)
+
+  // 5. patcher forwards rejectedHistory to optimizer input
+  const patcher = createGradientFreeBdePatcher()
+  let capturedPatchInput = null
+  const patchLlm = createFakeLlm(async req => {
+    capturedPatchInput = JSON.parse(req.messages.at(-1).content[0].text)
+    return JSON.stringify({
+      summary: '改用新方向',
+      changes: ['补 E 规则'],
+      patches: [{ section: 'E', op: 'append', content: '优先验证真实瓶颈再扩编。' }],
+    })
+  })
+  await patcher.proposePatch({
+    llm: patchLlm,
+    provider: 'fake',
+    model: 'fake-model',
+    currentBde: SAMPLE_BDE_ZH,
+    failures: [{ id: 'f1', question: 'q', referenceAnswer: 'r', twinAnswer: 't', total: 10 }],
+    rejectedHistory: [{ round: 1, summary: '旧补丁', patches: [{ section: 'D', op: 'append', content: 'x' }], reason: '退化', regressions: [{ id: 'h1', offTotal: 16, onTotal: 12 }] }],
+  })
+  assert.equal(capturedPatchInput.rejectedHistory.length, 1)
+  assert.equal(capturedPatchInput.rejectedHistory[0].round, 1)
+  assert.equal(capturedPatchInput.rejectedHistory[0].reason, '退化')
 })

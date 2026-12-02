@@ -652,6 +652,19 @@ test('reliability: translator neutral input & inner quotes, storage snapshot/fil
     // Corrupted persona.json throws a clear Chinese error instead of raw SyntaxError.
     writeFileSync(join(created.dir, 'persona.json'), '{broken json', 'utf8')
     assert.throws(() => storage.readPersonaMeta(created.dir), /persona\.json 格式损坏/)
+
+    // Duplicate ids within the same JSONL split are rejected.
+    const dupJsonl = [
+      JSON.stringify({ id: 'dup-1', question: 'q1', referenceAnswer: 'a1' }),
+      JSON.stringify({ id: 'dup-1', question: 'q2', referenceAnswer: 'a2' }),
+    ].join('\n')
+    assert.throws(() => parseEvalJsonl(dupJsonl), /重复 id：dup-1/)
+
+    // Strict readEvalDataset surfaces corrupted file errors instead of silently returning [].
+    storage.saveEvalDataset('hard-demo', 'train', JSON.stringify({ id: 'ok-1', question: 'q', referenceAnswer: 'a' }))
+    writeFileSync(join(storage.evalRoot, 'hard-demo', 'train.jsonl'), '{broken', 'utf8')
+    assert.deepEqual(storage.readEvalDataset('hard-demo', 'train'), [])
+    assert.throws(() => storage.readEvalDataset('hard-demo', 'train', { strict: true }), /train\.jsonl 解析失败/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
