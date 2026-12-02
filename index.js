@@ -577,6 +577,14 @@ export function apply(ctx) {
     twinStartJob: body => twinEngine.startJob(body),
     twinJobStatus: id => twinEngine.jobStatus(id),
     twinCancelJob: id => twinEngine.cancelJob(id),
+    twinGroupList: () => twinEngine.groups.list(),
+    twinGroupCreate: body => twinEngine.groups.create(body),
+    twinGroupUpdate: body => twinEngine.groups.update(body),
+    twinGroupDelete: id => twinEngine.groups.remove(id),
+    twinGroupDetail: id => twinEngine.groups.detail(id),
+    twinGroupSend: body => twinEngine.groups.send(body),
+    twinGroupCancel: id => twinEngine.groups.cancel(id),
+    twinGroupClear: id => twinEngine.groups.clear(id),
   }
 
   const twinEngine = createTwinEngine({

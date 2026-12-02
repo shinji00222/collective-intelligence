@@ -140,6 +140,17 @@ window.__ModuleLoader__.load({
 .dpm_recallChip{padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-module-platform)}
 .dpm_scoreGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
 .dpm_scoreBox{padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l3);display:grid;gap:2px}
+.dpm_sideSwitch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:10px;background:var(--dsw-alias-bg-module-platform)}
+.dpm_sideSwitchBtn{padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
+.dpm_sideSwitchBtn[aria-pressed=true]{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+.dpm_groupSystem{align-self:center;padding:4px 12px;border-radius:999px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.dpm_groupSpeakerRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}
+.dpm_mentionBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dpm_mentionChip{padding:3px 9px;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}
+.dpm_mentionChip:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dpm_memberGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:220px;overflow:auto;padding:8px;border-radius:10px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2)}
+.dpm_memberCheck{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;font-size:13px;cursor:pointer}
+.dpm_memberCheck:hover{background:var(--dsw-alias-interactive-bg-hover)}
 `
     const styleId = 'dsh-persona-twin/styles'
     if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(styleId) + ']') === null) {
@@ -1423,6 +1434,25 @@ window.__ModuleLoader__.load({
       const evalFileRef = React.useRef(null)
       const detailReqRef = React.useRef(0)
 
+      // Sidebar view & batch filter + Twin Group Chat state
+      const [viewMode, setViewMode] = useState('twins') // 'twins' | 'groups'
+      const [twinSearch, setTwinSearch] = useState('')
+      const [groups, setGroups] = useState([])
+      const [selectedGroupId, setSelectedGroupId] = useState('')
+      const [groupDetail, setGroupDetail] = useState(null)
+      const [groupInput, setGroupInput] = useState('')
+      const [groupModalOpen, setGroupModalOpen] = useState(false)
+      const [groupEditId, setGroupEditId] = useState('')
+      const [groupNameDraft, setGroupNameDraft] = useState('')
+      const [groupTopicDraft, setGroupTopicDraft] = useState('')
+      const [groupMembersDraft, setGroupMembersDraft] = useState([])
+      const [groupMemberSearch, setGroupMemberSearch] = useState('')
+      const [groupModeDraft, setGroupModeDraft] = useState('mention')
+      const [groupRoundsDraft, setGroupRoundsDraft] = useState(2)
+      const [groupMaxRespDraft, setGroupMaxRespDraft] = useState(2)
+      const [groupIndepDraft, setGroupIndepDraft] = useState(false)
+      const groupReqRef = React.useRef(0)
+
       useEffect(() => twinTabRegistry.subscribe(() => setExtTabs([...twinTabRegistry.tabs])), [])
 
       useEffect(() => {
@@ -1516,7 +1546,70 @@ window.__ModuleLoader__.load({
         }
       }
 
-      useEffect(() => { void loadState() }, [])
+      async function loadGroups(preferGroupId) {
+        try {
+          const data = await call('/twin/group/list')
+          const list = data.groups || []
+          setGroups(list)
+          const nextId = preferGroupId !== undefined
+            ? preferGroupId
+            : (list.some(g => g.id === selectedGroupId) ? selectedGroupId : (list[0]?.id || ''))
+          setSelectedGroupId(nextId)
+          if (nextId) await loadGroupDetail(nextId)
+          else setGroupDetail(null)
+        } catch (err) {
+          setError(err.message)
+        }
+      }
+
+      async function loadGroupDetail(id) {
+        if (!id) return
+        const reqId = ++groupReqRef.current
+        try {
+          const d = await call('/twin/group/detail?id=' + encodeURIComponent(id))
+          if (reqId !== groupReqRef.current) return
+          setGroupDetail(d)
+        } catch (err) {
+          if (reqId !== groupReqRef.current) return
+          setGroupDetail(prev => (prev?.group?.id === id ? prev : null))
+          setError(err.message)
+        }
+      }
+
+      useEffect(() => { void loadState(); void loadGroups() }, [])
+
+      useEffect(() => {
+        if (!selectedGroupId || groupDetail?.run?.status !== 'running') return
+        let alive = true
+        let inFlight = false
+        let pollErrors = 0
+        const poll = async () => {
+          if (inFlight || !alive) return
+          inFlight = true
+          try {
+            const next = await call('/twin/group/detail?id=' + encodeURIComponent(selectedGroupId))
+            if (!alive || !next) return
+            pollErrors = 0
+            setGroupDetail(next)
+            if (next.run?.status !== 'running') {
+              await loadGroups(selectedGroupId)
+            }
+          } catch {
+            pollErrors++
+            if (alive && pollErrors >= 3) {
+              alive = false
+              setError('无法获取群聊最新状态，请点击刷新')
+            }
+          } finally {
+            inFlight = false
+          }
+        }
+        const timer = setInterval(() => { void poll() }, 1200)
+        return () => {
+          alive = false
+          clearInterval(timer)
+        }
+      }, [selectedGroupId, groupDetail?.run?.status])
 
       useEffect(() => {
         if (!selectedId || job?.status !== 'running') return
@@ -1560,12 +1653,124 @@ window.__ModuleLoader__.load({
       async function handleMount() {
         setBusy(true); setError(''); setNotice('')
         try {
-          const res = mountMode === 'mount'
-            ? await call('/twin/register', { dir: mountDir })
-            : await call('/twin/register', { create: true, id: newId, displayName: newName, baseDir: mountDir })
-          setMountOpen(false); setMountDir(''); setNewId(''); setNewName('')
-          setNotice(`已挂载数字孪生「${res.displayName || res.id}」`)
-          await loadState(res.id)
+          if (mountMode === 'batch') {
+            const res = await call('/twin/register', { batchDir: mountDir })
+            const okCount = res.mounted?.length || 0
+            const skipCount = res.skipped?.length || 0
+            setMountOpen(false); setMountDir('')
+            setNotice(`批量挂载完成：成功 ${okCount} 个${skipCount ? `，跳过 ${skipCount} 个` : ''}`)
+            await loadState(res.mounted?.[0]?.id || selectedId)
+          } else {
+            const res = mountMode === 'mount'
+              ? await call('/twin/register', { dir: mountDir })
+              : await call('/twin/register', { create: true, id: newId, displayName: newName, baseDir: mountDir })
+            setMountOpen(false); setMountDir(''); setNewId(''); setNewName('')
+            setNotice(`已挂载数字孪生「${res.displayName || res.id}」`)
+            await loadState(res.id)
+          }
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      function openCreateGroupModal() {
+        setGroupEditId('')
+        setGroupNameDraft('')
+        setGroupTopicDraft('')
+        setGroupMembersDraft(twins.slice(0, 3).map(t => t.id))
+        setGroupMemberSearch('')
+        setGroupModeDraft('mention')
+        setGroupRoundsDraft(2)
+        setGroupMaxRespDraft(2)
+        setGroupIndepDraft(false)
+        setGroupModalOpen(true)
+      }
+
+      function openEditGroupModal(g) {
+        if (!g) return
+        setGroupEditId(g.id)
+        setGroupNameDraft(g.name || '')
+        setGroupTopicDraft(g.topic || '')
+        setGroupMembersDraft(Array.isArray(g.members) ? [...g.members] : [])
+        setGroupMemberSearch('')
+        setGroupModeDraft(g.settings?.mode || 'mention')
+        setGroupRoundsDraft(g.settings?.rounds ?? 2)
+        setGroupMaxRespDraft(g.settings?.maxResponders ?? 2)
+        setGroupIndepDraft(Boolean(g.settings?.independentFirst))
+        setGroupModalOpen(true)
+      }
+
+      async function handleSaveGroupModal() {
+        setBusy(true); setError(''); setNotice('')
+        try {
+          const payload = {
+            name: groupNameDraft.trim() || '孪生群聊',
+            topic: groupTopicDraft.trim(),
+            members: groupMembersDraft,
+            settings: {
+              mode: groupModeDraft,
+              rounds: Number(groupRoundsDraft) || 2,
+              maxResponders: Number(groupMaxRespDraft) || 2,
+              independentFirst: Boolean(groupIndepDraft),
+            },
+          }
+          const saved = groupEditId
+            ? await call('/twin/group/update', { id: groupEditId, ...payload })
+            : await call('/twin/group/create', payload)
+          setGroupModalOpen(false)
+          setViewMode('groups')
+          setNotice(groupEditId ? `已更新群聊「${saved.name}」` : `已创建群聊「${saved.name}」`)
+          await loadGroups(saved.id)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleUpdateGroupSettings(patch) {
+        if (!selectedGroupId || busy) return
+        setError('')
+        try {
+          await call('/twin/group/update', { id: selectedGroupId, settings: patch })
+          await loadGroups(selectedGroupId)
+        } catch (err) {
+          setError(err.message)
+        }
+      }
+
+      async function handleSendGroupMessage() {
+        if (!selectedGroupId || !groupInput.trim() || busy || groupDetail?.run?.status === 'running') return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          await call('/twin/group/send', { id: selectedGroupId, message: groupInput.trim() })
+          setGroupInput('')
+          await loadGroupDetail(selectedGroupId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      async function handleCancelGroupRun() {
+        if (!selectedGroupId) return
+        try {
+          await call('/twin/group/cancel', { id: selectedGroupId })
+          await loadGroupDetail(selectedGroupId)
+        } catch (err) {
+          setError(err.message)
+        }
+      }
+
+      async function handleClearGroupMessages() {
+        if (!selectedGroupId || busy) return
+        setBusy(true); setError('')
+        try {
+          await call('/twin/group/clear', { id: selectedGroupId })
+          await loadGroups(selectedGroupId)
         } catch (err) {
           setError(err.message)
         } finally {
@@ -1782,6 +1987,15 @@ window.__ModuleLoader__.load({
       ]
       const allTabs = [...builtinTabs, ...extTabs]
       const activeExtTab = extTabs.find(item => item.id === tab)
+      const twinFilterKey = twinSearch.trim().toLowerCase()
+      const visibleTwins = twinFilterKey
+        ? twins.filter(t => String(t.displayName || '').toLowerCase().includes(twinFilterKey) || String(t.id || '').toLowerCase().includes(twinFilterKey))
+        : twins
+      const activeGroup = groupDetail?.group || null
+      const activeGroupMembers = groupDetail?.members || []
+      const activeGroupRun = groupDetail?.run || null
+      const groupRunning = activeGroupRun?.status === 'running'
+      const typingNames = (activeGroupRun?.typing || []).map(id => activeGroupMembers.find(m => m.id === id)?.displayName || id)
 
       const studioContent = h('div', { className: 'dpm_studio' },
         h('aside', { className: 'dpm_studioSide' },
@@ -1790,39 +2004,211 @@ window.__ModuleLoader__.load({
               h(IconDigitalTwin, { size: 20 }),
               h('span', null, '数字孪生'),
             ),
-            h('p', { className: 'dpm_hint' }, '独立纯聊工作区 · 零工具 · 混合 RAG · 无梯度校准'),
-            h('div', { className: 'dpm_actions' },
-              h(Button, { size: 'sm', variant: 'primary', onClick: () => setMountOpen(true), disabled: busy }, '挂载 / 新建人格'),
-              h(Button, { size: 'sm', variant: 'outline', onClick: () => loadState(selectedId), disabled: busy }, '刷新'),
+            h('p', { className: 'dpm_hint' }, '独立纯聊工作区 · 批量管理 · 孪生群聊'),
+            h('div', { className: 'dpm_sideSwitch', role: 'group', 'aria-label': '视图切换' },
+              h('button', {
+                type: 'button', className: 'dpm_sideSwitchBtn',
+                'aria-pressed': viewMode === 'twins',
+                onClick: () => setViewMode('twins'),
+              }, `单人孪生 (${twins.length})`),
+              h('button', {
+                type: 'button', className: 'dpm_sideSwitchBtn',
+                'aria-pressed': viewMode === 'groups',
+                onClick: () => { setViewMode('groups'); void loadGroups(selectedGroupId) },
+              }, `孪生群聊 (${groups.length})`),
             ),
+            viewMode === 'twins'
+              ? h('div', { className: 'dpm_actions' },
+                h(Button, { size: 'sm', variant: 'primary', onClick: () => setMountOpen(true), disabled: busy }, '挂载 / 批量 / 新建'),
+                h(Button, { size: 'sm', variant: 'outline', onClick: () => loadState(selectedId), disabled: busy }, '刷新'),
+              )
+              : h('div', { className: 'dpm_actions' },
+                h(Button, { size: 'sm', variant: 'primary', onClick: openCreateGroupModal, disabled: busy || !twins.length }, '新建群聊'),
+                h(Button, { size: 'sm', variant: 'outline', onClick: () => loadGroups(selectedGroupId), disabled: busy }, '刷新'),
+              ),
+            viewMode === 'twins' && twins.length > 0 && h(Input, {
+              value: twinSearch,
+              placeholder: '筛选人格名称或 ID…',
+              onChange: v => setTwinSearch(typeof v === 'string' ? v : v.target.value),
+            }),
           ),
-          h('nav', { className: 'dpm_studioRoster', 'aria-label': '数字孪生列表' },
-            ...twins.map(item => h('div', {
-              key: item.id, role: 'button', tabIndex: 0, className: 'dpm_studioPerson',
-              'aria-pressed': selectedId === item.id,
-              onClick: () => { setSelectedId(item.id); void loadDetail(item.id) },
-              onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(item.id); void loadDetail(item.id) } },
-            },
-            h('div', { className: 'dpm_studioPersonMain' },
-              h('span', { className: 'dpm_studioPersonName' }, item.displayName),
-              h('span', { className: 'dpm_studioPersonMeta' }, `v${item.revision} · ${item.ragEnabled === false ? '无 RAG' : '混合 RAG'}${item.twoStepGeneration ? ' · 两步' : ''}`),
-            ),
-            h(Button, {
-              size: 'sm', variant: 'ghost', disabled: busy, title: '移除挂载（不删除本地文件）',
-              onClick: async e => {
-                e.stopPropagation()
-                setBusy(true)
-                try {
-                  await call('/twin/unregister', { id: item.id })
-                  setNotice(`已移除挂载「${item.displayName}」（本地文件保留未删）`)
-                  await loadState(selectedId === item.id ? '' : selectedId)
-                } catch (err) { setError(err.message) } finally { setBusy(false) }
+          viewMode === 'twins'
+            ? h('nav', { className: 'dpm_studioRoster', 'aria-label': '数字孪生列表' },
+              ...visibleTwins.map(item => h('div', {
+                key: item.id, role: 'button', tabIndex: 0, className: 'dpm_studioPerson',
+                'aria-pressed': selectedId === item.id,
+                onClick: () => { setSelectedId(item.id); void loadDetail(item.id) },
+                onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(item.id); void loadDetail(item.id) } },
               },
-            }, '×'))),
-            !twins.length && h('p', { className: 'dpm_empty' }, '尚未挂载任何个人数字孪生目录'),
-          ),
+              h('div', { className: 'dpm_studioPersonMain' },
+                h('span', { className: 'dpm_studioPersonName' }, item.displayName),
+                h('span', { className: 'dpm_studioPersonMeta' }, `v${item.revision} · ${item.ragEnabled === false ? '无 RAG' : '混合 RAG'}${item.twoStepGeneration ? ' · 两步' : ''}`),
+              ),
+              h(Button, {
+                size: 'sm', variant: 'ghost', disabled: busy, title: '移除挂载（不删除本地文件）',
+                onClick: async e => {
+                  e.stopPropagation()
+                  setBusy(true)
+                  try {
+                    await call('/twin/unregister', { id: item.id })
+                    setNotice(`已移除挂载「${item.displayName}」（本地文件保留未删）`)
+                    await loadState(selectedId === item.id ? '' : selectedId)
+                  } catch (err) { setError(err.message) } finally { setBusy(false) }
+                },
+              }, '×'))),
+              !visibleTwins.length && h('p', { className: 'dpm_empty' }, twins.length ? '没有匹配的人格' : '尚未挂载任何个人数字孪生目录'),
+            )
+            : h('nav', { className: 'dpm_studioRoster', 'aria-label': '孪生群聊列表' },
+              ...groups.map(item => h('div', {
+                key: item.id, role: 'button', tabIndex: 0, className: 'dpm_studioPerson',
+                'aria-pressed': selectedGroupId === item.id,
+                onClick: () => { setSelectedGroupId(item.id); void loadGroupDetail(item.id) },
+                onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedGroupId(item.id); void loadGroupDetail(item.id) } },
+              },
+              h('div', { className: 'dpm_studioPersonMain' },
+                h('span', { className: 'dpm_studioPersonName' }, item.name),
+                h('span', { className: 'dpm_studioPersonMeta' }, `${item.members?.length || 0} 人 · ${item.settings?.mode === 'discuss' ? `讨论 ${item.settings?.rounds || 2} 轮` : '@点名/主持'}${item.settings?.independentFirst ? ' · 先独立表态' : ''}`),
+              ),
+              h(Button, {
+                size: 'sm', variant: 'ghost', disabled: busy, title: '删除群聊',
+                onClick: async e => {
+                  e.stopPropagation()
+                  setBusy(true)
+                  try {
+                    await call('/twin/group/delete', { id: item.id })
+                    setNotice(`已删除群聊「${item.name}」`)
+                    await loadGroups(selectedGroupId === item.id ? '' : selectedGroupId)
+                  } catch (err) { setError(err.message) } finally { setBusy(false) }
+                },
+              }, '×'))),
+              !groups.length && h('p', { className: 'dpm_empty' }, twins.length ? '点击上方「新建群聊」，把已挂载的数字孪生拉进同一个群讨论。' : '先挂载至少一个数字孪生，再建群聊。'),
+            ),
         ),
-        h('main', { className: 'dpm_studioMain' },
+        viewMode === 'groups'
+          ? h('main', { className: 'dpm_studioMain' },
+            h('header', { className: 'dpm_studioTop' },
+              h('div', { className: 'dpm_studioTopLeft' },
+                activeGroup && h('strong', { style: { fontSize: 15 } }, activeGroup.name),
+                activeGroup && h(Tag, null, `${activeGroupMembers.length} 位成员`),
+                activeGroup && h('select', {
+                  className: 'dpm_select',
+                  'aria-label': '群聊发言模式',
+                  value: activeGroup.settings?.mode || 'mention',
+                  disabled: busy || groupRunning,
+                  onChange: e => void handleUpdateGroupSettings({ mode: e.target.value }),
+                },
+                h('option', { value: 'mention' }, '@点名 / 主持挑人'),
+                h('option', { value: 'discuss' }, '自由讨论（多轮互评）')),
+                activeGroup && activeGroup.settings?.mode === 'discuss' && h('select', {
+                  className: 'dpm_select',
+                  'aria-label': '讨论轮数',
+                  value: String(activeGroup.settings?.rounds ?? 2),
+                  disabled: busy || groupRunning,
+                  onChange: e => void handleUpdateGroupSettings({ rounds: Number(e.target.value) }),
+                }, ...[1, 2, 3, 4, 5].map(n => h('option', { key: n, value: String(n) }, `${n} 轮`))),
+                activeGroup && activeGroup.settings?.mode !== 'discuss' && h('select', {
+                  className: 'dpm_select',
+                  'aria-label': '未点名时最多回复人数',
+                  value: String(activeGroup.settings?.maxResponders ?? 2),
+                  disabled: busy || groupRunning,
+                  onChange: e => void handleUpdateGroupSettings({ maxResponders: Number(e.target.value) }),
+                }, ...[1, 2, 3, 4, 5].map(n => h('option', { key: n, value: String(n) }, `最多 ${n} 人答`))),
+              ),
+              h('div', { className: 'dpm_actions' },
+                activeGroup && h(React.Fragment, null,
+                  h('span', { className: 'dpm_label' }, '先独立表态'),
+                  h(Switch, {
+                    checked: Boolean(activeGroup.settings?.independentFirst),
+                    label: '首轮盲测独立表态，防止跟着前一个人说',
+                    disabled: busy || groupRunning,
+                    onChange: checked => void handleUpdateGroupSettings({ independentFirst: Boolean(checked) }),
+                  }),
+                  h(Button, { size: 'sm', variant: 'outline', disabled: busy || groupRunning, onClick: () => openEditGroupModal(activeGroup) }, '成员与设置'),
+                  h(Button, { size: 'sm', variant: 'outline', disabled: busy || groupRunning, onClick: handleClearGroupMessages }, '清空记录'),
+                ),
+                dockPanels && panelId && h(Button, {
+                  size: 'sm', variant: 'outline',
+                  onClick: () => {
+                    dockPanels.close(panelId)
+                    dockPanels.open('bh:channels')
+                  },
+                }, '返回 Bot 对话'),
+              ),
+            ),
+            h('div', { className: 'dpm_studioBody' },
+              error && h('p', { className: 'dpm_error' }, error),
+              notice && h('p', { className: 'dpm_notice' }, notice),
+              activeGroup ? h('div', { className: 'dpm_chatPane' },
+                h('div', { className: 'dpm_cardHeader' },
+                  h('span', { className: 'dpm_hint' }, activeGroup.topic ? `议题：${activeGroup.topic}` : '点下面成员快捷 @点名；不 @ 时由主持模型挑最相关的人回答（讨论模式则全员多轮互评）。'),
+                ),
+                activeGroupMembers.length > 0 && h('div', { className: 'dpm_mentionBar' },
+                  h('button', {
+                    type: 'button', className: 'dpm_mentionChip',
+                    onClick: () => setGroupInput(prev => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}@所有人 `),
+                  }, '@所有人'),
+                  ...activeGroupMembers.map(m => h('button', {
+                    key: m.id, type: 'button', className: 'dpm_mentionChip',
+                    title: m.brief || m.id,
+                    onClick: () => setGroupInput(prev => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}@${m.displayName} `),
+                  }, `@${m.displayName}`)),
+                ),
+                h('div', { className: 'dpm_chatLog' },
+                  ...(activeGroup.messages || []).map(msg => {
+                    if (msg.role === 'user') {
+                      return h('div', { key: msg.id, className: 'dpm_bubbleUser' }, msg.text)
+                    }
+                    if (msg.role === 'system') {
+                      return h('div', { key: msg.id, className: 'dpm_groupSystem' }, msg.text)
+                    }
+                    const phaseTag = msg.phase === 'independent'
+                      ? '独立表态'
+                      : msg.phase === 'discuss'
+                        ? `第 ${msg.round || 2} 轮讨论`
+                        : ''
+                    return h('div', { key: msg.id, className: 'dpm_bubbleTwin' },
+                      h('div', { className: 'dpm_groupSpeakerRow' },
+                        h('strong', null, msg.speakerName || msg.speakerId),
+                        h('div', { className: 'dpm_actions' },
+                          phaseTag && h(Tag, null, phaseTag),
+                        ),
+                      ),
+                      msg.error
+                        ? h('p', { className: 'dpm_error' }, `发言失败：${msg.error}`)
+                        : h('div', null, renderInlineMarkdown(msg.text)),
+                      msg.original && msg.original !== msg.text && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, '原声：', renderInlineMarkdown(msg.original)),
+                      msg.recalled?.length > 0 && h('div', { className: 'dpm_recallChips' },
+                        h('span', null, '联想记忆：'),
+                        ...msg.recalled.map(r => h('span', { key: r.id, className: 'dpm_recallChip' }, `${r.eventDate || ''}${r.eventDate && r.topic ? ' · ' : ''}${r.topic || r.id}`)),
+                      ),
+                    )
+                  }),
+                  groupRunning && h('div', { className: 'dpm_groupSystem' },
+                    typingNames.length ? `${typingNames.join('、')} 正在思考…` : '主持模型正在安排发言顺序…',
+                  ),
+                  !(activeGroup.messages || []).length && !groupRunning && h('p', { className: 'dpm_empty' }, '在下方发一条问题或病例，群里的数字孪生会按各自的 BDES 认知和情景记忆作答，不会污染各自的 1v1 私聊记录。'),
+                ),
+                h('div', { className: 'dpm_chatComposer' },
+                  h('textarea', {
+                    className: 'dpm_textarea', value: groupInput, disabled: busy || groupRunning,
+                    placeholder: activeGroup.settings?.mode === 'discuss'
+                      ? '抛出议题或病例，让群成员展开多轮讨论（Ctrl+Enter 发送）…'
+                      : '输入消息，可用 @名字 点名，或直接发问让主持模型挑人回答（Ctrl+Enter 发送）…',
+                    onChange: e => setGroupInput(e.target.value),
+                    onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void handleSendGroupMessage() },
+                  }),
+                  h('div', { className: 'dpm_actions' },
+                    groupRunning
+                      ? h(Button, { size: 'sm', variant: 'outline', onClick: handleCancelGroupRun }, '停止本轮发言')
+                      : h(Button, { size: 'sm', variant: 'primary', disabled: busy || !groupInput.trim() || !activeGroupMembers.length, onClick: handleSendGroupMessage }, busy ? '发送中…' : '发送到群聊'),
+                  ),
+                ),
+              ) : h('div', { className: 'dpm_card' },
+                h('p', { className: 'dpm_empty' }, '点击左侧「新建群聊」，勾选要拉进群的数字孪生即可开始群聊、病例会诊或先独立表态再讨论。'),
+              ),
+            ),
+          )
+          : h('main', { className: 'dpm_studioMain' },
           h('header', { className: 'dpm_studioTop' },
             h('div', { className: 'dpm_studioTopLeft' },
               detail && h('strong', { style: { fontSize: 15 } }, detail.meta.displayName),
@@ -2111,27 +2497,119 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
-        mountOpen && h(Modal, { open: true, title: '挂载或新建个人数字孪生目录', onClose: () => setMountOpen(false) },
+        mountOpen && h(Modal, { open: true, title: '挂载、批量导入或新建数字孪生', onClose: () => setMountOpen(false) },
           h('div', { className: 'dpm_root' },
             h('div', { className: 'dpm_actions' },
-              h(Button, { size: 'sm', variant: mountMode === 'mount' ? 'primary' : 'outline', onClick: () => setMountMode('mount') }, '挂载已有目录'),
+              h(Button, { size: 'sm', variant: mountMode === 'mount' ? 'primary' : 'outline', onClick: () => setMountMode('mount') }, '挂载单个目录'),
+              h(Button, { size: 'sm', variant: mountMode === 'batch' ? 'primary' : 'outline', onClick: () => setMountMode('batch') }, '批量挂载父目录'),
               h(Button, { size: 'sm', variant: mountMode === 'create' ? 'primary' : 'outline', onClick: () => setMountMode('create') }, '新建空标准目录'),
             ),
             mountMode === 'create' && h('div', { className: 'dpm_field' },
               h('label', { className: 'dpm_label' }, '人格 ID（英文短横线）'),
-              h(Input, { value: newId, placeholder: '例如：lin-engineer', onChange: v => setNewId(typeof v === 'string' ? v : v.target.value) }),
+              h(Input, { value: newId, placeholder: '例如：dr-wang-er', onChange: v => setNewId(typeof v === 'string' ? v : v.target.value) }),
               h('label', { className: 'dpm_label' }, '显示名称'),
-              h(Input, { value: newName, placeholder: '例如：林工', onChange: v => setNewName(typeof v === 'string' ? v : v.target.value) }),
+              h(Input, { value: newName, placeholder: '例如：王医生', onChange: v => setNewName(typeof v === 'string' ? v : v.target.value) }),
             ),
             h('div', { className: 'dpm_field' },
-              h('label', { className: 'dpm_label' }, mountMode === 'mount' ? '本地人格文件夹路径（支持 core/bde.md + episodic/ 或 bde-persona-forge 的 05-exports）' : '可选父目录（留空默认放 ~/.dsh/persona-continuity/twins/）'),
-              h(Input, { value: mountDir, placeholder: 'C:\\path\\to\\persona-folder', onChange: v => setMountDir(typeof v === 'string' ? v : v.target.value) }),
+              h('label', { className: 'dpm_label' },
+                mountMode === 'batch'
+                  ? '父文件夹路径（自动扫描并挂载其下所有包含 core/bde.md 或 system_prompt_bde.md 的子目录）'
+                  : mountMode === 'mount'
+                    ? '本地人格文件夹路径（支持 core/bde.md + episodic/ 或 bde-persona-forge 的 05-exports）'
+                    : '可选父目录（留空默认放 ~/.dsh/persona-continuity/twins/）',
+              ),
+              h(Input, { value: mountDir, placeholder: mountMode === 'batch' ? 'C:\\path\\to\\doctors-folder' : 'C:\\path\\to\\persona-folder', onChange: v => setMountDir(typeof v === 'string' ? v : v.target.value) }),
             ),
             h('div', { className: 'dpm_actions' },
               h(Button, { size: 'sm', variant: 'primary', disabled: busy, onClick: handleMount }, busy ? '处理中…' : '确认'),
               h(Button, { size: 'sm', variant: 'outline', onClick: () => setMountOpen(false) }, '取消'),
             ),
           ),
+        ),
+        groupModalOpen && h(Modal, { open: true, title: groupEditId ? '编辑群聊成员与设置' : '新建孪生群聊', onClose: () => setGroupModalOpen(false) },
+          (() => {
+            const q = groupMemberSearch.trim().toLowerCase()
+            const matched = q
+              ? twins.filter(t => String(t.displayName || '').toLowerCase().includes(q) || String(t.id || '').toLowerCase().includes(q))
+              : twins
+            const toggleMember = id => {
+              setGroupMembersDraft(prev => {
+                if (prev.includes(id)) return prev.filter(x => x !== id)
+                if (prev.length >= 12) return prev
+                return [...prev, id]
+              })
+            }
+            return h('div', { className: 'dpm_root' },
+              h('div', { className: 'dpm_field' },
+                h('label', { className: 'dpm_label' }, '群名称'),
+                h(Input, { value: groupNameDraft, placeholder: '例如：胸痛多学科会诊群', onChange: v => setGroupNameDraft(typeof v === 'string' ? v : v.target.value) }),
+              ),
+              h('div', { className: 'dpm_field' },
+                h('label', { className: 'dpm_label' }, '群议题 / 病例背景（可选，每轮会作为场景上下文给成员）'),
+                h('textarea', {
+                  className: 'dpm_textarea', style: { minHeight: 64 }, value: groupTopicDraft,
+                  placeholder: '例如：62 岁男性突发胸闷 2 小时，有高血压病史，讨论检查与处置优先级…',
+                  onChange: e => setGroupTopicDraft(e.target.value),
+                }),
+              ),
+              h('div', { className: 'dpm_field' },
+                h('div', { className: 'dpm_cardHeader' },
+                  h('label', { className: 'dpm_label' }, `选择群成员（已选 ${groupMembersDraft.length} / 12）`),
+                  h('div', { className: 'dpm_actions' },
+                    h(Button, {
+                      size: 'sm', variant: 'outline',
+                      onClick: () => setGroupMembersDraft(prev => {
+                        const next = [...prev]
+                        for (const t of matched) {
+                          if (next.length >= 12) break
+                          if (!next.includes(t.id)) next.push(t.id)
+                        }
+                        return next
+                      }),
+                    }, '全选当前'),
+                    h(Button, { size: 'sm', variant: 'outline', onClick: () => setGroupMembersDraft([]) }, '清空'),
+                  ),
+                ),
+                twins.length > 6 && h(Input, {
+                  value: groupMemberSearch, placeholder: '搜索要拉进群的人格…',
+                  onChange: v => setGroupMemberSearch(typeof v === 'string' ? v : v.target.value),
+                }),
+                h('div', { className: 'dpm_memberGrid' },
+                  ...matched.map(t => {
+                    const checked = groupMembersDraft.includes(t.id)
+                    return h('label', { key: t.id, className: 'dpm_memberCheck' },
+                      h('input', {
+                        type: 'checkbox',
+                        checked,
+                        disabled: !checked && groupMembersDraft.length >= 12,
+                        onChange: () => toggleMember(t.id),
+                      }),
+                      h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, t.displayName),
+                    )
+                  }),
+                  !matched.length && h('p', { className: 'dpm_hint' }, '没有可选的数字孪生'),
+                ),
+              ),
+              h('div', { className: 'dpm_actions' },
+                h('span', { className: 'dpm_label' }, '发言模式'),
+                h('select', { className: 'dpm_select', value: groupModeDraft, onChange: e => setGroupModeDraft(e.target.value) },
+                  h('option', { value: 'mention' }, '@点名 / 主持挑人'),
+                  h('option', { value: 'discuss' }, '自由讨论（多轮互评）'),
+                ),
+                groupModeDraft === 'discuss'
+                  ? h('select', { className: 'dpm_select', value: String(groupRoundsDraft), onChange: e => setGroupRoundsDraft(Number(e.target.value)) },
+                    ...[1, 2, 3, 4, 5].map(n => h('option', { key: n, value: String(n) }, `${n} 轮讨论`)))
+                  : h('select', { className: 'dpm_select', value: String(groupMaxRespDraft), onChange: e => setGroupMaxRespDraft(Number(e.target.value)) },
+                    ...[1, 2, 3, 4, 5].map(n => h('option', { key: n, value: String(n) }, `最多 ${n} 人答`))),
+                h('span', { className: 'dpm_label' }, '先独立表态'),
+                h(Switch, { checked: groupIndepDraft, label: '先独立表态', onChange: v => setGroupIndepDraft(Boolean(v)) }),
+              ),
+              h('div', { className: 'dpm_actions' },
+                h(Button, { size: 'sm', variant: 'primary', disabled: busy || !groupMembersDraft.length, onClick: handleSaveGroupModal }, busy ? '保存中…' : '确认'),
+                h(Button, { size: 'sm', variant: 'outline', onClick: () => setGroupModalOpen(false) }, '取消'),
+              ),
+            )
+          })(),
         ),
       )
 
