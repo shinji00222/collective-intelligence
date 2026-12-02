@@ -3,5 +3,9 @@
   "docs/screenshots/standard-persona-picker.png",
   "docs/screenshots/dm-timeline.png",
   "docs/screenshots/group-chat.png",
-  "docs/screenshots/group-drawer.png"
+  "docs/screenshots/group-drawer.png",
+  "docs/screenshots/twin-chat-bdes.png",
+  "docs/screenshots/twin-rag-recall.png",
+  "docs/screenshots/twin-bdes-editor.png",
+  "docs/screenshots/twin-calibration.png"
 ]

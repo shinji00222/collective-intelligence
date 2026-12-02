@@ -81,12 +81,18 @@ Three ways to use it:
 
 *All 5 screenshots were captured from an isolated DSH `0.2.2-rc.3` instance running this plugin.*
 
-<!-- Digital Twin Studio screenshot placeholders (drop PNGs into docs/screenshots/ and uncomment when ready):
+### Digital Twin Studio Demo
+
+<p align="center">
+  <img src="docs/twin-demo.gif" width="840" alt="Digital Twin Studio demo: pure-BDES bilingual chat, hybrid RAG recall chips, BDES editor with snapshots, and 4-arm ablation" />
+</p>
+
 | | |
 | --- | --- |
 | <img src="docs/screenshots/twin-chat-bdes.png" alt="Digital Twin pure chat and BDES decision making" /><br />**Digital Twin Pure Chat (Zero Tools)**: Auto-translates queries into each persona's native language with original transcript preview and authentic BDES decision making even with RAG off. | <img src="docs/screenshots/twin-rag-recall.png" alt="Hybrid RAG recall chips and temporal anchoring" /><br />**Hybrid RAG Recall**: Dynamically surfaces time-anchored episodic memory cards with dates, topics, and verbatim evidence chips. |
-| <img src="docs/screenshots/twin-bdes-editor.png" alt="Resident BDES editor and snapshot rollback" /><br />**BDES Editor & Memory Index**: Edit resident B/D/E/S cognition online, roll back `core/history/` snapshots, and rebuild hybrid BM25 + vector indices. | <img src="docs/screenshots/twin-calibration.png" alt="Gradient-free calibration and holdout gate" /><br />**Pure-BDES Calibration Loop**: Upload decoupled `train`/`holdout` sets for async 4-dimension judging and regression-gated BDES updates. |
--->
+| <img src="docs/screenshots/twin-bdes-editor.png" alt="Resident BDES editor and snapshot rollback" /><br />**BDES Editor & Memory Index**: Edit resident B/D/E/S cognition online, roll back `core/history/` snapshots, and browse episodic memory cards. | <img src="docs/screenshots/twin-calibration.png" alt="Gradient-free calibration and holdout gate" /><br />**Pure-BDES Calibration & 4-Arm Ablation**: Run separate-judge gradient-free calibration and compare bare, free-form, pure-BDES, and hybrid-RAG scores side by side. |
+
+*Digital Twin demo captures use fictional sample personas in an isolated environment.*
 
 <a id="install"></a>
 

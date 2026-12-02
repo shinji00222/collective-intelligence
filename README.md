@@ -83,12 +83,18 @@
 
 *以上 5 张截图均采集自本地隔离运行的 DSH 0.2.2-rc.3 与本插件实机界面，展示对话为示例内容。*
 
-<!-- 数字孪生工作台截图预留位（截好图放到 docs/screenshots/ 后取消注释即可）：
+### 个人数字孪生工作台实机演示
+
+<p align="center">
+  <img src="docs/twin-demo.gif" width="840" alt="个人数字孪生工作台演示：纯 BDES 中英互译对话、混合 RAG 溯源、BDES 编辑回滚与无梯度 4 组消融" />
+</p>
+
 | | |
 | --- | --- |
-| <img src="docs/screenshots/twin-chat-bdes.png" alt="数字孪生纯对话与 BDES 独立决策" /><br />**数字孪生纯对话（零工具）**：默认自动翻译为角色母语思考并保留母语原声，关闭 RAG 也能按常驻 BDES 独立决策。 | <img src="docs/screenshots/twin-rag-recall.png" alt="情景记忆 RAG 召回溯源" /><br />**混合 RAG 与召回溯源**：按话题动态联想时间锚定记忆卡片，气泡底部实时展示命中年份、主题与原话依据。 |
-| <img src="docs/screenshots/twin-bdes-editor.png" alt="核心 BDES 编辑与历史快照回滚" /><br />**核心 BDES 与记忆管理**：在线编辑 B/D/E/S 核心认知、回滚历史版本快照，并支持配置 Embedding 重建混合索引。 | <img src="docs/screenshots/twin-calibration.png" alt="无梯度学习与 holdout 门禁校准" /><br />**纯 BDES 无梯度校准**：解耦上传 `train` / `holdout` 测试集，后台异步四维打分，仅在盲测涨分且无老题退化时合并补丁。 |
--->
+| <img src="docs/screenshots/twin-chat-bdes.png" alt="数字孪生纯对话与 BDES 独立决策" /><br />**数字孪生纯对话（零工具）**：默认自动翻译为角色母语思考并保留母语原声，关闭 RAG 也能按常驻 BDES 独立决策。 | <img src="docs/screenshots/twin-rag-recall.png" alt="情景记忆 RAG 召回溯源" /><br />**混合 RAG 与召回溯源**：按当前问题与时间线动态召回记忆卡片，气泡底部展示命中年份、主题与原话依据。 |
+| <img src="docs/screenshots/twin-bdes-editor.png" alt="核心 BDES 编辑与历史快照回滚" /><br />**核心 BDES 与记忆管理**：在线编辑 B/D/E/S 核心认知、回滚 `core/history/` 历史快照，并查看情景记忆卡片列表。 | <img src="docs/screenshots/twin-calibration.png" alt="无梯度学习与 holdout 门禁校准" /><br />**纯 BDES 校准与 4 组消融**：独立裁判打分与无梯度自动校准，同屏对比裸模型、Free-form、纯 BDES 与混合 RAG 得分。 |
+
+*数字孪生演示为隔离环境下的虚构示例人物界面。*
 
 <a id="install"></a>
 
