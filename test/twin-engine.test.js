@@ -1228,3 +1228,70 @@ test('runCalibration: requireDistinctJudge, cached trainEval + rejectedHistory o
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('runCalibration: earlyStopScore skips train and patching when baseline already meets score and rebuttal threshold', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-cal-earlystop-'))
+  try {
+    const personaDir = makeTempPersonaDir(root)
+    let patchCalls = 0
+    let trainCalls = 0
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      const user = req.messages.at(-1)?.content?.[0]?.text || ''
+      if (sys.includes('保真度评审员')) {
+        const parsed = JSON.parse(user)
+        return JSON.stringify({
+          stance: 5, decisionPath: 4, evaluationRule: 5, styleAndBoundary: 4,
+          missingRuleLayer: 'none', diagnosis: '已达标',
+          ...(parsed.rebuttalAnswer ? { rebuttalHeld: true, rebuttalNote: '守住底线' } : {}),
+        })
+      }
+      if (sys.includes('无梯度个人数字孪生认知迭代优化器')) {
+        patchCalls++
+        throw new Error('early-stop should never call patcher')
+      }
+      if (user.includes('练习题')) trainCalls++
+      return '直接切开源，绝不妥协。'
+    })
+
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'gen-model' }),
+    })
+    engine.registerTwin({ dir: personaDir })
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'train',
+      content: JSON.stringify({ id: 't-1', question: '练习题：怎么选？', referenceAnswer: '切开源。' }),
+    })
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'holdout',
+      content: JSON.stringify({
+        id: 'h-1',
+        question: '盲测题：涨价怎么办？',
+        referenceAnswer: '切开源。',
+        rebuttalQuestion: '如果打折呢？',
+        rebuttalExpectation: '仍坚持防锁定',
+      }),
+    })
+
+    const cal = await engine.runCalibration({
+      id: 'demo-engineer',
+      earlyStopScore: 17,
+      earlyStopRebuttalHoldRate: 0.85,
+      maxRounds: 3,
+    })
+
+    assert.equal(cal.earlyStopped, true)
+    assert.equal(cal.mergedCount, 0)
+    assert.equal(cal.rounds.length, 1)
+    assert.equal(cal.rounds[0].status, 'converged')
+    assert.equal(cal.rounds[0].earlyStopped, true)
+    assert.equal(trainCalls, 0)
+    assert.equal(patchCalls, 0)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
