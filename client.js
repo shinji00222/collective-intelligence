@@ -74,7 +74,7 @@ window.__ModuleLoader__.load({
 .dpm_selectorBtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 .dpm_selectorBtn:disabled{opacity:0.55;cursor:not-allowed}
 .dpm_selectorText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.dpm_card{display:grid;gap:14px;padding:16px;border-radius:16px;border:0.5px solid var(--dsw-alias-border-l4);background:var(--dsw-alias-bg-layer-3);min-width:0}
+.dpm_card{display:grid;gap:14px;padding:16px;border-radius:16px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1, transparent);min-width:0}
 .dpm_cardHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
 .dpm_cardTitle{margin:0;font-size:15px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary)}
 .dpm_field{display:grid;gap:6px;min-width:0}
@@ -91,7 +91,7 @@ window.__ModuleLoader__.load({
 .dpm_notice{margin:0;padding:8px 12px;border-radius:10px;font-size:12px;line-height:18px;background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary)}
 .dpm_warnBanner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label);font-size:12px;line-height:18px}
 .dpm_list{display:grid;gap:8px;min-width:0}
-.dpm_item{display:grid;gap:6px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);color:inherit;font:inherit;cursor:pointer;min-width:0;box-sizing:border-box}
+.dpm_item{display:grid;gap:6px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer;min-width:0;box-sizing:border-box}
 .dpm_item:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l4)}
 .dpm_item:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
 .dpm_itemTop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
@@ -99,16 +99,16 @@ window.__ModuleLoader__.load({
 .dpm_itemSummary{font-size:13px;line-height:19px;color:var(--dsw-alias-label-secondary);margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dpm_meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);min-width:0}
 .dpm_mono{font-family:var(--dsw-font-mono, monospace);font-size:11px;overflow-wrap:anywhere}
-.dpm_detailBox{display:grid;gap:12px;padding:14px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);min-width:0}
+.dpm_detailBox{display:grid;gap:12px;padding:14px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);min-width:0}
 .dpm_detailBody{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:21px;color:var(--dsw-alias-label-primary)}
 .dpm_sourceRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-module-platform);min-width:0}
 .dpm_empty{margin:0;padding:20px 12px;text-align:center;font-size:13px;color:var(--dsw-alias-label-tertiary);border-radius:12px;border:0.5px dashed var(--dsw-alias-border-l3)}
 .dpm_pickerBtn{max-width:clamp(80px, 16vw, 168px);padding:0 10px;border-radius:18px}
 .dpm_select{box-sizing:border-box;height:36px;padding:0 10px;border-radius:8px;border:0.5px solid var(--dsw-alias-border-l4);background:var(--dsw-specific-input-major, var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none}
-.dpm_studioOverlay{position:absolute;z-index:30;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1, #15161a);border:0.5px solid var(--dsw-alias-border-l3);border-radius:10px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.35)}
-.dpm_studioInline{box-sizing:border-box;width:100%;height:100%;display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1, transparent);overflow:hidden}
+.dpm_studioOverlay{position:absolute;z-index:30;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base, #121316);border:0.5px solid var(--dsw-alias-border-l3);border-radius:10px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.35)}
+.dpm_studioInline{box-sizing:border-box;width:100%;height:100%;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base, transparent);overflow:hidden}
 .dpm_studio{box-sizing:border-box;width:100%;height:100%;min-height:0;display:grid;grid-template-columns:252px minmax(0,1fr);color:var(--dsw-alias-label-primary);container-type:inline-size;container-name:twin-studio}
-.dpm_studioSide{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;padding:16px 14px;border-right:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);overflow:auto}
+.dpm_studioSide{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;padding:16px 14px;border-right:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base, transparent);overflow:auto}
 .dpm_studioBrand{display:grid;gap:6px}
 .dpm_studioTitle{margin:0;font-size:18px;line-height:1.3;font-weight:600;display:flex;align-items:center;gap:8px}
 .dpm_studioRoster{display:grid;gap:6px;align-content:start;flex:1 1 auto;min-height:0;overflow:auto}
@@ -119,11 +119,11 @@ window.__ModuleLoader__.load({
 .dpm_studioPersonName{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dpm_studioPersonMeta{font-size:11px;color:var(--dsw-alias-label-tertiary)}
 .dpm_studioMain{box-sizing:border-box;display:flex;flex-direction:column;height:100%;min-width:0;min-height:0;overflow:hidden}
-.dpm_studioTop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px;border-bottom:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);flex-shrink:0}
+.dpm_studioTop{position:relative;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px;border-bottom:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base, transparent);flex-shrink:0}
 .dpm_studioTopLeft{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
 .dpm_studioBody{flex:1 1 auto;min-height:0;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
 .dpm_chatPane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px}
-.dpm_chatLog{flex:1 1 auto;min-height:180px;display:flex;flex-direction:column;gap:12px;overflow:auto;padding:16px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2)}
+.dpm_chatLog{flex:1 1 auto;min-height:180px;display:flex;flex-direction:column;gap:12px;overflow:auto;padding:16px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base, transparent)}
 .dpm_chatComposer{display:grid;gap:8px;flex-shrink:0}
 .dpm_memSplit{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
 @container twin-studio (max-width:740px){
@@ -135,11 +135,11 @@ window.__ModuleLoader__.load({
 .dpm_tabBtn{padding:6px 12px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
 .dpm_tabBtn:hover,.dpm_tabBtn[aria-selected=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .dpm_bubbleUser{align-self:flex-end;max-width:78%;padding:10px 14px;border-radius:14px;background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary);white-space:pre-wrap;font-size:13px;line-height:20px}
-.dpm_bubbleTwin{align-self:flex-start;max-width:84%;display:grid;gap:8px;padding:12px 14px;border-radius:14px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-3);white-space:pre-wrap;font-size:13px;line-height:21px}
+.dpm_bubbleTwin{align-self:flex-start;max-width:84%;display:grid;gap:8px;padding:12px 14px;border-radius:14px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);white-space:pre-wrap;font-size:13px;line-height:21px}
 .dpm_recallChips{display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:0.5px dashed var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-tertiary)}
 .dpm_recallChip{padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-module-platform)}
 .dpm_scoreGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
-.dpm_scoreBox{padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l3);display:grid;gap:2px}
+.dpm_scoreBox{padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:0.5px solid var(--dsw-alias-border-l3);display:grid;gap:2px}
 .dpm_sideSwitch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:10px;background:var(--dsw-alias-bg-module-platform)}
 .dpm_sideSwitchBtn{padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
 .dpm_sideSwitchBtn[aria-pressed=true]{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
@@ -151,6 +151,23 @@ window.__ModuleLoader__.load({
 .dpm_memberGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:220px;overflow:auto;padding:8px;border-radius:10px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2)}
 .dpm_memberCheck{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;font-size:13px;cursor:pointer}
 .dpm_memberCheck:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dpm_helpWrap{position:relative;display:inline-flex;align-items:center}
+.dpm_helpBtn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l4);background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer}
+.dpm_helpBtn:hover,.dpm_helpBtn[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-state-business-primary)}
+.dpm_helpPopover{display:none;position:absolute;top:calc(100% + 8px);right:0;z-index:50;width:312px;max-width:min(312px,calc(100vw - 32px));padding:12px 14px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l4);background:var(--dsw-alias-bg-layer-3,#1f2128);color:var(--dsw-alias-label-primary);box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:12px;line-height:19px}
+.dpm_helpWrap:hover .dpm_helpPopover,.dpm_helpWrap:focus-within .dpm_helpPopover,.dpm_helpPopover[data-open=true]{display:grid;gap:8px}
+.dpm_helpItem{display:grid;gap:2px}
+.dpm_helpTitle{font-weight:600;color:var(--dsw-alias-label-primary)}
+.dpm_helpDesc{color:var(--dsw-alias-label-secondary);margin:0}
+.dpm_tableWrap{width:100%;overflow-x:auto;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2)}
+.dpm_table{width:100%;border-collapse:collapse;font-size:12px;line-height:19px;color:var(--dsw-alias-label-primary)}
+.dpm_table th,.dpm_table td{padding:9px 10px;border-bottom:0.5px solid var(--dsw-alias-border-l3);text-align:left;vertical-align:top}
+.dpm_table th{font-weight:500;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-module-platform);white-space:nowrap}
+.dpm_table tr:last-child td{border-bottom:0}
+.dpm_table tbody tr:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dpm_tableNum{text-align:center!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dpm_tableStrong{font-weight:600;color:var(--dsw-alias-label-primary)}
+.dpm_tableSub{display:block;font-size:11px;color:var(--dsw-alias-label-tertiary);margin-top:2px}
 `
     const styleId = 'dsh-persona-twin/styles'
     if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(styleId) + ']') === null) {
@@ -1431,8 +1448,11 @@ window.__ModuleLoader__.load({
       const [calPureBde, setCalPureBde] = useState(true)
       const [judgeProvider, setJudgeProvider] = useState('')
       const [judgeModel, setJudgeModel] = useState('')
+      const [expandedRunId, setExpandedRunId] = useState('')
       const evalFileRef = React.useRef(null)
       const detailReqRef = React.useRef(0)
+      const [toggleHelpOpen, setToggleHelpOpen] = useState(false)
+      const toggleHelpRef = React.useRef(null)
 
       // Sidebar view & batch filter + Twin Group Chat state
       const [viewMode, setViewMode] = useState('twins') // 'twins' | 'groups'
@@ -1454,6 +1474,24 @@ window.__ModuleLoader__.load({
       const groupReqRef = React.useRef(0)
 
       useEffect(() => twinTabRegistry.subscribe(() => setExtTabs([...twinTabRegistry.tabs])), [])
+
+      useEffect(() => {
+        if (!toggleHelpOpen || typeof document === 'undefined') return
+        const onPointerDown = event => {
+          if (toggleHelpRef.current && !toggleHelpRef.current.contains(event.target)) {
+            setToggleHelpOpen(false)
+          }
+        }
+        const onKeyDown = event => {
+          if (event.key === 'Escape') setToggleHelpOpen(false)
+        }
+        document.addEventListener('mousedown', onPointerDown)
+        document.addEventListener('keydown', onKeyDown)
+        return () => {
+          document.removeEventListener('mousedown', onPointerDown)
+          document.removeEventListener('keydown', onKeyDown)
+        }
+      }, [toggleHelpOpen])
 
       useEffect(() => {
         if (!dockPanels || !panelId) return
@@ -1829,9 +1867,10 @@ window.__ModuleLoader__.load({
         try {
           const res = await call('/twin/eval/upload', { id: selectedId, split: evalSplit, content: evalJsonl })
           const warn = (res.overlapIds?.length || res.overlapSources?.length)
-            ? `（注意：与另一集存在重叠 ID:${res.overlapIds.length} / sourceId:${res.overlapSources.length}）`
+            ? `（注意：与另一套题有重复 ID:${res.overlapIds.length} / 来源:${res.overlapSources.length}）`
             : ''
-          setNotice(`已更新 ${res.split}.jsonl，共 ${res.count} 题${warn}`)
+          const splitLabel = res.split === 'train' ? '练习题' : '正式考题'
+          setNotice(`已更新${splitLabel}，共 ${res.count} 题${warn}`)
           setEvalJsonl('')
           await loadDetail(selectedId)
         } catch (err) {
@@ -1862,7 +1901,8 @@ window.__ModuleLoader__.load({
             ...buildJudgePayload(),
           })
           setJob(res.job || null)
-          setNotice(res.job?.message || `已启动 ${split} 评测…`)
+          const splitLabel = split === 'train' ? '练习题' : '正式考题'
+          setNotice(res.job?.message || `已开始用「${splitLabel}」测试相似度…`)
         } catch (err) {
           setError(err.message)
         } finally {
@@ -1881,7 +1921,7 @@ window.__ModuleLoader__.load({
             ...buildJudgePayload(),
           })
           setJob(res.job || null)
-          setNotice(res.job?.message || '已启动 4 组消融对照…')
+          setNotice(res.job?.message || '已开始 4 种答法对比测试…')
         } catch (err) {
           setError(err.message)
         } finally {
@@ -1898,11 +1938,13 @@ window.__ModuleLoader__.load({
             id: selectedId,
             maxRounds: 3,
             maxNoGainRounds: 2,
+            candidateCount: 3,
+            bareContrast: true,
             ...(calPureBde ? { ragEnabled: false } : {}),
             ...buildJudgePayload(),
           })
           setJob(res.job || null)
-          setNotice(res.job?.message || '已启动无梯度自动校准…')
+          setNotice(res.job?.message || '已开始自动打磨人设与说话规则…')
         } catch (err) {
           setError(err.message)
         } finally {
@@ -1917,7 +1959,7 @@ window.__ModuleLoader__.load({
           const p = judgeProvider.trim()
           const m = judgeModel.trim()
           await call('/twin/settings', { id: selectedId, judgeProvider: p, judgeModel: m })
-          setNotice(m ? `已保存独立裁判模型：${p ? `${p}/` : ''}${m}` : '已清空独立裁判模型（默认使用当前对话模型）')
+          setNotice(m ? `已保存评分裁判模型：${p ? `${p}/` : ''}${m}` : '已清空单独裁判模型（默认用当前对话模型打分）')
           await loadState(selectedId)
         } catch (err) {
           setError(err.message)
@@ -1970,7 +2012,7 @@ window.__ModuleLoader__.load({
         setBusy(true); setError(''); setNotice('')
         try {
           await call('/twin/settings', { id: selectedId, autoTranslate: Boolean(checked) })
-          setNotice(checked ? '已开启自动翻译（提问自动译为角色母语，回复译回你的语言）' : '已关闭自动翻译')
+          setNotice(checked ? '已开启自动翻译（提问译为角色母语，回复译回你的语言）' : '已关闭自动翻译')
           await loadState(selectedId)
         } catch (err) {
           setError(err.message)
@@ -1980,9 +2022,9 @@ window.__ModuleLoader__.load({
       }
 
       const builtinTabs = [
-        { id: 'chat', label: '纯对话（零工具）' },
-        { id: 'memory', label: '核心 BDES 与情景记忆' },
-        { id: 'calibrate', label: '测试集与校准闭环' },
+        { id: 'chat', label: '单人对话' },
+        { id: 'memory', label: '人设与记忆' },
+        { id: 'calibrate', label: '测试与打磨' },
         { id: 'plugins', label: '插件扩展' },
       ]
       const allTabs = [...builtinTabs, ...extTabs]
@@ -2192,10 +2234,15 @@ window.__ModuleLoader__.load({
                   h('textarea', {
                     className: 'dpm_textarea', value: groupInput, disabled: busy || groupRunning,
                     placeholder: activeGroup.settings?.mode === 'discuss'
-                      ? '抛出议题或病例，让群成员展开多轮讨论（Ctrl+Enter 发送）…'
-                      : '输入消息，可用 @名字 点名，或直接发问让主持模型挑人回答（Ctrl+Enter 发送）…',
+                      ? '抛出议题或病例，让群成员展开多轮讨论（Enter 发送，Shift+Enter 换行）…'
+                      : '输入消息，可用 @名字 点名，或直接发问让主持模型挑人回答（Enter 发送，Shift+Enter 换行）…',
                     onChange: e => setGroupInput(e.target.value),
-                    onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void handleSendGroupMessage() },
+                    onKeyDown: e => {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.nativeEvent?.isComposing) {
+                        e.preventDefault()
+                        if (!busy && !groupRunning && groupInput.trim() && activeGroupMembers.length) void handleSendGroupMessage()
+                      }
+                    },
                   }),
                   h('div', { className: 'dpm_actions' },
                     groupRunning
@@ -2247,6 +2294,33 @@ window.__ModuleLoader__.load({
                 disabled: busy,
                 onChange: handleToggleTwoStep,
               }),
+              detail && h('div', { className: 'dpm_helpWrap', ref: toggleHelpRef },
+                h('button', {
+                  type: 'button',
+                  className: 'dpm_helpBtn',
+                  'aria-label': '查看三个开关的作用',
+                  'aria-expanded': toggleHelpOpen,
+                  onClick: () => setToggleHelpOpen(v => !v),
+                }, '?'),
+                h('div', {
+                  className: 'dpm_helpPopover',
+                  role: 'tooltip',
+                  'data-open': toggleHelpOpen ? 'true' : 'false',
+                },
+                  h('div', { className: 'dpm_helpItem' },
+                    h('span', { className: 'dpm_helpTitle' }, '自动翻译'),
+                    h('p', { className: 'dpm_helpDesc' }, '把提问自动译成角色母语去思考和查记忆，再按本人语气译回你的语言；关闭后直接按原语言对话。'),
+                  ),
+                  h('div', { className: 'dpm_helpItem' },
+                    h('span', { className: 'dpm_helpTitle' }, '情景记忆 RAG'),
+                    h('p', { className: 'dpm_helpDesc' }, '按需检索过往经历、原话和时间线记忆，普通问题优先用常驻人设作答；关闭后仅靠核心认知（BDES）回答。'),
+                  ),
+                  h('div', { className: 'dpm_helpItem' },
+                    h('span', { className: 'dpm_helpTitle' }, '两步推演'),
+                    h('p', { className: 'dpm_helpDesc' }, '拆成两步生成——第一步先按 B/D/E 和记忆定好立场与底线，第二步再按 S 层换成自然口语；复杂权衡和反驳场景更稳，每轮多调一次模型。'),
+                  ),
+                ),
+              ),
               dockPanels && panelId && h(Button, {
                 size: 'sm', variant: 'outline',
                 onClick: () => {
@@ -2278,24 +2352,29 @@ window.__ModuleLoader__.load({
                       h('div', null, renderInlineMarkdown(turn.assistant)),
                       turn.assistantOriginal && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, `母语原声（${String(turn.personaLanguage || '原语').toUpperCase()}）：`, renderInlineMarkdown(turn.assistantOriginal)),
                       turn.ragEnabled === false
-                        ? h('div', { className: 'dpm_recallChips' }, '已关闭 RAG · 仅基于核心认知作答')
+                        ? h('div', { className: 'dpm_recallChips' }, '未翻记忆库 · 只按性格与说话规则作答')
                         : turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
-                          h('span', null, '本轮联想记忆：'),
+                          h('span', null, '本轮翻到的记忆：'),
                           ...turn.recalled.map(r => h('span', {
                             key: r.id, className: 'dpm_recallChip',
                             title: r.evidence?.length ? r.evidence.join(' / ') : '',
                           }, `${r.eventDate || '未知年份'} · ${r.topic} (${r.score})`)),
-                        ) : h('div', { className: 'dpm_recallChips' }, '未触发特定情景记忆，基于核心认知作答'),
+                        ) : h('div', { className: 'dpm_recallChips' }, '未翻到相关旧记忆，按性格与说话规则作答'),
                     ),
                   ]),
-                  !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '在独立数字孪生工作区中开始对话：系统会常驻注入 B/D/E/S 核心认知，并按当前话题动态联想 3–5 条真实记忆卡片（若开启 RAG），绝不调用任何外部工具。'),
+                  !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '在这里直接跟数字孪生聊天：系统会一直带着他的性格、原则和口癖，并在需要时自动翻看 3～5 条过往经历记忆，不调用外部工具。'),
                 ),
                 h('div', { className: 'dpm_chatComposer' },
                   h('textarea', {
                     className: 'dpm_textarea', value: chatInput, disabled: busy,
-                    placeholder: `向「${detail.meta.displayName}」提问或追问（Ctrl+Enter 发送）…`,
+                    placeholder: `向「${detail.meta.displayName}」提问或追问（Enter 发送，Shift+Enter 换行）…`,
                     onChange: e => setChatInput(e.target.value),
-                    onKeyDown: e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void handleSendChat() },
+                    onKeyDown: e => {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.nativeEvent?.isComposing) {
+                        e.preventDefault()
+                        if (!busy && chatInput.trim()) void handleSendChat()
+                      }
+                    },
                   }),
                   h('div', { className: 'dpm_actions' },
                     h(Button, { size: 'sm', variant: 'primary', disabled: busy || !chatInput.trim(), onClick: handleSendChat }, busy ? '思考中…' : '发送消息'),
@@ -2305,7 +2384,7 @@ window.__ModuleLoader__.load({
               tab === 'memory' && h('div', { className: 'dpm_memSplit' },
                 h('div', { className: 'dpm_card' },
                   h('div', { className: 'dpm_cardHeader' },
-                    h('h2', { className: 'dpm_cardTitle' }, `常驻核心认知 BDES（当前 v${detail.meta.revision}）`),
+                    h('h2', { className: 'dpm_cardTitle' }, `性格、原则与说话方式（当前 v${detail.meta.revision}）`),
                   ),
                   h('span', { className: 'dpm_mono' }, detail.dir),
                   h('textarea', {
@@ -2313,10 +2392,10 @@ window.__ModuleLoader__.load({
                     onChange: e => setBdeDraft(e.target.value),
                   }),
                   h('div', { className: 'dpm_actions' },
-                    h(Button, { size: 'sm', variant: 'primary', disabled: busy, onClick: handleSaveBde }, '保存新版本（自动归档历史）'),
+                    h(Button, { size: 'sm', variant: 'primary', disabled: busy, onClick: handleSaveBde }, '保存新版人设（自动保留旧版）'),
                   ),
                   detail.history?.length > 0 && h('div', { className: 'dpm_list' },
-                    h('span', { className: 'dpm_label' }, '历史快照回滚（core/history/）'),
+                    h('span', { className: 'dpm_label' }, '历史版本恢复（core/history/）'),
                     ...detail.history.slice(0, 6).map(hist => h('div', { key: hist.file, className: 'dpm_sourceRow' },
                       h('span', { className: 'dpm_mono' }, hist.file),
                       h(Button, {
@@ -2326,21 +2405,21 @@ window.__ModuleLoader__.load({
                           try { await call('/twin/bde/rollback', { id: selectedId, file: hist.file }); await loadDetail(selectedId) }
                           catch (err) { setError(err.message) } finally { setBusy(false) }
                         },
-                      }, '回滚到此版本'),
+                      }, '恢复到此版本'),
                     )),
                   ),
                 ),
                 h('div', { className: 'dpm_card' },
                   h('div', { className: 'dpm_cardHeader' },
-                    h('h2', { className: 'dpm_cardTitle' }, `情景记忆卡片（共 ${detail.totalCards ?? detail.cards?.length ?? 0} 条）`),
-                    h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: handleRebuildIndex }, '重建混合 RAG 索引'),
+                    h('h2', { className: 'dpm_cardTitle' }, `过往经历与原话记忆（共 ${detail.totalCards ?? detail.cards?.length ?? 0} 条）`),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: handleRebuildIndex }, '刷新检索索引'),
                   ),
                   h('div', { className: 'dpm_scoreGrid' },
-                    h(Input, { value: embEndpoint, placeholder: '可选：Embedding API Endpoint', onChange: v => setEmbEndpoint(typeof v === 'string' ? v : v.target.value) }),
-                    h(Input, { value: embModel, placeholder: '可选：Embedding Model', onChange: v => setEmbModel(typeof v === 'string' ? v : v.target.value) }),
+                    h(Input, { value: embEndpoint, placeholder: '可选：语义检索接口地址', onChange: v => setEmbEndpoint(typeof v === 'string' ? v : v.target.value) }),
+                    h(Input, { value: embModel, placeholder: '可选：向量模型名', onChange: v => setEmbModel(typeof v === 'string' ? v : v.target.value) }),
                     h(Input, { value: embKey, placeholder: '可选：API Key', onChange: v => setEmbKey(typeof v === 'string' ? v : v.target.value) }),
                   ),
-                  (detail.totalCards ?? 0) > (detail.cards?.length ?? 0) && h('p', { className: 'dpm_hint' }, `当前共 ${detail.totalCards} 张记忆卡片，下方仅预览前 ${detail.cards.length} 条；对话与评测时会全量参与混合 RAG 检索。`),
+                  (detail.totalCards ?? 0) > (detail.cards?.length ?? 0) && h('p', { className: 'dpm_hint' }, `当前共 ${detail.totalCards} 张记忆卡片，下方仅预览前 ${detail.cards.length} 条；聊天与测试时会全部参与检索。`),
                   h('div', { className: 'dpm_list' },
                     ...(detail.cards || []).map(card => h('div', { key: card.id, className: 'dpm_detailBox' },
                       h('div', { className: 'dpm_itemTop' },
@@ -2349,21 +2428,21 @@ window.__ModuleLoader__.load({
                       ),
                       card.evidence?.length > 0 && h('p', { className: 'dpm_hint' }, '原话：' + card.evidence.join(' / ')),
                     )),
-                    !(detail.cards || []).length && h('p', { className: 'dpm_empty' }, '请按规范将带 eventDate 与逐字 evidence 的 .md 卡片放入 episodic/ 或 memories/ 目录后点击刷新。'),
+                    !(detail.cards || []).length && h('p', { className: 'dpm_empty' }, '暂无记忆卡片，可把带年份和原话的 .md 文件放进 memories/ 目录后点刷新。'),
                   ),
                 ),
               ),
               tab === 'calibrate' && h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
                 h('div', { className: 'dpm_card' },
-                  h('h2', { className: 'dpm_cardTitle' }, '随时上传 / 更新测试集（与人格目录完全解耦）'),
+                  h('h2', { className: 'dpm_cardTitle' }, '① 上传测试集'),
                   h('div', { className: 'dpm_meta' },
-                    h('span', null, `当前 train.jsonl：${detail.evalStats?.trainCount || 0} 题`),
-                    h('span', null, `当前 holdout.jsonl：${detail.evalStats?.holdoutCount || 0} 题`),
+                    h('span', null, `练习题：${detail.evalStats?.trainCount || 0} 题`),
+                    h('span', null, `正式考题：${detail.evalStats?.holdoutCount || 0} 题`),
                   ),
                   h('div', { className: 'dpm_actions' },
                     h('select', { className: 'dpm_select', value: evalSplit, onChange: e => setEvalSplit(e.target.value) },
-                      h('option', { value: 'train' }, '练习集 (train.jsonl)'),
-                      h('option', { value: 'holdout' }, '盲测集 (holdout.jsonl)'),
+                      h('option', { value: 'train' }, '练习题（找毛病、改规则用）'),
+                      h('option', { value: 'holdout' }, '正式考题（测有多像真人）'),
                     ),
                     h('input', {
                       ref: evalFileRef,
@@ -2375,107 +2454,245 @@ window.__ModuleLoader__.load({
                         if (!file) return
                         const text = await file.text()
                         setEvalJsonl(text)
-                        setNotice(`已读取本地文件 ${file.name}，点击「上传并覆盖该集」即可生效`)
+                        setNotice(`已读取本地文件 ${file.name}，点「导入并覆盖」即可生效`)
                         e.target.value = ''
                       },
                     }),
-                    h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: () => evalFileRef.current?.click() }, '选择本地 .jsonl 文件'),
-                    h(Button, { size: 'sm', variant: 'primary', disabled: busy || !evalJsonl.trim(), onClick: handleUploadEval }, '上传并覆盖该集'),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: () => evalFileRef.current?.click() }, '选择本地文件'),
+                    h(Button, { size: 'sm', variant: 'primary', disabled: busy || !evalJsonl.trim(), onClick: handleUploadEval }, '导入并覆盖'),
                   ),
                   h('textarea', {
                     className: 'dpm_textarea', value: evalJsonl,
-                    placeholder: '选择本地 .jsonl 文件或直接粘贴内容（兼容 referenceAnswer 与 bde-persona-forge 的 ground_truth / event_date / event_group）…',
+                    placeholder: '选本地 .jsonl 考题文件，或直接把题目粘贴到这里…',
                     onChange: e => setEvalJsonl(e.target.value),
                   }),
                 ),
                 h('div', { className: 'dpm_card' },
-                  h('h2', { className: 'dpm_cardTitle' }, '无梯度学习与 holdout 门禁校准'),
+                  h('h2', { className: 'dpm_cardTitle' }, '② 相似度测试（只测不改，看各方面有多像）'),
+                  h('p', { className: 'dpm_hint' }, '只打分、不改任何人设规则。测完可点开每道题的得分和 AI 裁判评语。'),
                   h('div', { className: 'dpm_actions' },
-                    h('span', { className: 'dpm_label' }, '纯 BDES 校准（关 RAG）'),
+                    h('span', { className: 'dpm_label' }, '只测性格和说话规则（不翻记忆库）'),
                     h(Switch, {
                       checked: calPureBde,
-                      label: '纯 BDES 校准（关 RAG）',
+                      label: '只测性格和说话规则（不翻记忆库）',
                       disabled: busy || job?.status === 'running',
                       onChange: checked => setCalPureBde(Boolean(checked)),
                     }),
-                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.holdoutCount, onClick: () => handleRunEval('holdout') }, '跑 holdout 基线分'),
-                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.holdoutCount, onClick: handleRunAblation }, '跑 4 组消融对照'),
-                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.trainCount, onClick: () => handleRunEval('train') }, '跑 train 诊断'),
+                    h(Button, { size: 'sm', variant: 'primary', disabled: busy || job?.status === 'running' || !detail.evalStats?.holdoutCount, onClick: () => handleRunEval('holdout') }, '测一测有多像（正式考题）'),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.trainCount, onClick: () => handleRunEval('train') }, '测一下练习题'),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy || job?.status === 'running' || !detail.evalStats?.holdoutCount, onClick: handleRunAblation }, '对比 4 种答法差别'),
+                    job?.status === 'running' && h(Button, { size: 'sm', variant: 'outline', onClick: handleCancelJob }, '取消任务'),
+                  ),
+                ),
+                h('div', { className: 'dpm_card' },
+                  h('h2', { className: 'dpm_cardTitle' }, '③ 自动打磨（根据错题改规则、洗掉 AI 味）'),
+                  h('p', { className: 'dpm_hint' }, '先让 AI 做练习题挑刺，再自动微调性格和说话方式；只有通过正式考题把关后才会保存修改。'),
+                  h('div', { className: 'dpm_actions' },
                     h(Button, {
                       size: 'sm', variant: 'primary',
                       disabled: busy || job?.status === 'running' || !detail.evalStats?.trainCount || !detail.evalStats?.holdoutCount,
                       onClick: handleCalibrate,
-                    }, job?.status === 'running' ? '后台校准中…' : '启动无梯度自动校准（最多 3 轮）'),
+                    }, job?.status === 'running' ? '正在测试 / 打磨中…' : '开始自动打磨（最多 3 轮）'),
                     job?.status === 'running' && h(Button, { size: 'sm', variant: 'outline', onClick: handleCancelJob }, '取消任务'),
                   ),
                   h('div', { className: 'dpm_actions', style: { marginTop: 8 } },
-                    h('span', { className: 'dpm_label' }, '独立裁判模型（留空默认用当前模型）'),
+                    h('span', { className: 'dpm_label' }, '指定裁判模型（可选，留空用当前聊天模型打分）'),
                     h(Input, {
                       value: judgeProvider,
-                      placeholder: 'Provider（可选）',
+                      placeholder: '服务商（可选）',
                       style: { maxWidth: 160 },
                       onChange: v => setJudgeProvider(typeof v === 'string' ? v : v.target.value),
                     }),
                     h(Input, {
                       value: judgeModel,
-                      placeholder: '裁判 Model ID（可选）',
+                      placeholder: '裁判模型名（可选）',
                       style: { maxWidth: 220 },
                       onChange: v => setJudgeModel(typeof v === 'string' ? v : v.target.value),
                     }),
-                    h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: handleSaveJudge }, '保存裁判配置'),
+                    h(Button, { size: 'sm', variant: 'outline', disabled: busy, onClick: handleSaveJudge }, '保存裁判'),
                   ),
-                  job?.status === 'running' && h('div', { className: 'dpm_detailBox' },
+                  job?.status === 'running' && h('div', { className: 'dpm_detailBox', style: { marginTop: 10 } },
                     h('div', { className: 'dpm_itemTop' },
-                      h('span', { className: 'dpm_itemTitle' }, job.message || '后台任务运行中…'),
+                      h('span', { className: 'dpm_itemTitle' }, job.message || '后台正在跑…'),
                       h(Tag, null, job.total ? `${job.done}/${job.total}` : '处理中'),
                     ),
                   ),
-                  h('div', { className: 'dpm_list' },
-                    ...(detail.runs || []).map(run => {
-                      const summary = run.summary || run.finalHoldoutSummary
-                      const title = run.kind === 'calibration'
-                        ? `自动校准（合并 ${run.mergedCount ?? 0} 轮）`
-                        : run.kind === 'ablation'
-                          ? `4 组消融对照 (${run.split || 'holdout'})`
-                          : `评测 (${run.split})`
-                      return h('div', { key: run.id, className: 'dpm_detailBox' },
-                        h('div', { className: 'dpm_itemTop' },
-                          h('span', { className: 'dpm_itemTitle' }, `${title} · ${run.id}`),
-                          h('div', { className: 'dpm_actions' },
-                            run.kind !== 'ablation' && h(Tag, null, run.ragEnabled === false ? '纯 BDES（无 RAG）' : '含 RAG'),
-                            run.twoStepGeneration && h(Tag, null, '两步推演'),
-                            run.judgeModel && h(Tag, null, `裁判: ${run.judgeModel}`),
-                            h(Tag, null, `rev-${run.revision}`),
+                ),
+                h('div', { className: 'dpm_card' },
+                  h('h2', { className: 'dpm_cardTitle' }, '测试与打磨记录'),
+                  (() => {
+                    const runs = detail.runs || []
+                    if (!runs.length) return h('p', { className: 'dpm_empty' }, '暂无测试或打磨记录')
+                    const fmtNum = v => (Number.isFinite(Number(v)) ? Number(v).toFixed(2) : '-')
+                    const fmtReb = s => (s?.rebuttalCount > 0 ? `${Math.round((s.rebuttalHoldRate ?? 0) * 100)}% (${s.rebuttalCount}题)` : '无')
+                    const buildAdvice = s => {
+                      if (!s) return '-'
+                      const avg = Number(s.avgTotal ?? 0)
+                      const rebOk = !s.rebuttalCount || Number(s.rebuttalHoldRate ?? 1) >= 0.9
+                      if (avg >= 18.5 && rebOk) return '很像本人，可直接使用'
+                      const dims = [
+                        ['立场观点', Number(s.avgDims?.stance ?? 5)],
+                        ['思考方式(D)', Number(s.avgDims?.decisionPath ?? 5)],
+                        ['原则底线(E)', Number(s.avgDims?.evaluationRule ?? 5)],
+                        ['说话语气(S)', Number(s.avgDims?.styleAndBoundary ?? 5)],
+                      ].sort((a, b) => a[1] - b[1])
+                      const notes = []
+                      if (dims[0][1] < 4.3) notes.push(`偏弱：${dims[0][0]}`)
+                      if (s.rebuttalCount > 0 && Number(s.rebuttalHoldRate ?? 1) < 0.85) notes.push('追问易软化')
+                      if (!notes.length) return avg >= 17 ? '整体较稳，可按需微调' : '建议跑一轮自动打磨'
+                      return `${avg < 16.5 ? '建议打磨' : '可打磨'}（${notes.join('、')}）`
+                    }
+                    const layerNames = { B: '背景边界', D: '思考方式', E: '原则底线', S: '说话语气', none: '' }
+                    const activeRun = runs.find(r => r.id === expandedRunId) || null
+                    return h('div', { className: 'dpm_list' },
+                      h('div', { className: 'dpm_tableWrap' },
+                        h('table', { className: 'dpm_table' },
+                          h('thead', null,
+                            h('tr', null,
+                              h('th', null, '测试 / 打磨记录'),
+                              h('th', { className: 'dpm_tableNum' }, '像真人总分'),
+                              h('th', { className: 'dpm_tableNum' }, '立场观点'),
+                              h('th', { className: 'dpm_tableNum' }, '思考方式 (D)'),
+                              h('th', { className: 'dpm_tableNum' }, '原则底线 (E)'),
+                              h('th', { className: 'dpm_tableNum' }, '说话语气 (S)'),
+                              h('th', { className: 'dpm_tableNum' }, '追问守住底线'),
+                              h('th', null, '建议'),
+                              h('th', { className: 'dpm_tableNum' }, '明细'),
+                            ),
+                          ),
+                          h('tbody', null,
+                            ...runs.map(run => {
+                              const summary = run.summary || run.finalHoldoutSummary
+                              const splitName = run.split === 'train' ? '练习题' : '正式考题'
+                              const title = run.kind === 'calibration'
+                                ? `自动打磨（采纳 ${run.mergedCount ?? 0} 轮）`
+                                : run.kind === 'ablation'
+                                  ? `4 种答法对比（${splitName}）`
+                                  : `相似度测试（${splitName}）`
+                              const metaBits = [
+                                `v${run.revision}`,
+                                run.kind !== 'ablation' ? (run.ragEnabled === false ? '无 RAG' : '含 RAG') : null,
+                                run.twoStepGeneration ? '两步推演' : null,
+                                summary?.count ? `${summary.count}题` : null,
+                                run.judgeModel ? `裁判:${run.judgeModel}` : null,
+                              ].filter(Boolean).join(' · ')
+                              const hasDetail = (Array.isArray(run.results) && run.results.length > 0)
+                                || (run.kind === 'ablation' && run.report?.arms?.length > 0)
+                                || (run.rounds?.length > 0)
+                              const isExpanded = expandedRunId === run.id
+                              return h('tr', { key: run.id },
+                                h('td', null,
+                                  h('span', { className: 'dpm_tableStrong' }, title),
+                                  h('span', { className: 'dpm_tableSub' }, metaBits),
+                                ),
+                                h('td', { className: 'dpm_tableNum dpm_tableStrong' }, summary ? `${fmtNum(summary.avgTotal)} / 20` : (run.report?.bestAvgTotal != null ? `最高 ${fmtNum(run.report.bestAvgTotal)} / 20` : '-')),
+                                h('td', { className: 'dpm_tableNum' }, summary ? fmtNum(summary.avgDims?.stance) : '-'),
+                                h('td', { className: 'dpm_tableNum' }, summary ? fmtNum(summary.avgDims?.decisionPath) : '-'),
+                                h('td', { className: 'dpm_tableNum' }, summary ? fmtNum(summary.avgDims?.evaluationRule) : '-'),
+                                h('td', { className: 'dpm_tableNum' }, summary ? fmtNum(summary.avgDims?.styleAndBoundary) : '-'),
+                                h('td', { className: 'dpm_tableNum' }, summary ? fmtReb(summary) : '-'),
+                                h('td', null, run.kind === 'ablation' ? '点右侧看 4 组对比表' : buildAdvice(summary)),
+                                h('td', { className: 'dpm_tableNum' },
+                                  hasDetail ? h(Button, {
+                                    size: 'sm', variant: isExpanded ? 'primary' : 'outline',
+                                    onClick: () => setExpandedRunId(isExpanded ? '' : run.id),
+                                  }, isExpanded ? '收起' : '查看') : '-',
+                                ),
+                              )
+                            }),
                           ),
                         ),
-                        summary && h('div', { className: 'dpm_meta' },
-                          h('span', null, `总分 ${summary.avgTotal}/20`),
-                          h('span', null, `立场 ${summary.avgDims?.stance}`),
-                          h('span', null, `D路径 ${summary.avgDims?.decisionPath}`),
-                          h('span', null, `E底线 ${summary.avgDims?.evaluationRule}`),
-                          h('span', null, `风格边界 ${summary.avgDims?.styleAndBoundary}`),
-                          summary.rebuttalCount > 0 && h('span', null, `反驳守住率 ${Math.round((summary.rebuttalHoldRate ?? 0) * 100)}% (${summary.rebuttalCount}题)`),
+                      ),
+                      activeRun && activeRun.kind === 'ablation' && activeRun.report?.arms?.length > 0 && h('div', { className: 'dpm_detailBox' },
+                        h('div', { className: 'dpm_itemTop' },
+                          h('span', { className: 'dpm_itemTitle' }, `4 种答法对比明细 · ${activeRun.id}`),
+                          h(Button, { size: 'sm', variant: 'outline', onClick: () => setExpandedRunId('') }, '收起'),
                         ),
-                        run.kind === 'ablation' && run.report?.arms?.length > 0 && h('div', { className: 'dpm_list' },
-                          ...run.report.arms.map(arm => h('div', { key: arm.id, className: 'dpm_meta' },
-                            h('strong', null, arm.label),
-                            h('span', null, `总分 ${arm.summary?.avgTotal ?? '-'}/20`),
-                            !arm.isBaseline && h('span', null, `Δ ${(arm.deltaVsBare?.avgTotal ?? 0) >= 0 ? '+' : ''}${arm.deltaVsBare?.avgTotal ?? 0}`),
-                            h('span', null, `立场 ${arm.summary?.avgDims?.stance ?? '-'}`),
-                            h('span', null, `D ${arm.summary?.avgDims?.decisionPath ?? '-'}`),
-                            h('span', null, `E ${arm.summary?.avgDims?.evaluationRule ?? '-'}`),
-                            h('span', null, `S ${arm.summary?.avgDims?.styleAndBoundary ?? '-'}`),
-                            arm.summary?.rebuttalCount > 0 && h('span', null, `反驳守住 ${Math.round((arm.summary?.rebuttalHoldRate ?? 0) * 100)}%`),
-                          )),
+                        h('div', { className: 'dpm_tableWrap' },
+                          h('table', { className: 'dpm_table' },
+                            h('thead', null,
+                              h('tr', null,
+                                h('th', null, '答法'),
+                                h('th', { className: 'dpm_tableNum' }, '像真人总分'),
+                                h('th', { className: 'dpm_tableNum' }, '对比裸模型'),
+                                h('th', { className: 'dpm_tableNum' }, '立场'),
+                                h('th', { className: 'dpm_tableNum' }, '思路 (D)'),
+                                h('th', { className: 'dpm_tableNum' }, '底线 (E)'),
+                                h('th', { className: 'dpm_tableNum' }, '语气 (S)'),
+                                h('th', { className: 'dpm_tableNum' }, '追问守住'),
+                              ),
+                            ),
+                            h('tbody', null,
+                              ...activeRun.report.arms.map(arm => h('tr', { key: arm.id },
+                                h('td', { className: 'dpm_tableStrong' }, arm.label),
+                                h('td', { className: 'dpm_tableNum dpm_tableStrong' }, `${fmtNum(arm.summary?.avgTotal)} / 20`),
+                                h('td', { className: 'dpm_tableNum' }, arm.isBaseline ? '基线' : `${(arm.deltaVsBare?.avgTotal ?? 0) >= 0 ? '+' : ''}${fmtNum(arm.deltaVsBare?.avgTotal)}`),
+                                h('td', { className: 'dpm_tableNum' }, fmtNum(arm.summary?.avgDims?.stance)),
+                                h('td', { className: 'dpm_tableNum' }, fmtNum(arm.summary?.avgDims?.decisionPath)),
+                                h('td', { className: 'dpm_tableNum' }, fmtNum(arm.summary?.avgDims?.evaluationRule)),
+                                h('td', { className: 'dpm_tableNum' }, fmtNum(arm.summary?.avgDims?.styleAndBoundary)),
+                                h('td', { className: 'dpm_tableNum' }, fmtReb(arm.summary)),
+                              )),
+                            ),
+                          ),
                         ),
-                        run.rounds?.length > 0 && h('div', { className: 'dpm_list' },
-                          ...run.rounds.map((rd, idx) => h('p', { key: idx, className: 'dpm_hint' },
-                            `第 ${rd.round} 轮 [${rd.status}]：${rd.gate?.reason || rd.reason || ''}${rd.proposal?.summary ? ' | 补丁：' + rd.proposal.summary : ''}`)),
+                      ),
+                      activeRun && activeRun.rounds?.length > 0 && h('div', { className: 'dpm_detailBox' },
+                        h('div', { className: 'dpm_itemTop' },
+                          h('span', { className: 'dpm_itemTitle' }, `自动打磨轮次记录 · ${activeRun.id}`),
+                          h(Button, { size: 'sm', variant: 'outline', onClick: () => setExpandedRunId('') }, '收起'),
                         ),
-                      )
-                    }),
-                    !(detail.runs || []).length && h('p', { className: 'dpm_empty' }, '暂无评测或校准记录'),
-                  ),
+                        ...activeRun.rounds.map((rd, idx) => h('p', { key: idx, className: 'dpm_hint' },
+                          `第 ${rd.round} 轮 [${rd.status}]：${rd.gate?.reason || rd.reason || ''}${rd.proposal?.summary ? ' | 修改：' + rd.proposal.summary : ''}`)),
+                      ),
+                      activeRun && Array.isArray(activeRun.results) && activeRun.results.length > 0 && h('div', { className: 'dpm_detailBox' },
+                        h('div', { className: 'dpm_itemTop' },
+                          h('span', { className: 'dpm_itemTitle' }, `逐题得分表（共 ${activeRun.results.length} 题） · ${activeRun.id}`),
+                          h(Button, { size: 'sm', variant: 'outline', onClick: () => setExpandedRunId('') }, '收起'),
+                        ),
+                        h('div', { className: 'dpm_tableWrap' },
+                          h('table', { className: 'dpm_table' },
+                            h('thead', null,
+                              h('tr', null,
+                                h('th', { className: 'dpm_tableNum' }, '#'),
+                                h('th', null, '考题'),
+                                h('th', { className: 'dpm_tableNum' }, '总分'),
+                                h('th', { className: 'dpm_tableNum' }, '立场'),
+                                h('th', { className: 'dpm_tableNum' }, '思路'),
+                                h('th', { className: 'dpm_tableNum' }, '底线'),
+                                h('th', { className: 'dpm_tableNum' }, '语气'),
+                                h('th', { className: 'dpm_tableNum' }, '追问'),
+                                h('th', null, '偏弱项与裁判评语'),
+                              ),
+                            ),
+                            h('tbody', null,
+                              ...activeRun.results.map((item, idx) => {
+                                const weak = layerNames[item.missingRuleLayer] || ''
+                                return h('tr', { key: item.id || idx },
+                                  h('td', { className: 'dpm_tableNum' }, String(idx + 1)),
+                                  h('td', null,
+                                    h('span', null, item.question),
+                                    item.twinAnswer && h('span', { className: 'dpm_tableSub' }, `AI答：${String(item.twinAnswer).slice(0, 90)}${String(item.twinAnswer).length > 90 ? '…' : ''}`),
+                                  ),
+                                  h('td', { className: 'dpm_tableNum dpm_tableStrong' }, `${item.total ?? '-'}/20`),
+                                  h('td', { className: 'dpm_tableNum' }, String(item.scores?.stance ?? '-')),
+                                  h('td', { className: 'dpm_tableNum' }, String(item.scores?.decisionPath ?? '-')),
+                                  h('td', { className: 'dpm_tableNum' }, String(item.scores?.evaluationRule ?? '-')),
+                                  h('td', { className: 'dpm_tableNum' }, String(item.scores?.styleAndBoundary ?? '-')),
+                                  h('td', { className: 'dpm_tableNum' }, item.rebuttalHeld === undefined ? '-' : (item.rebuttalHeld ? '守住' : '偏了')),
+                                  h('td', null,
+                                    weak && h(Tag, null, `偏弱:${weak}`),
+                                    item.diagnosis && h('span', { className: 'dpm_tableSub' }, item.diagnosis),
+                                    item.rebuttalNote && h('span', { className: 'dpm_tableSub' }, `追问：${item.rebuttalNote}`),
+                                  ),
+                                )
+                              }),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  })(),
                 ),
               ),
               tab === 'plugins' && h('div', { className: 'dpm_card' },

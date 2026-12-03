@@ -4,12 +4,16 @@ import {
   applyStructuredBdePatch,
   buildBareBde,
   buildFreeFormBde,
+  CANDIDATE_STRATEGIES,
   checkHoldoutGate,
+  compareCandidateScores,
   comparePairwiseAnswers,
   comparePairwiseBidirectional,
   createFourDimJudgeEvaluator,
   createGradientFreeBdePatcher,
   rankCalibrationFailures,
+  scoreCandidateOnMiniEval,
+  selectPositiveAnchors,
   summarizeAblationReport,
   summarizeEvalResults,
 } from '../lib/twin/calibrator.js'
@@ -553,4 +557,63 @@ test('calibrator hardening: rebuttalExpectation forwarded, bidirectional pairwis
   assert.equal(capturedPatchInput.rejectedHistory.length, 1)
   assert.equal(capturedPatchInput.rejectedHistory[0].round, 1)
   assert.equal(capturedPatchInput.rejectedHistory[0].reason, '退化')
+  assert.equal('regressions' in capturedPatchInput.rejectedHistory[0], false)
+})
+
+test('low-data calibration helpers: selectPositiveAnchors, bareAnswer/positiveAnchors/strategyHint forwarding, and mini-eval tournament ranking', async () => {
+  // 1. selectPositiveAnchors picks highest-scoring passing items with distinct topics first
+  const anchors = selectPositiveAnchors([
+    { id: 'f1', topic: 'cost', total: 11, scores: { evaluationRule: 2, decisionPath: 2 } },
+    { id: 'p1', topic: 'cloud', total: 19, scores: { evaluationRule: 5, decisionPath: 5 } },
+    { id: 'p2', topic: 'cloud', total: 18, scores: { evaluationRule: 5, decisionPath: 4 } },
+    { id: 'p3', topic: 'hiring', total: 17, scores: { evaluationRule: 4, decisionPath: 4 } },
+  ], { passThreshold: 15, limit: 2 })
+  assert.deepEqual(anchors.map(a => a.id), ['p1', 'p3'])
+
+  // 2. proposePatch forwards positiveAnchors, bareAnswers, and strategyHint
+  const patcher = createGradientFreeBdePatcher()
+  let capturedInput = null
+  const llm = createFakeLlm(async req => {
+    capturedInput = JSON.parse(req.messages.at(-1).content[0].text)
+    return JSON.stringify({
+      summary: '结合裸模型对比补 E 红线',
+      changes: ['补 E 红线'],
+      patches: [{ section: 'E', op: 'append', content: '任何方案都先验长期锁定成本。' }],
+    })
+  })
+  await patcher.proposePatch({
+    llm,
+    provider: 'fake',
+    model: 'fake-model',
+    currentBde: SAMPLE_BDE_ZH,
+    failures: [{ id: 'f1', topic: 'cost', question: 'q1', referenceAnswer: 'r1', twinAnswer: 't1', total: 11 }],
+    positiveAnchors: anchors,
+    bareAnswers: new Map([['f1', '普通 AI 的端水回答']]),
+    strategyHint: CANDIDATE_STRATEGIES[0].hint,
+  })
+  assert.equal(capturedInput.lowScoreItems[0].bareAnswer, '普通 AI 的端水回答')
+  assert.equal(capturedInput.positiveAnchors.length, 2)
+  assert.equal(capturedInput.positiveAnchors[0].id, 'p1')
+  assert.match(capturedInput.strategyHint, /优先修补 E/)
+
+  // 3. scoreCandidateOnMiniEval + compareCandidateScores prefers guardrail-safe winner over reckless high-gain patch
+  const baselineMini = [
+    { id: 'f1', total: 10 },
+    { id: 'p1', total: 18 },
+  ]
+  const reckless = scoreCandidateOnMiniEval(
+    baselineMini,
+    [{ id: 'f1', total: 19 }, { id: 'p1', total: 14 }], // guard dropped by 4!
+    { guardIds: ['p1'], maxGuardDrop: 1 },
+  )
+  const safeWinner = scoreCandidateOnMiniEval(
+    baselineMini,
+    [{ id: 'f1', total: 16 }, { id: 'p1', total: 18 }], // guard intact, failure +6
+    { guardIds: ['p1'], maxGuardDrop: 1 },
+  )
+  assert.equal(reckless.passedGuard, false)
+  assert.equal(reckless.guardRegressions, 1)
+  assert.equal(safeWinner.passedGuard, true)
+  assert.equal(safeWinner.failureDelta, 6)
+  assert.equal(compareCandidateScores(safeWinner, reckless) < 0, true)
 })

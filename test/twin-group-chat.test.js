@@ -282,3 +282,62 @@ test('registerWeb exposes /twin/group/* endpoints end-to-end', async () => {
   }
 })
 
+test('twin group chat: enforces native language for English twin and skips double-translation when reply is already Chinese', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-group-lang-'))
+  try {
+    const personas = join(root, 'personas')
+    const muskDir = join(personas, 'elon-musk')
+    mkdirSync(join(muskDir, 'core'), { recursive: true })
+    writeFileSync(join(muskDir, 'persona.json'), JSON.stringify({
+      id: 'elon-musk',
+      displayName: 'Elon Musk',
+      nativeLanguage: 'en',
+      autoTranslate: true,
+    }, null, 2))
+    writeFileSync(join(muskDir, 'core', 'bde.md'), '# Elon Musk — Core Cognition (BDES)\n\n## B\nRockets and EVs.\n\n## D\nFirst principles.\n\n## E\nPhysics limits.\n\n## S\nBlunt and brief.\n')
+
+    const prompts = []
+    let translateCalls = 0
+    const llm = createFakeLlm(async ({ messages }) => {
+      const sys = messages[0]?.content?.[0]?.text || ''
+      const user = messages[1]?.content?.[0]?.text || ''
+      if (sys.includes('翻译') || sys.includes('translator') || user.includes('Translate')) {
+        translateCalls++
+        return '这是重复翻译'
+      }
+      prompts.push({ sys, user })
+      if (user.includes('[Group chat]')) {
+        // Simulate a model that drifted into Chinese despite the English prompt.
+        return '我同意并行跑检测。'
+      }
+      return 'Hey.'
+    })
+
+    const engine = createTwinEngine({ root: join(root, 'runtime'), llm, resolveModel: () => ({ provider: 'fake', model: 'm' }) })
+    engine.registerTwin({ dir: muskDir, id: 'elon-musk', displayName: 'Elon Musk' })
+
+    const group = engine.groups.create({ name: '中英群', members: ['elon-musk'] })
+    engine.groups.send({ id: group.id, message: '你们都自我介绍一下' })
+    await engine.groups.waitIdle(group.id)
+
+    const groupPrompt = prompts.find(p => p.user.includes('[Group chat]'))
+    assert.ok(groupPrompt, 'group prompt should be captured')
+    assert.match(groupPrompt.user, /Always write your entire reply in English/i)
+    assert.match(groupPrompt.user, /User: 你们都自我介绍一下/)
+
+    const replyMsg = engine.groups.detail(group.id).group.messages.find(m => m.role === 'twin')
+    assert.equal(replyMsg.text, '我同意并行跑检测。')
+    assert.equal(replyMsg.original, undefined)
+    assert.equal(translateCalls, 0)
+
+    // Verify 1v1 chitchat prompt avoids forcing engineering/decision frameworks.
+    await engine.chat({ id: 'elon-musk', message: 'hey' })
+    const chitchatPrompt = prompts.find(p => !p.user.includes('[Group chat]'))
+    assert.ok(chitchatPrompt)
+    assert.match(chitchatPrompt.sys, /Casual greeting or brief chitchat/i)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+

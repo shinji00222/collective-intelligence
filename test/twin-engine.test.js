@@ -1295,3 +1295,126 @@ test('runCalibration: earlyStopScore skips train and patching when baseline alre
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('runCalibration: multi-candidate tournament (candidateCount=3) + bareContrast + positiveAnchors selects guardrail-safe winner', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-cal-tournament-'))
+  try {
+    const personaDir = makeTempPersonaDir(root)
+    const seenPatchInputs = []
+    let bareCalls = 0
+
+    const llm = createFakeLlm(async req => {
+      const sys = req.messages[0]?.content?.[0]?.text || ''
+      const user = req.messages.at(-1)?.content?.[0]?.text || ''
+      if (sys.includes('保真度评审员')) {
+        const parsed = JSON.parse(user)
+        const ans = parsed.twinAnswer || ''
+        if (parsed.question.includes('护栏题')) {
+          // Reckless patch breaks guardrail; safe patch keeps it high
+          const broken = ans.includes('激进补丁')
+          return JSON.stringify({
+            stance: broken ? 2 : 5,
+            decisionPath: broken ? 2 : 5,
+            evaluationRule: broken ? 2 : 5,
+            styleAndBoundary: 4,
+            missingRuleLayer: broken ? 'E' : 'none',
+            diagnosis: broken ? '护栏题被改坏' : '护栏题稳定',
+          })
+        }
+        const good = ans.includes('稳健好补丁') || ans.includes('激进补丁')
+        return JSON.stringify({
+          stance: good ? 5 : 2,
+          decisionPath: good ? 5 : 2,
+          evaluationRule: good ? 5 : 2,
+          styleAndBoundary: 4,
+          missingRuleLayer: good ? 'none' : 'E',
+          diagnosis: good ? '达标' : '缺硬红线',
+        })
+      }
+      if (sys.includes('无梯度个人数字孪生认知迭代优化器')) {
+        const parsed = JSON.parse(user)
+        seenPatchInputs.push(parsed)
+        const hint = parsed.strategyHint || ''
+        if (hint.includes('优先修补 E')) {
+          return JSON.stringify({
+            summary: '激进补丁（伤护栏）',
+            changes: ['激进改法'],
+            patches: [{ section: 'E', op: 'append', content: '激进补丁：一刀切拒绝所有方案。' }],
+          })
+        }
+        if (hint.includes('优先修补 D')) {
+          return JSON.stringify({
+            summary: '无效补丁',
+            changes: ['弱改法'],
+            patches: [{ section: 'D', op: 'append', content: '弱补丁：再想想。' }],
+          })
+        }
+        return JSON.stringify({
+          summary: '稳健好补丁',
+          changes: ['克制补红线'],
+          patches: [{ section: 'E', op: 'append', content: '稳健好补丁：先验锁定风险再拍板。' }],
+        })
+      }
+      if (!sys.includes('## B')) {
+        bareCalls++
+        return '普通 AI 端水回答：各有优缺点。'
+      }
+      if (sys.includes('激进补丁')) return '激进补丁回答。'
+      if (sys.includes('稳健好补丁')) return '稳健好补丁回答。'
+      if (user.includes('护栏题')) return '护栏题本来就答得很好。'
+      return '初始普通回答。'
+    })
+
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'gen-model' }),
+    })
+    engine.registerTwin({ dir: personaDir })
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'train',
+      content: [
+        JSON.stringify({ id: 't-fail', topic: 'lockin', question: '错题：要不要绑死闭源云？', referenceAnswer: '坚决不绑死。' }),
+        JSON.stringify({ id: 't-guard', topic: 'perf', question: '护栏题：怎么看高并发压测？', referenceAnswer: '先测瓶颈。' }),
+      ].join('\n'),
+    })
+    engine.uploadEval({
+      id: 'demo-engineer',
+      split: 'holdout',
+      content: [
+        JSON.stringify({ id: 'h-1', topic: 'lockin', question: '盲测题：云厂商涨价怎么办？', referenceAnswer: '坚决切开源。' }),
+        JSON.stringify({ id: 'h-guard', topic: 'perf', question: '护栏题：线上延迟抖动怎么查？', referenceAnswer: '先查瓶颈。' }),
+      ].join('\n'),
+    })
+
+    const cal = await engine.runCalibration({
+      id: 'demo-engineer',
+      candidateCount: 3,
+      bareContrast: true,
+      maxRounds: 1,
+      lowScoreThreshold: 15,
+    })
+
+    assert.equal(cal.candidateCount, 3)
+    assert.equal(cal.bareContrast, true)
+    assert.equal(bareCalls, 2) // 2 train items got bare contrast answers
+    assert.equal(seenPatchInputs.length, 3)
+    // Every candidate patcher received both bareAnswer and positiveAnchors
+    for (const inp of seenPatchInputs) {
+      assert.equal(inp.lowScoreItems[0].bareAnswer, '普通 AI 端水回答：各有优缺点。')
+      assert.equal(inp.positiveAnchors.length, 1)
+      assert.equal(inp.positiveAnchors[0].id, 't-guard')
+    }
+    // Tournament picked '稳健好补丁' (guardrail-safe) instead of '激进补丁' (broke guardrail)
+    assert.equal(cal.mergedCount, 1)
+    assert.equal(cal.rounds[0].status, 'merged')
+    assert.equal(cal.rounds[0].proposal.summary, '稳健好补丁')
+    assert.equal(cal.rounds[0].candidateTrials.length, 3)
+    assert.equal(cal.rounds[0].candidateTrials[0].selected, true)
+    assert.equal(cal.rounds[0].candidateTrials[0].summary, '稳健好补丁')
+    assert.equal(cal.rounds[0].candidateTrials[0].miniScore.passedGuard, true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
