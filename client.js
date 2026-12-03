@@ -1442,6 +1442,7 @@ window.__ModuleLoader__.load({
       const [embEndpoint, setEmbEndpoint] = useState('')
       const [embModel, setEmbModel] = useState('')
       const [embKey, setEmbKey] = useState('')
+      const [cardTypeFilter, setCardTypeFilter] = useState('all')
       // Eval upload state
       const [evalSplit, setEvalSplit] = useState('train')
       const [evalJsonl, setEvalJsonl] = useState('')
@@ -1982,6 +1983,20 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function handleToggleWebSearch(checked) {
+        if (!selectedId || busy) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          await call('/twin/settings', { id: selectedId, webSearchEnabled: Boolean(checked) })
+          setNotice(checked ? '已开启按需联网查资料（补齐最新客观事实，仍按本人 BDES 解读）' : '已关闭联网查资料')
+          await loadState(selectedId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
       async function handleCancelJob() {
         if (!selectedId) return
         try {
@@ -2294,6 +2309,13 @@ window.__ModuleLoader__.load({
                 disabled: busy,
                 onChange: handleToggleTwoStep,
               }),
+              detail && h('span', { className: 'dpm_label' }, '联网查资料'),
+              detail && h(Switch, {
+                checked: Boolean(detail.meta?.webSearchEnabled),
+                label: '开启按需联网查客观资料（仅补事实，立场与口吻仍按 BDES）',
+                disabled: busy,
+                onChange: handleToggleWebSearch,
+              }),
               detail && h('div', { className: 'dpm_helpWrap', ref: toggleHelpRef },
                 h('button', {
                   type: 'button',
@@ -2318,6 +2340,10 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'dpm_helpItem' },
                     h('span', { className: 'dpm_helpTitle' }, '两步推演'),
                     h('p', { className: 'dpm_helpDesc' }, '拆成两步生成——第一步先按 B/D/E 和记忆定好立场与底线，第二步再按 S 层换成自然口语；复杂权衡和反驳场景更稳，每轮多调一次模型。'),
+                  ),
+                  h('div', { className: 'dpm_helpItem' },
+                    h('span', { className: 'dpm_helpTitle' }, '联网查资料'),
+                    h('p', { className: 'dpm_helpDesc' }, '遇到最新数据、指南、论文、财报、法规等跨学科客观事实问题时按需联网补充参考；立场、拆解思路与口吻依然严格按本人 BDES 输出。'),
                   ),
                 ),
               ),
@@ -2420,16 +2446,34 @@ window.__ModuleLoader__.load({
                     h(Input, { value: embKey, placeholder: '可选：API Key', onChange: v => setEmbKey(typeof v === 'string' ? v : v.target.value) }),
                   ),
                   (detail.totalCards ?? 0) > (detail.cards?.length ?? 0) && h('p', { className: 'dpm_hint' }, `当前共 ${detail.totalCards} 张记忆卡片，下方仅预览前 ${detail.cards.length} 条；聊天与测试时会全部参与检索。`),
-                  h('div', { className: 'dpm_list' },
-                    ...(detail.cards || []).map(card => h('div', { key: card.id, className: 'dpm_detailBox' },
-                      h('div', { className: 'dpm_itemTop' },
-                        h('span', { className: 'dpm_itemTitle' }, `${card.eventDate || '缺年份'} · ${card.topic} (${card.file})`),
-                        card.warnings?.length > 0 && h(Tag, null, card.warnings.join('；')),
+                  (() => {
+                    const allCards = detail.cards || []
+                    const epCount = allCards.filter(c => c.memoryType === 'episode').length
+                    const stCount = allCards.length - epCount
+                    const shownCards = cardTypeFilter === 'all'
+                      ? allCards
+                      : allCards.filter(c => (c.memoryType === 'episode' ? 'episode' : 'stance') === cardTypeFilter)
+                    return h('div', null,
+                      h('div', { className: 'dpm_toolbar', style: { marginBottom: '8px' } },
+                        h(Button, { size: 'sm', variant: cardTypeFilter === 'all' ? 'default' : 'outline', onClick: () => setCardTypeFilter('all') }, `全部 (${allCards.length})`),
+                        h(Button, { size: 'sm', variant: cardTypeFilter === 'episode' ? 'default' : 'outline', onClick: () => setCardTypeFilter('episode') }, `亲身经历 (${epCount})`),
+                        h(Button, { size: 'sm', variant: cardTypeFilter === 'stance' ? 'default' : 'outline', onClick: () => setCardTypeFilter('stance') }, `观点表态 (${stCount})`),
                       ),
-                      card.evidence?.length > 0 && h('p', { className: 'dpm_hint' }, '原话：' + card.evidence.join(' / ')),
-                    )),
-                    !(detail.cards || []).length && h('p', { className: 'dpm_empty' }, '暂无记忆卡片，可把带年份和原话的 .md 文件放进 memories/ 目录后点刷新。'),
-                  ),
+                      h('div', { className: 'dpm_list' },
+                        ...shownCards.map(card => h('div', { key: card.id, className: 'dpm_detailBox' },
+                          h('div', { className: 'dpm_itemTop' },
+                            h('span', { className: 'dpm_itemTitle' }, `${card.eventDate || '缺年份'} · ${card.topic} (${card.file})`),
+                            h('div', { style: { display: 'flex', gap: '4px', alignItems: 'center' } },
+                              h(Tag, null, card.memoryType === 'episode' ? '亲身经历' : '观点表态'),
+                              card.warnings?.length > 0 && h(Tag, null, card.warnings.join('；')),
+                            ),
+                          ),
+                          card.evidence?.length > 0 && h('p', { className: 'dpm_hint' }, '原话：' + card.evidence.join(' / ')),
+                        )),
+                        !shownCards.length && h('p', { className: 'dpm_empty' }, allCards.length ? '当前分类下暂无记忆卡片。' : '暂无记忆卡片，可把带年份和原话的 .md 文件放进 memories/ 目录后点刷新。'),
+                      ),
+                    )
+                  })(),
                 ),
               ),
               tab === 'calibrate' && h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
