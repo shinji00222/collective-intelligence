@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { apply } from '../index.js'
-import { createBdeTemporalComposer, extractStyleSection } from '../lib/twin/composer.js'
+import {
+  computeTurnPacing,
+  createBdeTemporalComposer,
+  extractStyleSection,
+  formatTurnPacingHint,
+} from '../lib/twin/composer.js'
 import { createTwinEngine, rewriteRetrievalQuery, shouldRewriteFollowUp } from '../lib/twin/engine.js'
 
 function createFakeLlm(handler) {
@@ -956,4 +961,76 @@ test('reliability: meta.nativeLanguage wins over guessing, calibration survives 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('turn pacing classifies L1/L2/L3, detects repeated opening/ending, and anchors before Section S', () => {
+  const l1 = computeTurnPacing({
+    userMessage: 'If you are late to a meeting and they start without you, what do you do?',
+    history: [
+      { user: 'Skip the 45-page deck?', assistant: 'No. Delete the meeting. Waste of time. Move on.' },
+    ],
+    lang: 'en',
+  })
+  assert.equal(l1.tier, 'L1')
+  assert.equal(l1.avoidNegationOpening, true)
+  assert.equal(l1.avoidPunchlineEnding, true)
+
+  const l3 = computeTurnPacing({
+    userMessage: 'Hardware costs $180k per unit. Give me concrete steps to redesign the architecture.',
+    history: [],
+    lang: 'en',
+  })
+  assert.equal(l3.tier, 'L3')
+  assert.equal(l3.avoidNegationOpening, false)
+
+  const chitchat = computeTurnPacing({
+    userMessage: '你好',
+    recallMeta: { mode: 'chitchat', triggerReason: 'skip-chitchat' },
+    lang: 'zh',
+  })
+  assert.equal(chitchat.tier, 'chitchat')
+  assert.equal(formatTurnPacingHint(chitchat, 'zh'), '')
+
+  const composer = createBdeTemporalComposer()
+  const bde = [
+    '# Elon — Core Cognition (BDES)',
+    '## B · Background',
+    '- Builds rockets and cars.',
+    '## D · Decision Procedure',
+    '- Question every requirement.',
+    '## E · Evaluation',
+    '- Optimize for physical floor.',
+    '## S · Style',
+    '- Blunt and short.',
+  ].join('\n')
+
+  const single = composer.compose({
+    persona: { id: 'elon', displayName: 'Elon' },
+    bde,
+    recalled: [],
+    personaLanguage: 'en',
+    history: [{ user: 'Go to the 45-page deck meeting?', assistant: 'No. Delete it.' }],
+    userMessage: 'What if they start without you?',
+  })
+  const singlePacingIdx = single.systemPrompt.indexOf('## Pacing for This Turn')
+  const singleStyleIdx = single.systemPrompt.indexOf('## S · How You Talk')
+  assert.ok(singlePacingIdx > 0, 'single-step prompt should include pacing hint')
+  assert.ok(singleStyleIdx > singlePacingIdx, 'pacing hint must appear BEFORE Section S')
+  assert.match(single.systemPrompt, /Brief prompt: reply in 1–3 crisp sentences/)
+  assert.match(single.systemPrompt, /Vary your opening/)
+
+  const spoken = composer.composeSpokenReply({
+    persona: { id: 'elon', displayName: 'Elon' },
+    bde,
+    recalled: [],
+    personaLanguage: 'en',
+    history: [{ user: 'Go?', assistant: 'No. Delete it.' }],
+    userMessage: 'What if they start without you?',
+    reasoningDraft: 'Good, they should start on time.',
+  })
+  const spokenPacingIdx = spoken.systemPrompt.indexOf('## Pacing for This Turn')
+  const spokenStyleIdx = spoken.systemPrompt.indexOf('## S · How You Talk')
+  assert.ok(spokenPacingIdx > 0, 'two-step spoken prompt should include pacing hint')
+  assert.ok(spokenStyleIdx > spokenPacingIdx, 'two-step pacing hint must appear BEFORE Section S')
+})
+
 
