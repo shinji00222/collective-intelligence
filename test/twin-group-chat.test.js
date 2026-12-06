@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import { createTwinEngine } from '../lib/twin/engine.js'
 import { registerWeb } from '../lib/web.js'
 import {
+  buildGroupTurnPrompt,
   normalizeGroupSettings,
   parseMentions,
   parseModeratorPick,
@@ -71,9 +72,9 @@ test('group helpers: mentions, moderator parsing, prefixes, settings', () => {
   assert.equal(stripSpeakerPrefix('先做个心电图。', '王医生'), '先做个心电图。')
 
   assert.deepEqual(normalizeGroupSettings({ mode: 'discuss', rounds: 9, maxResponders: 0, independentFirst: true }), {
-    mode: 'discuss', rounds: 5, maxResponders: 1, independentFirst: true,
+    mode: 'discuss', rounds: 5, maxResponders: 1, independentFirst: true, smartPick: false,
   })
-  assert.deepEqual(normalizeGroupSettings({ mode: 'weird' }), { mode: 'mention', rounds: 2, maxResponders: 2, independentFirst: false })
+  assert.deepEqual(normalizeGroupSettings({ mode: 'weird' }), { mode: 'mention', rounds: 2, maxResponders: 2, independentFirst: false, smartPick: false })
 
   assert.deepEqual(rotateMembers(['a', 'b', 'c'], 1), ['b', 'c', 'a'])
   assert.deepEqual(pickFallbackResponders(members, [{ role: 'twin', speakerId: 'dr-wang' }], 2), ['dr-li', 'dr-zhao'])
@@ -341,6 +342,81 @@ test('twin group chat: enforces native language for English twin and skips doubl
     const chitchatPrompt = prompts.find(p => !p.user.includes('[Group chat]'))
     assert.ok(chitchatPrompt)
     assert.match(chitchatPrompt.sys, /Casual greeting or brief chitchat/i)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('twin group chat: round-2 anti-repetition prompt and optional smartPick in discuss mode', async () => {
+  const settingsDefault = normalizeGroupSettings({ mode: 'discuss', maxResponders: 8 })
+  assert.equal(settingsDefault.smartPick, false)
+  assert.equal(settingsDefault.maxResponders, 8)
+
+  const zhR2 = buildGroupTurnPrompt({
+    lang: 'zh',
+    groupName: '会诊群',
+    memberNames: ['王医生', '李医生'],
+    selfId: 'dr-a',
+    selfName: '王医生',
+    phase: 'discuss',
+    round: 2,
+    totalRounds: 2,
+  })
+  assert.match(zhR2, /禁止复述/)
+  assert.match(zhR2, /禁止客套互夸/)
+
+  const enR2 = buildGroupTurnPrompt({
+    lang: 'en',
+    groupName: 'Panel',
+    memberNames: ['Alice', 'Bob'],
+    selfId: 'a',
+    selfName: 'Alice',
+    phase: 'discuss',
+    round: 2,
+    totalRounds: 2,
+  })
+  assert.match(enR2, /Do NOT repeat points already made/i)
+
+  const root = mkdtempSync(join(tmpdir(), 'twin-group-smartpick-'))
+  try {
+    const personas = join(root, 'personas')
+    for (const [id, name, bio] of [
+      ['dr-a', '胸外王', '胸外科肺结节专家'],
+      ['dr-b', '重症薄', '重症与临床科普专家'],
+      ['dr-c', '儿科崔', '儿童喂养与儿科专家'],
+      ['dr-d', '产科段', '产科孕产妇管理专家'],
+    ]) {
+      const dir = join(personas, id)
+      mkdirSync(join(dir, 'core'), { recursive: true })
+      writeFileSync(join(dir, 'persona.json'), JSON.stringify({ id, displayName: name }, null, 2))
+      writeFileSync(join(dir, 'core', 'bde.md'), `# ${name}\n\n## B\n${bio}\n\n## D\n直说结论。\n`)
+    }
+
+    let moderatorCalls = 0
+    const llm = createFakeLlm(async ({ messages }) => {
+      const sys = messages[0]?.content?.[0]?.text || ''
+      if (sys.includes('群聊主持人')) {
+        moderatorCalls++
+        return JSON.stringify({ speakers: ['dr-a', 'dr-b'] })
+      }
+      return '按规范随访即可。'
+    })
+
+    const engine = createTwinEngine({ root: join(root, 'runtime'), llm, resolveModel: () => ({ provider: 'fake', model: 'm' }) })
+    engine.storage.mountTwinsUnder(personas)
+
+    const group = engine.groups.create({
+      name: '四科群',
+      members: ['dr-a', 'dr-b', 'dr-c', 'dr-d'],
+      settings: { mode: 'discuss', rounds: 2, independentFirst: true, smartPick: true, maxResponders: 2 },
+    })
+    engine.groups.send({ id: group.id, message: '8mm肺结节要不要切？' })
+    await engine.groups.waitIdle(group.id)
+
+    assert.equal(moderatorCalls, 1)
+    const twinMsgs = engine.groups.detail(group.id).group.messages.filter(m => m.role === 'twin')
+    assert.equal(twinMsgs.length, 4) // 2 picked speakers * 2 rounds
+    assert.deepEqual([...new Set(twinMsgs.map(m => m.speakerId))].sort(), ['dr-a', 'dr-b'])
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

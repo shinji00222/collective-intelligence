@@ -186,12 +186,15 @@ window.__ModuleLoader__.load({
 .dpm_tableSub{display:block;font-size:11px;color:var(--dsw-alias-label-tertiary);margin-top:2px}
 `
     const styleId = 'dsh-persona-twin/styles'
-    if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(styleId) + ']') === null) {
-      const tag = document.createElement('style')
-      tag.dataset.plugin = 'dsh-persona-twin'
-      tag.dataset.pluginCss = styleId
+    if (typeof document !== 'undefined') {
+      let tag = document.querySelector('style[data-plugin-css=' + JSON.stringify(styleId) + ']')
+      if (tag === null) {
+        tag = document.createElement('style')
+        tag.dataset.plugin = 'dsh-persona-twin'
+        tag.dataset.pluginCss = styleId
+        document.head.appendChild(tag)
+      }
       tag.textContent = css
-      document.head.appendChild(tag)
     }
 
     const dictionaries = {
@@ -2193,6 +2196,13 @@ window.__ModuleLoader__.load({
                   disabled: busy || groupRunning,
                   onChange: e => void handleUpdateGroupSettings({ rounds: Number(e.target.value) }),
                 }, ...[1, 2, 3, 4, 5].map(n => h('option', { key: n, value: String(n) }, `${n} 轮`))),
+                activeGroup && activeGroup.settings?.mode === 'discuss' && activeGroup.settings?.smartPick && h('select', {
+                  className: 'dpm_select',
+                  'aria-label': '智能选人上限',
+                  value: String(Math.max(2, activeGroup.settings?.maxResponders ?? 5)),
+                  disabled: busy || groupRunning,
+                  onChange: e => void handleUpdateGroupSettings({ maxResponders: Number(e.target.value) }),
+                }, ...[3, 4, 5, 6, 8].map(n => h('option', { key: n, value: String(n) }, `挑 ${n} 人`))),
                 activeGroup && activeGroup.settings?.mode !== 'discuss' && h('select', {
                   className: 'dpm_select',
                   'aria-label': '未点名时最多回复人数',
@@ -2203,6 +2213,20 @@ window.__ModuleLoader__.load({
               ),
               h('div', { className: 'dpm_actions' },
                 activeGroup && h(React.Fragment, null,
+                  activeGroup.settings?.mode === 'discuss' && h(React.Fragment, null,
+                    h('span', { className: 'dpm_label' }, '智能选人'),
+                    h(Switch, {
+                      checked: Boolean(activeGroup.settings?.smartPick),
+                      label: '大群快速讨论：只挑最相关的几位上场，关闭则全员参与',
+                      disabled: busy || groupRunning,
+                      onChange: checked => {
+                        const on = Boolean(checked)
+                        const patch = { smartPick: on }
+                        if (on && Number(activeGroup.settings?.maxResponders ?? 2) < 3) patch.maxResponders = 5
+                        void handleUpdateGroupSettings(patch)
+                      },
+                    }),
+                  ),
                   h('span', { className: 'dpm_label' }, '先独立表态'),
                   h(Switch, {
                     checked: Boolean(activeGroup.settings?.independentFirst),
