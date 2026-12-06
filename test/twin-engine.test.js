@@ -22,6 +22,60 @@ function createFakeLlm(handler) {
   }
 }
 
+test('Forge decision questions score the selected letter while legacy items keep four-dimension scoring', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-decision-eval-'))
+  try {
+    const llm = createFakeLlm(req => {
+      const system = req.messages[0]?.content?.[0]?.text || ''
+      const user = req.messages.at(-1)?.content?.[0]?.text || ''
+      if (system.includes('保真度评审员')) {
+        return JSON.stringify({
+          stance: 4, decisionPath: 4, evaluationRule: 4, styleAndBoundary: 4,
+          missingRuleLayer: 'none', diagnosis: 'four-dimension verdict',
+        })
+      }
+      assert.doesNotMatch(user, /private-evidence|private-reference/)
+      if (!user.includes('Which option')) return 'Open answer.'
+      assert.match(user, /A\. Wait for testing\nB\. Ship immediately/)
+      return user.includes('second scenario') ? 'A or B' : 'Ｂ\nShipping now is my priority.'
+    })
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    const personaDir = makeTempPersonaDir(root)
+    writeFileSync(join(personaDir, 'persona.json'), JSON.stringify({
+      id: 'demo-engineer', displayName: 'Demo Engineer', nativeLanguage: 'en', revision: 1,
+    }), 'utf8')
+    engine.registerTwin({ dir: personaDir })
+    const decision = { options: ['Wait for testing', 'Ship immediately'], answer: 'B', evidence: 'private-evidence' }
+    const first = { id: 'choice', question: 'Which option do you choose?', ground_truth: 'private-reference', decision }
+    const second = { ...first, id: 'ambiguous', question: 'Which option do you choose in the second scenario?' }
+    const legacy = { id: 'legacy', question: 'Explain your rule.', referenceAnswer: 'Stay consistent.' }
+    const id = 'demo-engineer'
+    const split = 'holdout'
+    assert.throws(() => engine.uploadEval({
+      id, split, content: JSON.stringify({ ...first, decision: { ...decision, answer: 'C' } }),
+    }), /decision/)
+    const content = [first, second, legacy].map(item => JSON.stringify(item)).join('\n')
+    engine.uploadEval({ id, split, content })
+    const run = await engine.runEval({ id, split, ragEnabled: false, twoStepGeneration: false })
+    assert.equal(run.summary.avgTotal, 16)
+    assert.equal(run.summary.decisionCount, 2)
+    assert.equal(run.summary.decisionCorrect, 1)
+    assert.deepEqual(run.results[0].decisionResult, { chosen: 'B', expected: 'B', correct: true })
+    assert.deepEqual(run.results[1].decisionResult, { chosen: null, expected: 'B', correct: false })
+    assert.equal(run.results[2].decisionResult, undefined)
+
+    const ablation = await engine.runAblation({ id, split, twoStepGeneration: false })
+    assert.equal(ablation.report.arms.length, 4)
+    assert.ok(ablation.report.arms.every(arm => arm.summary.decisionCount === 2 && arm.summary.decisionCorrect === 1))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 function makeTempPersonaDir(baseDir) {
   const dir = join(baseDir, 'demo-engineer')
   mkdirSync(join(dir, 'core', 'history'), { recursive: true })
