@@ -241,6 +241,7 @@ test('registerWeb exposes /twin/group/* endpoints end-to-end', async () => {
       twinGroupSend: b => engine.groups.send(b),
       twinGroupCancel: id => engine.groups.cancel(id),
       twinGroupClear: id => engine.groups.clear(id),
+      twinGroupSummarize: b => engine.groups.summarize(b),
     })
 
     const post = async (path, body) => {
@@ -270,6 +271,11 @@ test('registerWeb exposes /twin/group/* endpoints end-to-end', async () => {
 
     const detail = await get(`/twin/group/detail?id=${encodeURIComponent(gid)}`)
     assert.equal(detail.data.group.messages.filter(m => m.role === 'twin').length, 1)
+
+    const summarized = await post('/twin/group/summarize', { id: gid })
+    assert.equal(summarized.status, 200)
+    assert.equal(summarized.data.message.kind, 'summary')
+    assert.equal(summarized.data.message.speakerName, '讨论纪要')
 
     const cleared = await post('/twin/group/clear', { id: gid })
     assert.deepEqual(cleared.data, { cleared: true })

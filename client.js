@@ -122,9 +122,22 @@ window.__ModuleLoader__.load({
 .dpm_studioTop{position:relative;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px;border-bottom:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base, transparent);flex-shrink:0}
 .dpm_studioTopLeft{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
 .dpm_studioBody{flex:1 1 auto;min-height:0;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
-.dpm_chatPane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px}
-.dpm_chatLog{flex:1 1 auto;min-height:180px;display:flex;flex-direction:column;gap:12px;overflow:auto;padding:16px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base, transparent)}
-.dpm_chatComposer{display:grid;gap:8px;flex-shrink:0}
+.bh-bubble-reply{display:none!important}
+.dpm_chatPane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px}
+.dpm_chatLog{flex:1 1 auto;min-height:180px;display:flex;flex-direction:column;gap:14px;overflow:auto;padding:12px 6px 8px;background:var(--dsw-alias-bg-base, transparent)}
+.dpm_chatComposer{flex-shrink:0;padding-top:4px}
+.dpm_composerBar{display:flex;align-items:flex-end;gap:10px;padding:8px 10px 8px 16px;border-radius:24px;border:1px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);transition:border-color 0.15s ease}
+.dpm_composerBar:focus-within{border-color:var(--dsw-alias-border-l4)}
+.dpm_composerInput{flex:1 1 auto;min-width:0;min-height:24px;max-height:140px;padding:4px 0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:22px;resize:none;outline:none}
+.dpm_composerInput::placeholder{color:var(--dsw-alias-label-tertiary)}
+.dpm_sendCircle{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:999px;background:var(--dsw-alias-state-business-primary,#4b83f2);color:#fff;font-size:15px;font-weight:600;line-height:1;cursor:pointer;transition:opacity 0.15s ease,transform 0.1s ease}
+.dpm_sendCircle:hover:not(:disabled){opacity:0.9}
+.dpm_sendCircle:disabled{opacity:0.35;cursor:not-allowed;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary)}
+.dpm_sendCircleStop{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);border:0.5px solid var(--dsw-alias-border-l4)}
+.dpm_msgRow{display:flex;align-items:flex-start;gap:10px;max-width:86%;align-self:flex-start}
+.dpm_avatar{flex-shrink:0;width:28px;height:28px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-secondary);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;margin-top:18px;user-select:none}
+.dpm_msgBody{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dpm_msgAuthor{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary);padding-left:2px}
 .dpm_memSplit{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
 @container twin-studio (max-width:740px){
   .dpm_studio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -134,8 +147,8 @@ window.__ModuleLoader__.load({
 .dpm_tabs{display:flex;gap:4px;flex-wrap:wrap}
 .dpm_tabBtn{padding:6px 12px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
 .dpm_tabBtn:hover,.dpm_tabBtn[aria-selected=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dpm_bubbleUser{align-self:flex-end;max-width:78%;padding:10px 14px;border-radius:14px;background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary);white-space:pre-wrap;font-size:13px;line-height:20px}
-.dpm_bubbleTwin{align-self:flex-start;max-width:84%;display:grid;gap:8px;padding:12px 14px;border-radius:14px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);white-space:pre-wrap;font-size:13px;line-height:21px}
+.dpm_bubbleUser{align-self:flex-end;max-width:78%;padding:9px 14px;border-radius:16px 16px 4px 16px;background:var(--dsw-alias-state-business-primary,#4b83f2);color:#fff;white-space:pre-wrap;font-size:13px;line-height:20px}
+.dpm_bubbleTwin{align-self:flex-start;max-width:100%;display:grid;gap:8px;padding:10px 14px;border-radius:4px 16px 16px 16px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);white-space:pre-wrap;font-size:13px;line-height:21px}
 .dpm_recallChips{display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:0.5px dashed var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-tertiary)}
 .dpm_recallChip{padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-module-platform)}
 .dpm_scoreGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
@@ -144,6 +157,9 @@ window.__ModuleLoader__.load({
 .dpm_sideSwitchBtn{padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
 .dpm_sideSwitchBtn[aria-pressed=true]{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
 .dpm_groupSystem{align-self:center;padding:4px 12px;border-radius:999px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.dpm_groupSummary{align-self:stretch;padding:12px 14px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);display:flex;flex-direction:column;gap:6px;white-space:pre-wrap;line-height:1.65;font-size:13px}
+.dpm_webRefLink{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:11px;text-decoration:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dpm_webRefLink:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dpm_groupSpeakerRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}
 .dpm_mentionBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dpm_mentionChip{padding:3px 9px;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}
@@ -1817,6 +1833,20 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function handleSummarizeGroup() {
+        if (!selectedGroupId || busy || groupRunning) return
+        setBusy(true); setError(''); setNotice('')
+        try {
+          await call('/twin/group/summarize', { id: selectedGroupId })
+          setNotice('已生成本轮讨论纪要')
+          await loadGroups(selectedGroupId)
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      }
+
       async function handleSendChat() {
         if (!selectedId || detail?.id !== selectedId || !chatInput.trim() || busy) return
         setBusy(true); setError(''); setNotice('')
@@ -2181,6 +2211,7 @@ window.__ModuleLoader__.load({
                     onChange: checked => void handleUpdateGroupSettings({ independentFirst: Boolean(checked) }),
                   }),
                   h(Button, { size: 'sm', variant: 'outline', disabled: busy || groupRunning, onClick: () => openEditGroupModal(activeGroup) }, '成员与设置'),
+                  h(Button, { size: 'sm', variant: 'outline', disabled: busy || groupRunning || !(activeGroup.messages || []).some(m => m.role === 'twin' && !m.error), onClick: handleSummarizeGroup }, '生成讨论纪要'),
                   h(Button, { size: 'sm', variant: 'outline', disabled: busy || groupRunning, onClick: handleClearGroupMessages }, '清空记录'),
                 ),
                 dockPanels && panelId && h(Button, {
@@ -2216,6 +2247,15 @@ window.__ModuleLoader__.load({
                       return h('div', { key: msg.id, className: 'dpm_bubbleUser' }, msg.text)
                     }
                     if (msg.role === 'system') {
+                      if (msg.kind === 'summary') {
+                        return h('div', { key: msg.id, className: 'dpm_groupSummary' },
+                          h('div', { className: 'dpm_groupSpeakerRow' },
+                            h('strong', null, msg.speakerName || '讨论纪要'),
+                            h(Tag, null, '主持人汇总'),
+                          ),
+                          h('div', null, renderInlineMarkdown(msg.text)),
+                        )
+                      }
                       return h('div', { key: msg.id, className: 'dpm_groupSystem' }, msg.text)
                     }
                     const phaseTag = msg.phase === 'independent'
@@ -2223,20 +2263,30 @@ window.__ModuleLoader__.load({
                       : msg.phase === 'discuss'
                         ? `第 ${msg.round || 2} 轮讨论`
                         : ''
-                    return h('div', { key: msg.id, className: 'dpm_bubbleTwin' },
-                      h('div', { className: 'dpm_groupSpeakerRow' },
-                        h('strong', null, msg.speakerName || msg.speakerId),
-                        h('div', { className: 'dpm_actions' },
+                    const speakerLabel = msg.speakerName || msg.speakerId || '?'
+                    return h('div', { key: msg.id, className: 'dpm_msgRow' },
+                      h('div', { className: 'dpm_avatar', title: speakerLabel }, String(speakerLabel).trim().slice(0, 2)),
+                      h('div', { className: 'dpm_msgBody' },
+                        h('div', { className: 'dpm_msgAuthor' },
+                          h('span', null, speakerLabel),
                           phaseTag && h(Tag, null, phaseTag),
                         ),
-                      ),
-                      msg.error
-                        ? h('p', { className: 'dpm_error' }, `发言失败：${msg.error}`)
-                        : h('div', null, renderInlineMarkdown(msg.text)),
-                      msg.original && msg.original !== msg.text && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, '原声：', renderInlineMarkdown(msg.original)),
-                      msg.recalled?.length > 0 && h('div', { className: 'dpm_recallChips' },
-                        h('span', null, '联想记忆：'),
-                        ...msg.recalled.map(r => h('span', { key: r.id, className: 'dpm_recallChip' }, `${r.eventDate || ''}${r.eventDate && r.topic ? ' · ' : ''}${r.topic || r.id}`)),
+                        h('div', { className: 'dpm_bubbleTwin' },
+                          msg.error
+                            ? h('p', { className: 'dpm_error' }, `发言失败：${msg.error}`)
+                            : h('div', null, renderInlineMarkdown(msg.text)),
+                          msg.original && msg.original !== msg.text && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, '原声：', renderInlineMarkdown(msg.original)),
+                          msg.recalled?.length > 0 && h('div', { className: 'dpm_recallChips' },
+                            h('span', null, '联想记忆：'),
+                            ...msg.recalled.map(r => h('span', { key: r.id, className: 'dpm_recallChip' }, `${r.eventDate || ''}${r.eventDate && r.topic ? ' · ' : ''}${r.topic || r.id}`)),
+                          ),
+                          msg.webSources?.length > 0 && h('div', { className: 'dpm_recallChips' },
+                            h('span', null, '联网参考：'),
+                            ...msg.webSources.map((src, idx) => /^https?:\/\//i.test(src.url || '')
+                              ? h('a', { key: idx, className: 'dpm_webRefLink', href: src.url, target: '_blank', rel: 'noopener noreferrer', title: src.url }, src.title || src.url)
+                              : h('span', { key: idx, className: 'dpm_recallChip' }, src.title || '参考资料')),
+                          ),
+                        ),
                       ),
                     )
                   }),
@@ -2246,23 +2296,34 @@ window.__ModuleLoader__.load({
                   !(activeGroup.messages || []).length && !groupRunning && h('p', { className: 'dpm_empty' }, '在下方发一条问题或病例，群里的数字孪生会按各自的 BDES 认知和情景记忆作答，不会污染各自的 1v1 私聊记录。'),
                 ),
                 h('div', { className: 'dpm_chatComposer' },
-                  h('textarea', {
-                    className: 'dpm_textarea', value: groupInput, disabled: busy || groupRunning,
-                    placeholder: activeGroup.settings?.mode === 'discuss'
-                      ? '抛出议题或病例，让群成员展开多轮讨论（Enter 发送，Shift+Enter 换行）…'
-                      : '输入消息，可用 @名字 点名，或直接发问让主持模型挑人回答（Enter 发送，Shift+Enter 换行）…',
-                    onChange: e => setGroupInput(e.target.value),
-                    onKeyDown: e => {
-                      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.nativeEvent?.isComposing) {
-                        e.preventDefault()
-                        if (!busy && !groupRunning && groupInput.trim() && activeGroupMembers.length) void handleSendGroupMessage()
-                      }
-                    },
-                  }),
-                  h('div', { className: 'dpm_actions' },
+                  h('div', { className: 'dpm_composerBar' },
+                    h('textarea', {
+                      className: 'dpm_composerInput', rows: 1, value: groupInput, disabled: busy || groupRunning,
+                      placeholder: activeGroup.settings?.mode === 'discuss'
+                        ? '抛出议题或病例，让群成员展开多轮讨论（Enter 发送，Shift+Enter 换行）'
+                        : '输入消息，@名字 点名或直接发问（Enter 发送，Shift+Enter 换行）',
+                      onChange: e => {
+                        setGroupInput(e.target.value)
+                        e.target.style.height = 'auto'
+                        e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`
+                      },
+                      onKeyDown: e => {
+                        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.nativeEvent?.isComposing) {
+                          e.preventDefault()
+                          if (!busy && !groupRunning && groupInput.trim() && activeGroupMembers.length) {
+                            e.currentTarget.style.height = 'auto'
+                            void handleSendGroupMessage()
+                          }
+                        }
+                      },
+                    }),
                     groupRunning
-                      ? h(Button, { size: 'sm', variant: 'outline', onClick: handleCancelGroupRun }, '停止本轮发言')
-                      : h(Button, { size: 'sm', variant: 'primary', disabled: busy || !groupInput.trim() || !activeGroupMembers.length, onClick: handleSendGroupMessage }, busy ? '发送中…' : '发送到群聊'),
+                      ? h('button', { type: 'button', className: 'dpm_sendCircle dpm_sendCircleStop', title: '停止本轮发言', onClick: handleCancelGroupRun }, '■')
+                      : h('button', {
+                          type: 'button', className: 'dpm_sendCircle', title: '发送到群聊 (Enter)',
+                          disabled: busy || !groupInput.trim() || !activeGroupMembers.length,
+                          onClick: handleSendGroupMessage,
+                        }, '↑'),
                   ),
                 ),
               ) : h('div', { className: 'dpm_card' },
@@ -2374,36 +2435,59 @@ window.__ModuleLoader__.load({
                       h('div', null, turn.user),
                       turn.userTranslated && h('div', { style: { fontSize: 11, opacity: 0.72, marginTop: 4 } }, `→ ${String(turn.personaLanguage || '母语').toUpperCase()}: ${turn.userTranslated}`),
                     ),
-                    h('div', { key: turn.id + '-a', className: 'dpm_bubbleTwin' },
-                      h('div', null, renderInlineMarkdown(turn.assistant)),
-                      turn.assistantOriginal && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, `母语原声（${String(turn.personaLanguage || '原语').toUpperCase()}）：`, renderInlineMarkdown(turn.assistantOriginal)),
-                      turn.ragEnabled === false
-                        ? h('div', { className: 'dpm_recallChips' }, '未翻记忆库 · 只按性格与说话规则作答')
-                        : turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
-                          h('span', null, '本轮翻到的记忆：'),
-                          ...turn.recalled.map(r => h('span', {
-                            key: r.id, className: 'dpm_recallChip',
-                            title: r.evidence?.length ? r.evidence.join(' / ') : '',
-                          }, `${r.eventDate || '未知年份'} · ${r.topic} (${r.score})`)),
-                        ) : h('div', { className: 'dpm_recallChips' }, '未翻到相关旧记忆，按性格与说话规则作答'),
+                    h('div', { key: turn.id + '-a', className: 'dpm_msgRow' },
+                      h('div', { className: 'dpm_avatar', title: detail.meta.displayName }, String(detail.meta.displayName || '?').trim().slice(0, 2)),
+                      h('div', { className: 'dpm_msgBody' },
+                        h('div', { className: 'dpm_msgAuthor' }, h('span', null, detail.meta.displayName)),
+                        h('div', { className: 'dpm_bubbleTwin' },
+                          h('div', null, renderInlineMarkdown(turn.assistant)),
+                          turn.assistantOriginal && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, `母语原声（${String(turn.personaLanguage || '原语').toUpperCase()}）：`, renderInlineMarkdown(turn.assistantOriginal)),
+                          turn.ragEnabled === false
+                            ? h('div', { className: 'dpm_recallChips' }, '未翻记忆库 · 只按性格与说话规则作答')
+                            : turn.recalled?.length ? h('div', { className: 'dpm_recallChips' },
+                              h('span', null, '本轮翻到的记忆：'),
+                              ...turn.recalled.map(r => h('span', {
+                                key: r.id, className: 'dpm_recallChip',
+                                title: r.evidence?.length ? r.evidence.join(' / ') : '',
+                              }, `${r.eventDate || '未知年份'} · ${r.topic} (${r.score})`)),
+                            ) : h('div', { className: 'dpm_recallChips' }, '未翻到相关旧记忆，按性格与说话规则作答'),
+                          turn.webSources?.length > 0 && h('div', { className: 'dpm_recallChips' },
+                            h('span', null, '联网参考：'),
+                            ...turn.webSources.map((src, idx) => /^https?:\/\//i.test(src.url || '')
+                              ? h('a', { key: idx, className: 'dpm_webRefLink', href: src.url, target: '_blank', rel: 'noopener noreferrer', title: src.url }, src.title || src.url)
+                              : h('span', { key: idx, className: 'dpm_recallChip' }, src.title || '参考资料')),
+                          ),
+                        ),
+                      ),
                     ),
                   ]),
                   !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '在这里直接跟数字孪生聊天：系统会一直带着他的性格、原则和口癖，并在需要时自动翻看 3～5 条过往经历记忆，不调用外部工具。'),
                 ),
                 h('div', { className: 'dpm_chatComposer' },
-                  h('textarea', {
-                    className: 'dpm_textarea', value: chatInput, disabled: busy,
-                    placeholder: `向「${detail.meta.displayName}」提问或追问（Enter 发送，Shift+Enter 换行）…`,
-                    onChange: e => setChatInput(e.target.value),
-                    onKeyDown: e => {
-                      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.nativeEvent?.isComposing) {
-                        e.preventDefault()
-                        if (!busy && chatInput.trim()) void handleSendChat()
-                      }
-                    },
-                  }),
-                  h('div', { className: 'dpm_actions' },
-                    h(Button, { size: 'sm', variant: 'primary', disabled: busy || !chatInput.trim(), onClick: handleSendChat }, busy ? '思考中…' : '发送消息'),
+                  h('div', { className: 'dpm_composerBar' },
+                    h('textarea', {
+                      className: 'dpm_composerInput', rows: 1, value: chatInput, disabled: busy,
+                      placeholder: `向「${detail.meta.displayName}」提问或追问（Enter 发送，Shift+Enter 换行）`,
+                      onChange: e => {
+                        setChatInput(e.target.value)
+                        e.target.style.height = 'auto'
+                        e.target.style.height = `${Math.min(e.target.scrollHeight, 140)}px`
+                      },
+                      onKeyDown: e => {
+                        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.nativeEvent?.isComposing) {
+                          e.preventDefault()
+                          if (!busy && chatInput.trim()) {
+                            e.currentTarget.style.height = 'auto'
+                            void handleSendChat()
+                          }
+                        }
+                      },
+                    }),
+                    h('button', {
+                      type: 'button', className: 'dpm_sendCircle', title: '发送消息 (Enter)',
+                      disabled: busy || !chatInput.trim(),
+                      onClick: handleSendChat,
+                    }, busy ? '…' : '↑'),
                   ),
                 ),
               ),

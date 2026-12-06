@@ -48,11 +48,25 @@ test('web-search: parses DuckDuckGo HTML, supports customSearch, and degrades gr
   assert.equal(ddg.results[0].snippet, 'Objective finding & data.')
 
   const failed = await searchWebReference('2025 paper', {
+    bochaApiKey: '',
     tavilyApiKey: '',
     fetchImpl: async () => { throw new Error('offline') },
   })
   assert.deepEqual(failed.results, [])
   assert.match(failed.error, /offline/)
+
+  const bocha = await searchWebReference('最新指南', {
+    bochaApiKey: 'test-bocha-key',
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({
+        data: { webPages: { value: [{ name: '2025 临床指南', url: 'https://example.cn/guide', summary: '核心阈值已更新。' }] } },
+      }),
+    }),
+  })
+  assert.equal(bocha.provider, 'bocha')
+  assert.equal(bocha.results.length, 1)
+  assert.equal(bocha.results[0].title, '2025 临床指南')
 })
 
 test('web-search: formats objective references in zh and en without overriding persona stance', () => {

@@ -585,6 +585,7 @@ export function apply(ctx) {
     twinGroupSend: body => twinEngine.groups.send(body),
     twinGroupCancel: id => twinEngine.groups.cancel(id),
     twinGroupClear: id => twinEngine.groups.clear(id),
+    twinGroupSummarize: body => twinEngine.groups.summarize(body),
   }
 
   const twinEngine = createTwinEngine({
