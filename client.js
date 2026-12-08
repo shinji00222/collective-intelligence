@@ -2016,12 +2016,15 @@ window.__ModuleLoader__.load({
         }
       }
 
-      async function handleToggleWebSearch(checked) {
+      async function handleToggleWebSearch(checked, medical = false) {
         if (!selectedId || busy) return
         setBusy(true); setError(''); setNotice('')
         try {
-          await call('/twin/settings', { id: selectedId, webSearchEnabled: Boolean(checked) })
-          setNotice(checked ? '已开启按需联网查资料（补齐最新客观事实，仍按本人 BDES 解读）' : '已关闭联网查资料')
+          const setting = medical ? 'medicalSearchEnabled' : 'webSearchEnabled'
+          await call('/twin/settings', { id: selectedId, [setting]: Boolean(checked) })
+          setNotice(medical
+            ? (checked ? '联网时只检索 PubMed 医学文献' : '已恢复通用联网来源')
+            : (checked ? '已开启按需联网查资料' : '已关闭联网查资料'))
           await loadState(selectedId)
         } catch (err) {
           setError(err.message)
@@ -2305,11 +2308,13 @@ window.__ModuleLoader__.load({
                             ...msg.recalled.map(r => h('span', { key: r.id, className: 'dpm_recallChip' }, `${r.eventDate || ''}${r.eventDate && r.topic ? ' · ' : ''}${r.topic || r.id}`)),
                           ),
                           msg.webSources?.length > 0 && h('div', { className: 'dpm_recallChips' },
-                            h('span', null, '联网参考：'),
+                            h('span', null, msg.medicalSearchStatus === 'matched' ? 'PubMed 摘要：' : '联网参考：'),
                             ...msg.webSources.map((src, idx) => /^https?:\/\//i.test(src.url || '')
-                              ? h('a', { key: idx, className: 'dpm_webRefLink', href: src.url, target: '_blank', rel: 'noopener noreferrer', title: src.url }, src.title || src.url)
+                              ? h('a', { key: idx, className: 'dpm_webRefLink', href: src.url, target: '_blank', rel: 'noopener noreferrer', title: src.url }, msg.medicalSearchStatus === 'matched' ? `[${idx + 1}] ${src.title}` : src.title || src.url)
                               : h('span', { key: idx, className: 'dpm_recallChip' }, src.title || '参考资料')),
                           ),
+                          msg.medicalSearchStatus === 'no-match' && h('div', { className: 'dpm_recallChips' }, '本轮未找到相关的 PubMed 摘要'),
+                          msg.medicalSearchStatus === 'unavailable' && h('div', { className: 'dpm_recallChips' }, '本轮医学检索失败'),
                         ),
                       ),
                     )
@@ -2399,13 +2404,20 @@ window.__ModuleLoader__.load({
                 checked: Boolean(detail.meta?.webSearchEnabled),
                 label: '开启按需联网查客观资料（仅补事实，立场与口吻仍按 BDES）',
                 disabled: busy,
-                onChange: handleToggleWebSearch,
+                onChange: checked => handleToggleWebSearch(checked),
+              }),
+              detail?.meta?.webSearchEnabled && h('span', { className: 'dpm_label' }, '限医学文献'),
+              detail?.meta?.webSearchEnabled && h(Switch, {
+                checked: Boolean(detail.meta.medicalSearchEnabled),
+                label: '将联网资料限定为 PubMed 医学文献',
+                disabled: busy,
+                onChange: checked => handleToggleWebSearch(checked, true),
               }),
               detail && h('div', { className: 'dpm_helpWrap', ref: toggleHelpRef },
                 h('button', {
                   type: 'button',
                   className: 'dpm_helpBtn',
-                  'aria-label': '查看三个开关的作用',
+                  'aria-label': '查看这些开关的作用',
                   'aria-expanded': toggleHelpOpen,
                   onClick: () => setToggleHelpOpen(v => !v),
                 }, '?'),
@@ -2428,7 +2440,7 @@ window.__ModuleLoader__.load({
                   ),
                   h('div', { className: 'dpm_helpItem' },
                     h('span', { className: 'dpm_helpTitle' }, '联网查资料'),
-                    h('p', { className: 'dpm_helpDesc' }, '遇到最新数据、指南、论文、财报、法规等跨学科客观事实问题时按需联网补充参考；立场、拆解思路与口吻依然严格按本人 BDES 输出。'),
+                    h('p', { className: 'dpm_helpDesc' }, '按需联网补充客观事实。开启「限医学文献」后，使用医学关键词检索 PubMed 摘要并标注来源。'),
                   ),
                 ),
               ),
@@ -2476,11 +2488,13 @@ window.__ModuleLoader__.load({
                               }, `${r.eventDate || '未知年份'} · ${r.topic} (${r.score})`)),
                             ) : h('div', { className: 'dpm_recallChips' }, '未翻到相关旧记忆，按性格与说话规则作答'),
                           turn.webSources?.length > 0 && h('div', { className: 'dpm_recallChips' },
-                            h('span', null, '联网参考：'),
+                            h('span', null, turn.medicalSearchStatus === 'matched' ? 'PubMed 摘要：' : '联网参考：'),
                             ...turn.webSources.map((src, idx) => /^https?:\/\//i.test(src.url || '')
-                              ? h('a', { key: idx, className: 'dpm_webRefLink', href: src.url, target: '_blank', rel: 'noopener noreferrer', title: src.url }, src.title || src.url)
+                              ? h('a', { key: idx, className: 'dpm_webRefLink', href: src.url, target: '_blank', rel: 'noopener noreferrer', title: src.url }, turn.medicalSearchStatus === 'matched' ? `[${idx + 1}] ${src.title}` : src.title || src.url)
                               : h('span', { key: idx, className: 'dpm_recallChip' }, src.title || '参考资料')),
                           ),
+                          turn.medicalSearchStatus === 'no-match' && h('div', { className: 'dpm_recallChips' }, '本轮未找到相关的 PubMed 摘要'),
+                          turn.medicalSearchStatus === 'unavailable' && h('div', { className: 'dpm_recallChips' }, '本轮医学检索失败'),
                         ),
                       ),
                     ),

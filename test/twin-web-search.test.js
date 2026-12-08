@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   formatWebReferencesBlock,
+  searchMedicalReferences,
   searchWebReference,
   shouldTriggerWebSearch,
 } from '../lib/twin/web-search.js'
@@ -79,6 +80,90 @@ test('web-search: formats objective references in zh and en without overriding p
   const en = formatWebReferencesBlock(refs, 'en')
   assert.match(en, /External Objective References/)
   assert.match(en, /strictly through your own B\/D\/E framework/)
+})
+
+test('medical lookup: uses PubMed abstracts, preserves citation IDs, and never falls back to general search', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-medical-'))
+  try {
+    const dir = join(root, 'doctor')
+    mkdirSync(join(dir, 'core'), { recursive: true })
+    writeFileSync(join(dir, 'persona.json'), JSON.stringify({
+      id: 'doctor', displayName: 'Doctor', nativeLanguage: 'en', autoTranslate: false,
+    }))
+    writeFileSync(join(dir, 'core', 'bde.md'), '# Doctor\n\n## B\nPhysician.\n\n## D\nReview the evidence.\n\n## E\nEvaluate applicability.\n')
+    let networkCalls = 0
+    let abstractAvailable = true
+    const prompts = []
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      resolveModel: () => ({ provider: 'fake', model: 'm' }),
+      llm: {
+        async *stream({ messages, sessionId }) {
+          const system = messages[0].content[0].text
+          prompts.push(system)
+          const text = sessionId.startsWith('twin-medical-query')
+            ? '["asthma","inhaled corticosteroids"]'
+            : 'Here is what the evidence says. [1]'
+          yield { type: 'text-delta', text }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      },
+      webSearch: () => assert.fail('medical search must not use the general provider'),
+      medicalFetch: async url => {
+        networkCalls++
+        assert.equal(url.hostname, 'www.ebi.ac.uk')
+        assert.equal(url.searchParams.get('query'), 'SRC:MED AND HAS_ABSTRACT:Y AND TITLE_ABS:"asthma" AND TITLE_ABS:"inhaled corticosteroids"')
+        return {
+          ok: true,
+          json: async () => abstractAvailable ? { resultList: { result: [
+            { source: 'MED', id: '123', title: 'Asthma guideline', pubYear: '2025',
+              abstractText: '<p>This passage is unrelated.</p><p>Asthma evidence for inhaled corticosteroids.</p>' },
+            { source: 'MED', id: '456', title: 'Only a title' },
+            { source: 'PPR', id: '789', title: 'Unapproved index', abstractText: 'Asthma and inhaled corticosteroids.' },
+            { source: 'MED', id: '933', title: 'Retracted study', pubTypeList: { pubType: ['Retracted Publication'] },
+              abstractText: 'Asthma and inhaled corticosteroids.' },
+          ] } } : { hitCount: 0 },
+        }
+      },
+    })
+    engine.registerTwin({ dir, id: 'doctor' })
+    engine.updateSettings({ id: 'doctor', medicalSearchEnabled: true, twoStepGeneration: true })
+    assert.equal(engine.detail('doctor').meta.medicalSearchEnabled, true)
+    await engine.chat({ id: 'doctor', message: 'What does the current asthma evidence say?' })
+    assert.equal(networkCalls, 0)
+    engine.updateSettings({ id: 'doctor', webSearchEnabled: true })
+    prompts.length = 0
+    const { turn } = await engine.chat({ id: 'doctor', message: 'What does the current asthma evidence say? Internal case marker PRIVATE.' })
+    assert.equal(turn.medicalSearchStatus, 'matched')
+    assert.deepEqual(turn.webSources, [{ title: 'Asthma guideline', url: 'https://pubmed.ncbi.nlm.nih.gov/123/' }])
+    for (const prompt of prompts.slice(1)) {
+      assert.match(prompt, /\[1\] Asthma guideline \(2025\)/)
+      assert.match(prompt, /Asthma evidence for inhaled corticosteroids/)
+      assert.doesNotMatch(prompt, /This passage is unrelated/)
+    }
+    const group = engine.groups.create({ name: 'Discussion', members: ['doctor'] })
+    engine.groups.send({ id: group.id, message: '@Doctor What does the current asthma evidence say?' })
+    await engine.groups.waitIdle(group.id)
+    const groupReply = engine.groups.detail(group.id).group.messages.find(m => m.role === 'twin')
+    assert.deepEqual(groupReply.webSources, turn.webSources)
+    assert.equal(groupReply.medicalSearchStatus, 'matched')
+
+    abstractAvailable = false
+    const missing = await engine.chat({ id: 'doctor', message: 'What does the current asthma evidence say?' })
+    assert.equal(missing.turn.medicalSearchStatus, 'no-match')
+    assert.equal(missing.turn.webSources, undefined)
+    assert.match(prompts.at(-1), /No usable citation was retrieved/)
+    assert.equal(networkCalls, 3)
+    const off = await searchMedicalReferences('["case number 12345"]', {
+      fetchImpl: async () => assert.fail('invalid query must not reach the network'),
+    })
+    assert.deepEqual(off, { status: 'skipped', results: [] })
+    assert.deepEqual(await searchMedicalReferences('["asthma"]', {
+      fetchImpl: async () => ({ ok: false }),
+    }), { status: 'unavailable', results: [] })
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('engine + calibrator: injects web references on demand when enabled and prioritizes rebuttal failures', async () => {
