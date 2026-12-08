@@ -111,18 +111,27 @@ test('medical lookup: uses PubMed abstracts, preserves citation IDs, and never f
       webSearch: () => assert.fail('medical search must not use the general provider'),
       medicalFetch: async url => {
         networkCalls++
-        assert.equal(url.hostname, 'www.ebi.ac.uk')
-        assert.equal(url.searchParams.get('query'), 'SRC:MED AND HAS_ABSTRACT:Y AND TITLE_ABS:"asthma" AND TITLE_ABS:"inhaled corticosteroids"')
+        assert.equal(url.hostname, 'eutils.ncbi.nlm.nih.gov')
+        assert.equal(url.searchParams.get('db'), 'pubmed')
+        if (url.pathname.endsWith('/esearch.fcgi')) {
+          assert.equal(url.searchParams.get('term'), '"asthma"[Title/Abstract] AND "inhaled corticosteroids"[Title/Abstract] AND hasabstract')
+          return { ok: true, json: async () => ({ esearchresult: { idlist: abstractAvailable ? ['123', '456', '933'] : [] } }) }
+        }
+        assert.equal(url.pathname, '/entrez/eutils/efetch.fcgi')
+        assert.equal(url.searchParams.get('id'), '123,456,933')
         return {
           ok: true,
-          json: async () => abstractAvailable ? { resultList: { result: [
-            { source: 'MED', id: '123', title: 'Asthma guideline', pubYear: '2025',
-              abstractText: '<p>This passage is unrelated.</p><p>Asthma evidence for inhaled corticosteroids.</p>' },
-            { source: 'MED', id: '456', title: 'Only a title' },
-            { source: 'PPR', id: '789', title: 'Unapproved index', abstractText: 'Asthma and inhaled corticosteroids.' },
-            { source: 'MED', id: '933', title: 'Retracted study', pubTypeList: { pubType: ['Retracted Publication'] },
-              abstractText: 'Asthma and inhaled corticosteroids.' },
-          ] } } : { hitCount: 0 },
+          text: async () => `<PubmedArticleSet>
+            <PubmedArticle><PMID Version="1">123</PMID><PubDate><Year>2025</Year></PubDate>
+              <ArticleTitle>Asthma guideline</ArticleTitle>
+              <Abstract><AbstractText Label="BACKGROUND">This passage is unrelated.</AbstractText>
+              <AbstractText Label="RESULTS">Asthma evidence for inhaled corticosteroids.</AbstractText></Abstract></PubmedArticle>
+            <PubmedArticle><PMID>456</PMID><ArticleTitle>Only a title</ArticleTitle></PubmedArticle>
+            <PubmedArticle><PMID>789</PMID><ArticleTitle>Unrequested record</ArticleTitle>
+              <AbstractText>Asthma and inhaled corticosteroids.</AbstractText></PubmedArticle>
+            <PubmedArticle><PMID>933</PMID><ArticleTitle>Retracted study</ArticleTitle>
+              <PublicationTypeList><PublicationType>Retracted Publication</PublicationType></PublicationTypeList>
+              <AbstractText>Asthma and inhaled corticosteroids.</AbstractText></PubmedArticle></PubmedArticleSet>`,
         }
       },
     })
@@ -153,7 +162,7 @@ test('medical lookup: uses PubMed abstracts, preserves citation IDs, and never f
     assert.equal(missing.turn.medicalSearchStatus, 'no-match')
     assert.equal(missing.turn.webSources, undefined)
     assert.match(prompts.at(-1), /No usable citation was retrieved/)
-    assert.equal(networkCalls, 3)
+    assert.equal(networkCalls, 5)
     const off = await searchMedicalReferences('["case number 12345"]', {
       fetchImpl: async () => assert.fail('invalid query must not reach the network'),
     })
