@@ -815,13 +815,13 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dpm_sourceRow' },
             h('div', { style: { display: 'grid', gap: 2, minWidth: 0 } },
               h('span', { className: 'dpm_meta' },
-                t('source') + ': ' + (row.sessionTitle || row.session),
-                turnLabel ? ' · ' + turnLabel : ''),
+                t('source') + ': ' + (row.session === 'manual' ? '手动添加' : (row.sessionTitle || row.session)),
+                row.session !== 'manual' && turnLabel ? ' · ' + turnLabel : ''),
               updatedLabel && h('span', { className: 'dpm_meta' },
                 h(IconClockOutline16, { size: 12, 'aria-hidden': true }),
                 t('updatedAtLabel') + ' ' + updatedLabel),
             ),
-            row.session && h(Button, {
+            row.session && row.session !== 'manual' && h(Button, {
               size: 'sm', variant: 'outline', type: 'button',
               onClick: () => onOpenSource(row),
             },
@@ -1176,6 +1176,10 @@ window.__ModuleLoader__.load({
       const [savedFlag, setSavedFlag] = useState(false)
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
+      const personasRef = useRef(personas)
+      personasRef.current = personas
+      const idRef = useRef(id)
+      idRef.current = id
 
       function syncSelection(list, targetId) {
         const persona = list.find(item => item.id === targetId)
@@ -1190,24 +1194,24 @@ window.__ModuleLoader__.load({
         const load = (initial = false) => call('/state').then(value => {
           if (!live) return
           const list = value.personas ?? []
-          setPersonas(prev => {
-            setId(currentId => {
-              if ((initial || !currentId) && list.length) {
-                const first = list[0]
-                setName(first.name ?? '')
-                setInstructions(first.instructions ?? '')
-                setAutoMemory(first.autoMemory ?? true)
-                return first.id
-              }
-              const oldItem = prev.find(item => item.id === currentId)
-              const newItem = list.find(item => item.id === currentId)
-              if (newItem && oldItem && oldItem.name !== newItem.name) {
-                setName(currName => currName === oldItem.name ? newItem.name : currName)
-              }
-              return currentId
-            })
-            return list
-          })
+          const prev = personasRef.current
+          const currentId = idRef.current
+          setPersonas(list)
+          if (initial && list.length) {
+            const first = list[0]
+            setId(first.id)
+            setName(first.name ?? '')
+            setInstructions(first.instructions ?? '')
+            setAutoMemory(first.autoMemory ?? true)
+            return
+          }
+          if (currentId) {
+            const oldItem = prev.find(item => item.id === currentId)
+            const newItem = list.find(item => item.id === currentId)
+            if (newItem && oldItem && oldItem.name !== newItem.name) {
+              setName(currName => currName === oldItem.name ? newItem.name : currName)
+            }
+          }
         }, failure => { if (live && initial) setError(failure.message) })
         void load(true)
         const onChanged = () => { void load(false) }
@@ -1573,10 +1577,14 @@ window.__ModuleLoader__.load({
           const list = data.twins || []
           setTwins(list)
           setPlugins(data.plugins || null)
-          const nextId = preferId || (list.some(x => x.id === selectedId) ? selectedId : (list[0]?.id || ''))
+          const candidateId = preferId || selectedId
+          const nextId = list.some(x => x.id === candidateId) ? candidateId : (list[0]?.id || '')
           setSelectedId(nextId)
           if (nextId) await loadDetail(nextId)
-          else setDetail(null)
+          else {
+            setDetail(null)
+            setJob(null)
+          }
         } catch (err) {
           setError(err.message)
         }
@@ -1600,6 +1608,7 @@ window.__ModuleLoader__.load({
         } catch (err) {
           if (reqId !== detailReqRef.current) return
           setDetail(prev => (prev?.id === id ? prev : null))
+          setJob(prev => (prev?.twinId === id ? prev : null))
           setError(err.message)
         }
       }
@@ -1609,9 +1618,8 @@ window.__ModuleLoader__.load({
           const data = await call('/twin/group/list')
           const list = data.groups || []
           setGroups(list)
-          const nextId = preferGroupId !== undefined
-            ? preferGroupId
-            : (list.some(g => g.id === selectedGroupId) ? selectedGroupId : (list[0]?.id || ''))
+          const candidateId = preferGroupId || selectedGroupId
+          const nextId = list.some(g => g.id === candidateId) ? candidateId : (list[0]?.id || '')
           setSelectedGroupId(nextId)
           if (nextId) await loadGroupDetail(nextId)
           else setGroupDetail(null)
@@ -1656,6 +1664,10 @@ window.__ModuleLoader__.load({
             pollErrors++
             if (alive && pollErrors >= 3) {
               alive = false
+              clearInterval(timer)
+              setGroupDetail(prev => (prev?.run?.status === 'running'
+                ? { ...prev, run: { ...prev.run, status: 'error', error: '无法获取群聊最新状态' } }
+                : prev))
               setError('无法获取群聊最新状态，请点击刷新')
             }
           } finally {
@@ -1670,7 +1682,7 @@ window.__ModuleLoader__.load({
       }, [selectedGroupId, groupDetail?.run?.status])
 
       useEffect(() => {
-        if (!selectedId || job?.status !== 'running') return
+        if (!selectedId || job?.status !== 'running' || (job?.twinId && job.twinId !== selectedId)) return
         let alive = true
         let inFlight = false
         let pollErrors = 0
@@ -1695,6 +1707,10 @@ window.__ModuleLoader__.load({
             pollErrors++
             if (alive && pollErrors >= 3) {
               alive = false
+              clearInterval(timer)
+              setJob(prev => (prev?.status === 'running'
+                ? { ...prev, status: 'error', error: '无法获取后台任务状态' }
+                : prev))
               setError('无法获取后台任务状态，请刷新确认')
             }
           } finally {
@@ -1706,7 +1722,7 @@ window.__ModuleLoader__.load({
           alive = false
           clearInterval(timer)
         }
-      }, [selectedId, job?.status])
+      }, [selectedId, job?.status, job?.twinId])
 
       async function handleMount() {
         setBusy(true); setError(''); setNotice('')
@@ -2130,8 +2146,8 @@ window.__ModuleLoader__.load({
               ...visibleTwins.map(item => h('div', {
                 key: item.id, role: 'button', tabIndex: 0, className: 'dpm_studioPerson',
                 'aria-pressed': selectedId === item.id,
-                onClick: () => { setSelectedId(item.id); void loadDetail(item.id) },
-                onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedId(item.id); void loadDetail(item.id) } },
+                onClick: () => { setJob(null); setSelectedId(item.id); void loadDetail(item.id) },
+                onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setJob(null); setSelectedId(item.id); void loadDetail(item.id) } },
               },
               h('div', { className: 'dpm_studioPersonMain' },
                 h('span', { className: 'dpm_studioPersonName' }, item.displayName),
@@ -2462,7 +2478,18 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'dpm_hint' }, `${detail.meta.displayName}（v${detail.meta.revision}）· 纯文本零工具对话 · 共 ${detail.totalCards ?? detail.cards?.length ?? 0} 张记忆卡片`),
                   h(Button, {
                     size: 'sm', variant: 'outline', disabled: busy,
-                    onClick: async () => { await call('/twin/chat/clear', { id: selectedId }); await loadDetail(selectedId) },
+                    onClick: async () => {
+                      setBusy(true)
+                      setError('')
+                      try {
+                        await call('/twin/chat/clear', { id: selectedId })
+                        await loadDetail(selectedId)
+                      } catch (err) {
+                        setError(err.message)
+                      } finally {
+                        setBusy(false)
+                      }
+                    },
                   }, '清空对话'),
                 ),
                 h('div', { className: 'dpm_chatLog' },

@@ -201,8 +201,8 @@ export function apply(ctx) {
     }
   }
 
-  function drain() {
-    if (draining || lifetime.signal.aborted) return
+  function drain(afterDrain) {
+    if (draining || reviews.size || lifetime.signal.aborted) return
     draining = true
     void (async () => {
       while (!lifetime.signal.aborted) {
@@ -225,7 +225,10 @@ export function apply(ctx) {
       }
     })().catch(() => {
       if (!lifetime.signal.aborted) ctx.logger.warn('persona-continuity: background memory queue failed')
-    }).finally(() => { draining = false })
+    }).finally(() => {
+      draining = false
+      if (!lifetime.signal.aborted) afterDrain?.()
+    })
   }
 
   function applyReviewedChanges(personaId, changes, started) {
@@ -285,6 +288,7 @@ export function apply(ctx) {
       })
     } finally {
       reviews.delete(id)
+      if (!lifetime.signal.aborted) queueMicrotask(() => drain())
     }
   }
 
@@ -605,12 +609,13 @@ export function apply(ctx) {
   ctx.effect(() => {
     const poll = () => {
       // Regular turn jobs take priority over consolidation.
-      void drainReview().catch(error => {
-        if (!lifetime.signal.aborted) {
-          ctx.logger.warn(`persona-continuity: memory review deferred (${error?.message || 'unknown error'})`)
-        }
+      drain(() => {
+        void drainReview().catch(error => {
+          if (!lifetime.signal.aborted) {
+            ctx.logger.warn(`persona-continuity: memory review deferred (${error?.message || 'unknown error'})`)
+          }
+        })
       })
-      drain()
     }
     const timer = setInterval(poll, 5000)
     timer.unref()

@@ -184,11 +184,17 @@ test('twin group chat: a failing member does not break the round; cancel stops i
     makeDoctor(personas, 'dr-b', '乙医生', '儿科医生')
     let release
     const gate = new Promise(r => { release = r })
+    let markSpeaking
+    const speaking = new Promise(r => { markSpeaking = r })
     let slow = false
     const llm = createFakeLlm(async req => {
       const system = textOf(req, 'system')
       const who = /你是「([^」]+)」/.exec(system)?.[1] || ''
-      if (slow) { await gate; return `${who}慢回复` }
+      if (slow) {
+        markSpeaking()
+        await gate
+        return `${who}慢回复`
+      }
       if (who === '甲医生') throw new Error('模拟模型故障')
       return `${who}正常回复`
     })
@@ -204,13 +210,15 @@ test('twin group chat: a failing member does not break the round; cancel stops i
     assert.equal(msgs.find(m => m.speakerId === 'dr-b').text, '乙医生正常回复')
 
     slow = true
-    engine.groups.send({ id: group.id, message: '那要不要吃退烧药？' })
-    await new Promise(r => setTimeout(r, 20))
+    engine.groups.send({ id: group.id, message: '@甲医生 那要不要吃退烧药？' })
+    await speaking
     assert.deepEqual(engine.groups.cancel(group.id), { cancelled: true })
     release()
     const run = await engine.groups.waitIdle(group.id)
     assert.equal(run.status, 'cancelled')
-    assert.equal(engine.groups.detail(group.id).group.messages.at(-1).text, '已停止本轮发言。')
+    const afterCancel = engine.groups.detail(group.id).group.messages
+    assert.equal(afterCancel.at(-1).text, '已停止本轮发言。')
+    assert.equal(afterCancel.filter(m => m.role === 'twin').length, msgs.length)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

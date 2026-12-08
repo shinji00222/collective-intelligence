@@ -1283,6 +1283,53 @@ test('runCalibration: requireDistinctJudge, cached trainEval + rejectedHistory o
   }
 })
 
+test('runCalibration rejects a stale candidate after a concurrent BDE edit', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'twin-stale-calibration-'))
+  try {
+    const id = 'demo-engineer'
+    const personaDir = makeTempPersonaDir(root)
+    const llm = createFakeLlm(req => {
+      const system = req.messages[0]?.content?.[0]?.text || ''
+      const user = req.messages.at(-1)?.content?.[0]?.text || ''
+      if (system.includes('保真度评审员')) {
+        const score = JSON.parse(user).twinAnswer === '候选回答' ? 5 : 3
+        return JSON.stringify({ stance: score, decisionPath: score, evaluationRule: score, styleAndBoundary: score })
+      }
+      if (system.includes('无梯度个人数字孪生认知迭代优化器')) {
+        return JSON.stringify({ patches: [{ op: 'append', section: 'D', content: '写入候选规则。' }] })
+      }
+      return system.includes('写入候选规则') ? '候选回答' : '基线回答'
+    })
+    const engine = createTwinEngine({
+      root: join(root, 'runtime'),
+      llm,
+      resolveModel: () => ({ provider: 'fake', model: 'fake-model' }),
+    })
+    engine.registerTwin({ dir: personaDir })
+    for (const split of ['train', 'holdout']) {
+      engine.uploadEval({
+        id, split, content: JSON.stringify({ id: split, question: '怎么选工具？', referenceAnswer: '先评估迁移成本。' }),
+      })
+    }
+    const manualBde = engine.detail(id).bde.replace('十年后端工程师', '我手动更新了个人介绍')
+    let manualRevision
+    await assert.rejects(engine.runCalibration({
+      id, maxRounds: 1, ragEnabled: false,
+      onProgress(progress) {
+        if (progress.stage === 'holdout-gate' && progress.done === 0 && manualRevision === undefined) {
+          manualRevision = engine.saveBde({ id, bde: manualBde }).revision
+        }
+      },
+    }), /打磨期间画像已更新/)
+    const detail = engine.detail(id)
+    assert.equal(detail.meta.revision, manualRevision)
+    assert.equal(detail.bde.trim(), manualBde.trim())
+    assert.equal(detail.history.length, 1)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('runCalibration: earlyStopScore skips train and patching when baseline already meets score and rebuttal threshold', async () => {
   const root = mkdtempSync(join(tmpdir(), 'twin-cal-earlystop-'))
   try {
