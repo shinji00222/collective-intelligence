@@ -100,7 +100,7 @@
       'nav.faq': 'FAQ',
       'cta.installNow': 'Install',
       'hero.title': 'Persistent persona twins with independent local Markdown memory',
-      'hero.lead': 'An open-source plugin for DeepSeek Harness. Native chats reset when closed; with Persona Twin Bot, each persona maintains its own local Markdown notes and carries your preferences, decisions, and project context across sessions.',
+      'hero.lead': 'An open-source plugin for DeepSeek Harness. Native chats reset when closed; with Collective Intelligence, each persona maintains its own local Markdown notes and carries your preferences, decisions, and project context across sessions.',
       'hero.primary': 'Get Started',
       'hero.secondary': 'View Source',
       'hero.meta': 'MIT licensed, 100% local storage (no Git required), verified on DSH 0.2.2-rc.3.',
@@ -434,7 +434,7 @@ source: session-07 / turn-4
       } else {
         showingGif = true;
         imgEl.src = './media/demo.gif';
-        imgEl.alt = currentLang === 'zh' ? '群体智能 完整动态演示' : 'Persona Twin Bot animated demo';
+        imgEl.alt = currentLang === 'zh' ? '群体智能 完整动态演示' : 'Collective Intelligence animated demo';
         winTitleEl.textContent = i18n[currentLang].gifTitle;
         gifBtn.textContent = i18n[currentLang].toggleToShot;
       }
