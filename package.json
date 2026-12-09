@@ -17,7 +17,7 @@
     "node": ">=22.13",
     "dsh": ">=0.2.2-rc.3 <0.4.0-0"
   },
-  "description": "Persistent persona twins with independent local Markdown memory and Bot collaboration mode (DM timeline, multi-persona group chat, primary persona history recall) for DeepSeek Harness.",
+  "description": "Local-first digital twins & persistent Markdown memory for DeepSeek Harness — BDES decision cores, verbatim RAG trace, holdout calibration, and blind-first group debates.",
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",
@@ -25,7 +25,10 @@
     "persona-twin",
     "digital-twin",
     "persona-memory",
-    "agent-memory"
+    "agent-memory",
+    "multi-agent",
+    "local-first",
+    "rag"
   ],
   "license": "MIT",
   "exports": {

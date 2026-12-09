@@ -5,94 +5,105 @@
 <br />
 <br />
 
-[![npm](https://img.shields.io/npm/v/dsh-persona-twin?style=flat-square&color=3d5afe)](https://www.npmjs.com/package/dsh-persona-twin)
-[![License: MIT](https://img.shields.io/badge/license-MIT-71964a?style=flat-square)](LICENSE)
-[![DeepSeek Harness](https://img.shields.io/badge/built_for-DeepSeek_Harness-b8702f?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
-[![Website](https://img.shields.io/badge/website-online-2563eb?style=flat-square)](https://shinji00222.github.io/collective-intelligence/?lang=en)
-[![Awesome DSH](https://img.shields.io/badge/listed_in-awesome--dsh--plugin-16a34a?style=flat-square)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
+[![npm](https://img.shields.io/npm/v/dsh-persona-twin?style=flat-square&color=0021CC)](https://www.npmjs.com/package/dsh-persona-twin)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0F8A38?style=flat-square)](LICENSE)
+[![DeepSeek Harness](https://img.shields.io/badge/built_for-DeepSeek_Harness-120F08?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
+[![Website](https://img.shields.io/badge/website-online-0021CC?style=flat-square)](https://shinji00222.github.io/collective-intelligence/?lang=en)
+[![Awesome DSH](https://img.shields.io/badge/listed_in-awesome--dsh--plugin-0F8A38?style=flat-square)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 
 [中文](README.md) | **English**
 
-**Build persistent persona twins with independent local Markdown memory in DeepSeek Harness — chat, collaborate in groups, and pick up right where you left off.**
+**Local-first digital twins & persistent Markdown memory for DeepSeek Harness — BDES decision cores, verbatim RAG trace, holdout calibration, and blind-first group debates.**
 
-[Website](https://shinji00222.github.io/collective-intelligence/?lang=en) · [Features](#features) · [Screenshots](#screenshots) · [Quick Start](#install) · [FAQ](#faq) · [Privacy](#privacy) · [Development](#dev)
+[Website](https://shinji00222.github.io/collective-intelligence/?lang=en) · [Features](#features) · [Comparison](#compare) · [Screenshots](#screenshots) · [Quick Start](#install) · [FAQ](#faq) · [Privacy](#privacy) · [Development](#dev)
 
 <br />
 
-<img src="docs/demo.gif" width="840" alt="Collective Intelligence demo: DM work timeline, multi-persona group chat, and group drawer" />
+<img src="docs/twin-demo.gif" width="840" alt="Digital Twin Studio demo: pure-BDES bilingual chat, hybrid RAG recall chips, BDES editor with snapshots, and 4-arm ablation" />
 
 </div>
 
 <br />
 
-Native sessions in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) are isolated and reset when closed. With Collective Intelligence, each persona keeps its own local Markdown memory directory (no Git required), accumulating preferences, decisions, and project context across sessions.
+Native sessions in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) reset when closed. **Collective Intelligence** gives you three local-first capabilities stored as plain Markdown / JSON (no Git required):
 
-Three ways to use it:
-- **Standalone Plugin**: Drop into DSH to use per-persona cross-session memory directly in native chats.
-- **Full Bot Bundle**: All-in-one package adding sidebar channels, collapsible DM work timelines, intuitive multi-persona group chat, and group-wide workspace permissions.
-- **Personal Digital Twin Studio**: Built-in pure-chat zero-tool workspace powered by 4-layer resident BDES cognition, toggleable hybrid RAG episodic memory, auto native-language translation, and gradient-free offline calibration (companion WIP corpus-cleaning tool: [bde-persona-forge](https://github.com/shinji00222/bde-persona-forge)).
+- **Personal Digital Twin Studio**: Resident 4-layer BDES decision cores, on-demand hybrid RAG with verbatim quote traceability, auto native-language translation, optional PubMed literature grounding, and holdout-gated offline calibration (companion WIP cleaner: [bde-persona-forge](https://github.com/shinji00222/bde-persona-forge)).
+- **Blind-First Twin Group Chat**: Batch-mount a folder of twins into multi-round debates with `@mentions`, moderator speaker selection, and an optional **independent blind stance** round to prevent group herding.
+- **Cross-Session Memory & Full Bot Mode**: Use per-persona local Markdown memory right inside native DSH chats, or build the full bundle for sidebar channels, collapsible DM timelines, multi-persona group chat, and one-click group workspace grants.
 
 <a id="features"></a>
 
 ## Features
 
-### Standalone Plugin (Native DSH Chats)
+### Personal Digital Twin Studio & Twin Group Chat (Included in Standalone Plugin)
+
+| Capability | Details |
+| --- | --- |
+| **4-Layer Resident Cognition (BDES)** | Decouples **B** (background & boundary), **D** (executable decision procedure), **E** (cost / risk / time-horizon / priority redlines), and **S** (voice anchors & cadence). Runs two-stage reasoning (D/E draft → S spoken reply) so twins stay faithful even with RAG off, with automatic `core/history/` snapshots and one-click rollback. |
+| **On-Demand Hybrid RAG & Quote Trace** | Episodic cards carry mandatory `eventDate` and verbatim `evidence`. Routine questions stay in BDES; stopword-filtered BM25 + optional vectors trigger on strong association or explicit experience queries, with follow-up query rewriting, recency folding, and explicit `stance-changes.json` tracking. |
+| **Auto Translation & PubMed Grounding** | Pure chat exposes zero external tools by default; **Auto Translation** thinks in the persona's native language and translates back with `## S` style rules intact. Optional per-twin **PubMed medical search** (ESearch/EFetch) keeps numbered citations locked across reasoning and translation. |
+| **Offline Calibration & Holdout Gate** | Decoupled `train.jsonl` / `holdout.jsonl` suites with pure-BDES (RAG-off) tuning, judge separation, decision-MCQ scoring, and 2-turn rebuttal tests. Structured diff patches preserve existing `E` redlines and only merge when holdout improves with zero regressions, plus built-in **4-group ablation**. |
+| **Batch Mount & Blind-First Twin Groups** | Mount all twin subdirectories under a parent folder in one click; run `@mention` or moderator-picked multi-round group debates with optional **independent blind stances** first (up to 4x parallel isolation). |
+| **Pluggable Extension API** | Extend Retriever / Composer / Evaluator / Optimizer / Translator and lifecycle hooks via `TwinRegistry`, or add custom UI tabs via `window.__DshDigitalTwin__.registerTab(...)` (see [docs/single-twin-spec.md](docs/single-twin-spec.md)). |
+
+### Native Chat Cross-Session Memory (Included in Standalone Plugin)
 
 | What you want | How Collective Intelligence helps |
 | --- | --- |
-| **Independent memory per persona** | Create, switch, or right-click rename personas beside the native DSH input; notes are stored by stable ID in local Markdown directories (no Git required) and stay isolated from unbound, sub-session, and incognito chats. |
-| **Stop repeating context** | Personas autonomously decide what to save or update, review idle sessions to deduplicate notes, and recall relevant memories + past workspace history when you say "continue from last time". |
-| **Import past conversations** | Select unbound or matching past sessions in Persona Workbench to queue background extraction and automatic deduplication; toggle auto-memory per persona. |
+| **Independent local Markdown memory** | Pick, create, or rename personas right beside the native DSH input; notes are stored by stable ID without Git while unbound, sub-session, and incognito chats stay isolated. |
+| **Stop repeating context** | Reviews idle conversations to update decisions and merge duplicates; say "continue from last time" in a new session to recall relevant notes and past workspace history. |
+| **One-click history import** | Import past sessions in Persona Workbench with background queuing and automatic deduplication; toggle auto-memory per persona. |
 
 ### Full Bot Bundle (All-in-One Collaboration)
 
 | Capability | Details |
 | --- | --- |
-| **Immediate multi-persona group chat** | Responds immediately by default with receipt counts (`✓2`); top-right `···` opens a slide-out group drawer with member avatar grid, one-click invite, reply settings, and disband. |
-| **Group-wide workspace grants** | Right-hand **Workspace** panel lets you pick one local folder and authorize all group personas at once (optional write access). |
-| **Collapsible DM work timeline** | Borderless real-time timeline showing tool steps, durations, and explicit summaries (omitted on plain replies), with clear quota alerts (`ACCOUNT_QUOTA`). |
-| **Primary persona (`dot`) history search** | The primary persona (`dot`) can read-only search your native DSH chat history in local DMs while other personas and groups stay isolated. |
-| **Per-persona tool controls** | Right-click any persona to toggle built-in browser and computer-use capabilities individually. |
-| **6 built-in offline templates** | Purely local original persona templates with search, category filter, preview, and one-click import. |
+| **Multi-persona group chat & drawer** | Immediate replies with receipt counts (`✓2`); top-right `···` drawer for member grid, multi-select batch invites, reply rules, and disband controls. |
+| **Group-wide workspace grants** | Pick one local folder in the **Workspace** panel to authorize all group personas at once (optional write access). |
+| **Collapsible DM work timeline** | Real-time borderless timeline for tool steps, durations, and summaries (omitted on plain replies), with clear quota alerts (`ACCOUNT_QUOTA`). |
+| **Primary persona (`dot`) & tool controls** | `dot` can read-only search native DSH history in local DMs; right-click any persona to toggle browser/computer tools individually; includes 6 built-in offline templates. |
 
-### Personal Digital Twin Studio (BDES + Hybrid RAG + Gradient-Free Calibration)
+<a id="compare"></a>
 
-| Capability | Details |
-| --- | --- |
-| **4-Layer Resident Cognition (BDES)** | Grounds decisions and voice in **B** (background & knowledge boundaries), **D** (executable decision procedure), **E** (evaluation rubrics & veto red lines), and **S** (style, cadence & verbatim voice anchors) — makes authentic decisions even with RAG disabled, with automatic `core/history/` snapshots and one-click rollback. |
-| **Toggleable Hybrid RAG Memory** | Plain local Markdown cards with mandatory `eventDate` and verbatim `evidence`; combines stopword-filtered BM25 with optional vector embeddings and recency anchoring. Natively mounts both standard layouts and exports from the companion WIP corpus cleaner [bde-persona-forge](https://github.com/shinji00222/bde-persona-forge). |
-| **Zero-Tool Pure Chat + Auto Translation** | Never exposes external search or file tools during twin chat to preserve real knowledge boundaries; **Auto Translation** is enabled by default, automatically translating queries into each persona's native language for thinking & retrieval and translating replies back while keeping the native-language original and recall chips visible. |
-| **Gradient-Free Calibration & Holdout Gate** | Evaluation sets (`train.jsonl` / `holdout.jsonl`) stay completely decoupled from persona folders; runs asynchronous 4-dimension judging with `sourceId` leak guards and a dedicated **Pure-BDES (RAG-Off)** calibration mode, merging patches only when holdout improves with zero regressions. |
-| **Pluggable Extension Points** | Extend Retriever / Composer / Evaluator / Optimizer / Translator and lifecycle hooks via `TwinRegistry`, or inject custom UI tabs via `window.__DshDigitalTwin__.registerTab(...)` (see [docs/single-twin-spec.md](docs/single-twin-spec.md)). |
+## Comparison
+
+| Dimension | Plain System Prompt | Hosted Black-Box Memory | Collective Intelligence |
+| --- | --- | --- | --- |
+| **Storage & Ownership** | × Single session only | × Opaque cloud vector DB | ✓ Plain local Markdown, editable & versioned |
+| **Decision Fidelity & Redlines** | × Folds under pushback | × Fragmented fact snippets | ✓ Persistent BDES + 2-stage reasoning + rebuttal tests |
+| **Quote & Timeline Trace** | × Unverifiable claims | × Stale vs. new views mixed | ✓ Verbatim evidence + recency folding + stance diffs |
+| **Safe Iteration & Calibration** | × Manual trial-and-error | × No regression gating | ✓ Structured diff patches + holdout gate |
+| **Multi-Persona Collaboration** | × Single-persona only | × Prone to group herding | ✓ Blind-first twin groups + group workspace grants |
+| **Setup & Extensibility** | ✓ Zero setup | × Account & API lock-in | ✓ One-line npm install · no Git · pluggable APIs |
 
 <a id="screenshots"></a>
 
 ## Screenshots
 
+### Digital Twin Studio (4 Views)
+
 | | |
 | --- | --- |
-| <img src="docs/screenshots/standard-persona-picker.png" alt="Standard DSH chat persona picker" /><br />**Standard Chat Picker**: Switch or create personas directly beside the native DSH chat input without entering Bot mode. | <img src="docs/screenshots/memory-workbench.png" alt="Persona Workbench and local Markdown memory" /><br />**Persona Workbench**: Manage persona instructions, toggle auto-memory, search/edit local Markdown notes, and import past sessions. |
-| <img src="docs/screenshots/dm-timeline.png" alt="Primary persona DM work timeline" /><br />**DM Work Timeline**: Primary persona (`dot`) searches native DSH history with real-time steps, timings, and summary. | <img src="docs/screenshots/group-chat.png" alt="Multi-persona group chat" /><br />**Multi-Persona Group Chat**: Immediate responses with receipt counts and role-based collaboration. |
+| <img src="docs/screenshots/twin-chat-bdes.png" alt="Digital Twin pure chat and BDES decision making" /><br />**Pure BDES Chat (Zero Tools)**: Native-language reasoning with original transcript preview and faithful BDES decisions even with RAG off. | <img src="docs/screenshots/twin-rag-recall.png" alt="Hybrid RAG recall chips and temporal anchoring" /><br />**Hybrid RAG & Quote Trace**: Time-anchored episodic memory cards with dates, topics, and verbatim evidence chips. |
+| <img src="docs/screenshots/twin-bdes-editor.png" alt="Resident BDES editor and snapshot rollback" /><br />**BDES Editor & Rollback**: Edit B/D/E/S online, roll back `core/history/` snapshots, and browse episodic cards. | <img src="docs/screenshots/twin-calibration.png" alt="Gradient-free calibration and holdout gate" /><br />**Calibration & 4-Group Ablation**: Independent judge scoring, holdout gate, and Bare / Free-form / Pure-BDES / BDES+RAG comparison. |
+
+*Digital Twin captures use fictional demo personas in an isolated environment.*
+
+### Bot Collaboration & Local Memory (Demo + 5 Views)
+
+<p align="center">
+  <img src="docs/demo.gif" width="840" alt="Bot mode demo: DM work timeline, multi-persona group chat, and group drawer" />
+</p>
+
+| | |
+| --- | --- |
+| <img src="docs/screenshots/standard-persona-picker.png" alt="Standard DSH chat persona picker" /><br />**Standard Chat Picker**: Switch or create personas beside the native DSH chat input without entering Bot mode. | <img src="docs/screenshots/memory-workbench.png" alt="Persona Workbench and local Markdown memory" /><br />**Persona Workbench**: Manage instructions, auto-memory toggles, local Markdown notes, and history imports. |
+| <img src="docs/screenshots/dm-timeline.png" alt="Primary persona DM work timeline" /><br />**DM Work Timeline**: Primary persona (`dot`) searches native DSH history with live steps, timings, and summary. | <img src="docs/screenshots/group-chat.png" alt="Multi-persona group chat" /><br />**Multi-Persona Group Chat**: Immediate responses with receipt counts and role-based collaboration. |
 
 <p align="center">
   <img src="docs/screenshots/group-drawer.png" width="760" alt="Group info slide-out drawer" /><br />
-  <strong>Group Info Drawer</strong>: Top-right <code>···</code> opens member avatar grid, one-click invite, reply mode, and disband controls.
+  <strong>Group Info Drawer</strong>: Member avatar grid, multi-select batch invites, reply mode, and disband controls.
 </p>
-
-*All 5 screenshots were captured from an isolated DSH `0.2.2-rc.3` instance running this plugin.*
-
-### Digital Twin Studio Demo
-
-<p align="center">
-  <img src="docs/twin-demo.gif" width="840" alt="Digital Twin Studio demo: pure-BDES bilingual chat, hybrid RAG recall chips, BDES editor with snapshots, and 4-arm ablation" />
-</p>
-
-| | |
-| --- | --- |
-| <img src="docs/screenshots/twin-chat-bdes.png" alt="Digital Twin pure chat and BDES decision making" /><br />**Digital Twin Pure Chat (Zero Tools)**: Auto-translates queries into each persona's native language with original transcript preview and authentic BDES decision making even with RAG off. | <img src="docs/screenshots/twin-rag-recall.png" alt="Hybrid RAG recall chips and temporal anchoring" /><br />**Hybrid RAG Recall**: Dynamically surfaces time-anchored episodic memory cards with dates, topics, and verbatim evidence chips. |
-| <img src="docs/screenshots/twin-bdes-editor.png" alt="Resident BDES editor and snapshot rollback" /><br />**BDES Editor & Memory Index**: Edit resident B/D/E/S cognition online, roll back `core/history/` snapshots, and browse episodic memory cards. | <img src="docs/screenshots/twin-calibration.png" alt="Gradient-free calibration and holdout gate" /><br />**Pure-BDES Calibration & 4-Arm Ablation**: Run separate-judge gradient-free calibration and compare bare, free-form, pure-BDES, and hybrid-RAG scores side by side. |
-
-*Digital Twin demo captures use fictional sample personas in an isolated environment.*
 
 <a id="install"></a>
 
@@ -100,13 +111,13 @@ Three ways to use it:
 
 **Requirements**: DSH `0.2.x` (Desktop or Web host) and Node.js `>= 22.13` (with `node:sqlite`). Verified on DSH `0.2.2-rc.3`.
 
-### Option 1: Standalone Plugin (One-Line Install via npm)
+### Option 1: Standalone Plugin (Recommended — Includes Memory + Full Digital Twin Studio)
 
 ```bash
 dsh plugin --profile web add dsh-persona-twin
 ```
 
-Restart the target profile to activate (replace `web` if using a custom profile).
+Restart the target profile to activate (replace `web` with your profile name).
 
 <details>
 <summary>Build & install from source</summary>
@@ -117,34 +128,31 @@ cd collective-intelligence
 npm pack
 ```
 
-Install the generated `.tgz` via DSH Plugin Manager into your target profile and restart.
+Install the generated `.tgz` via DSH Plugin Manager and restart.
 
 </details>
 
 ### Option 2: Full Bot Bundle
 
-Build the Bot desktop bundle first (default: `dist/continuity-desktop/`), then pack from this repository:
-
 ```bash
-npm run pack:tobs   # Or set TOBS_DIST=<dir>
+npm run pack:tobs   # Or set TOBS_DIST=<dir> to point at your Bot desktop bundle
 ```
 
-Produces a self-contained tarball `dist/dsh-persona-twin-<version>-with-tobs.tgz` ready to install via DSH Plugin Manager.
+Outputs `dist/dsh-persona-twin-<version>-with-tobs.tgz` ready for DSH Plugin Manager.
 
 > [!NOTE]
-> - Uninstall any older standalone Bot plugin from the target profile before installing the bundle.
-> - Bot-layer dependencies are bundled via `bundleDependencies` with zero machine-local paths, so the single `.tgz` can be installed or shared directly.
-> - The plugin ID stays the same, so existing personas and local Markdown notes carry over seamlessly.
+> - Uninstall any older standalone Bot plugin from the target profile first.
+> - The plugin ID stays identical, so all personas, twins, and Markdown notes carry over seamlessly.
 
 <a id="faq"></a>
 
 ## FAQ
 
 **Standalone plugin vs. full bundle?**  
-Use the **standalone plugin** if you only use native DSH chats and want lightweight cross-session memory. Build the **full bundle** if you want sidebar channels, DM timelines, multi-persona group chat, and workspace collaboration.
+The standalone plugin already includes native chat cross-session memory plus the full Digital Twin Studio and Twin Group Chat. Build the full bundle if you also want Bot channels, DM timelines, multi-persona Bot groups, and group-wide workspace grants.
 
-**Where are memories stored? Is anything uploaded?**  
-Nothing is uploaded. All notes live as plain Markdown files under `$DSH_HOME/persona-continuity/memories/<personaId>/` (no Git required). The plugin makes no external network calls of its own.
+**Where is data stored? Is anything uploaded?**  
+Nothing is uploaded. All notes and twin directories live locally as plain Markdown / JSON under `$DSH_HOME/persona-continuity/` (no Git required). Only necessary prompt context goes to your configured chat model.
 
 **Are unbound, sub-session, or incognito chats remembered?**  
 No. Only chats explicitly bound to a persona extract or recall memory.
@@ -153,10 +161,10 @@ No. Only chats explicitly bound to a persona extract or recall memory.
 
 ## Privacy
 
-- **100% local Markdown**: Stored at `$DSH_HOME/persona-continuity/memories/<personaId>/`, inspectable and editable in any editor.
-- **No extra telemetry**: Only necessary prompt context is sent to your configured model.
-- **Automatic redaction**: Filters common credential formats (`sk-…`, `ghp_…`, `Bearer …`) before saving.
-- **Isolated by default**: Unbound standard chats, sub-sessions, and incognito sessions are never written or injected.
+- **100% local files**: Stored under `$DSH_HOME/persona-continuity/`, readable and editable in any text editor.
+- **No background telemetry**: Talks only to your configured model (external PubMed/web search runs only when explicitly toggled per twin).
+- **Automatic redaction**: Filters common credential patterns (`sk-…`, `ghp_…`, `Bearer …`) before saving.
+- **Isolated by default**: Unbound standard, sub-session, and incognito chats remain untouched.
 
 <a id="dev"></a>
 
@@ -167,7 +175,7 @@ npm run check   # Syntax check
 npm test        # Unit tests (node:test)
 ```
 
-Verify interactively using an isolated `DSH_HOME` profile. For the personal digital twin storage schema and plugin extension API, see [docs/single-twin-spec.md](docs/single-twin-spec.md).
+Verify interactively using an isolated `DSH_HOME` profile. See [docs/single-twin-spec.md](docs/single-twin-spec.md) for the digital twin storage schema and extension API.
 
 <br />
 
