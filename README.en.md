@@ -25,7 +25,7 @@
 
 <br />
 
-Native sessions in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) are isolated and reset when closed. With Persona Twin Bot, each persona keeps its own local Markdown memory directory (no Git required), accumulating preferences, decisions, and project context across sessions.
+Native sessions in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) are isolated and reset when closed. With Collective Intelligence, each persona keeps its own local Markdown memory directory (no Git required), accumulating preferences, decisions, and project context across sessions.
 
 Three ways to use it:
 - **Standalone Plugin**: Drop into DSH to use per-persona cross-session memory directly in native chats.
@@ -38,7 +38,7 @@ Three ways to use it:
 
 ### Standalone Plugin (Native DSH Chats)
 
-| What you want | How Persona Twin Bot helps |
+| What you want | How Collective Intelligence helps |
 | --- | --- |
 | **Independent memory per persona** | Create, switch, or right-click rename personas beside the native DSH input; notes are stored by stable ID in local Markdown directories (no Git required) and stay isolated from unbound, sub-session, and incognito chats. |
 | **Stop repeating context** | Personas autonomously decide what to save or update, review idle sessions to deduplicate notes, and recall relevant memories + past workspace history when you say "continue from last time". |
