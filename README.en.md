@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="DSH Persona Twin Bot" width="100%" />
+<img src="docs/assets/banner.svg" alt="Collective Intelligence" width="100%" />
 
 <br />
 <br />
@@ -8,18 +8,18 @@
 [![npm](https://img.shields.io/npm/v/dsh-persona-twin?style=flat-square&color=3d5afe)](https://www.npmjs.com/package/dsh-persona-twin)
 [![License: MIT](https://img.shields.io/badge/license-MIT-71964a?style=flat-square)](LICENSE)
 [![DeepSeek Harness](https://img.shields.io/badge/built_for-DeepSeek_Harness-b8702f?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
-[![Website](https://img.shields.io/badge/website-online-2563eb?style=flat-square)](https://shinji00222.github.io/dsh-persona-twin-bot/?lang=en)
+[![Website](https://img.shields.io/badge/website-online-2563eb?style=flat-square)](https://shinji00222.github.io/collective-intelligence/?lang=en)
 [![Awesome DSH](https://img.shields.io/badge/listed_in-awesome--dsh--plugin-16a34a?style=flat-square)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 
 [中文](README.md) | **English**
 
 **Build persistent persona twins with independent local Markdown memory in DeepSeek Harness — chat, collaborate in groups, and pick up right where you left off.**
 
-[Website](https://shinji00222.github.io/dsh-persona-twin-bot/?lang=en) · [Features](#features) · [Screenshots](#screenshots) · [Quick Start](#install) · [FAQ](#faq) · [Privacy](#privacy) · [Development](#dev)
+[Website](https://shinji00222.github.io/collective-intelligence/?lang=en) · [Features](#features) · [Screenshots](#screenshots) · [Quick Start](#install) · [FAQ](#faq) · [Privacy](#privacy) · [Development](#dev)
 
 <br />
 
-<img src="docs/demo.gif" width="840" alt="DSH Persona Twin Bot demo: DM work timeline, multi-persona group chat, and group drawer" />
+<img src="docs/demo.gif" width="840" alt="Collective Intelligence demo: DM work timeline, multi-persona group chat, and group drawer" />
 
 </div>
 
@@ -112,8 +112,8 @@ Restart the target profile to activate (replace `web` if using a custom profile)
 <summary>Build & install from source</summary>
 
 ```bash
-git clone https://github.com/shinji00222/dsh-persona-twin-bot.git
-cd dsh-persona-twin-bot
+git clone https://github.com/shinji00222/collective-intelligence.git
+cd collective-intelligence
 npm pack
 ```
 
@@ -171,8 +171,8 @@ Verify interactively using an isolated `DSH_HOME` profile. For the personal digi
 
 <br />
 
-<a href="https://github.com/shinji00222/dsh-persona-twin-bot">
-  <img src="docs/assets/star-cta.svg" alt="Star DSH Persona Twin Bot on GitHub" width="100%" />
+<a href="https://github.com/shinji00222/collective-intelligence">
+  <img src="docs/assets/star-cta.svg" alt="Star Collective Intelligence on GitHub" width="100%" />
 </a>
 
 ## License
