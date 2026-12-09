@@ -7,11 +7,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/shinji00222/dsh-persona-twin-bot.git"
+    "url": "git+https://github.com/shinji00222/collective-intelligence.git"
   },
-  "homepage": "https://github.com/shinji00222/dsh-persona-twin-bot#readme",
+  "homepage": "https://github.com/shinji00222/collective-intelligence#readme",
   "bugs": {
-    "url": "https://github.com/shinji00222/dsh-persona-twin-bot/issues"
+    "url": "https://github.com/shinji00222/collective-intelligence/issues"
   },
   "engines": {
     "node": ">=22.13",
