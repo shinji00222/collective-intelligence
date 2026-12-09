@@ -6,6 +6,7 @@ on:
     paths:
       - "site/**"
       - "docs/demo.gif"
+      - "docs/twin-demo.gif"
       - "docs/screenshots/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -34,6 +35,7 @@ jobs:
           mkdir -p _site/media/screenshots
           cp -r site/. _site/
           cp docs/demo.gif _site/media/demo.gif
+          cp docs/twin-demo.gif _site/media/twin-demo.gif
           cp docs/screenshots/*.png _site/media/screenshots/
           touch _site/.nojekyll
 

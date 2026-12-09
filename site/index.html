@@ -3,37 +3,44 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>群体智能 — DeepSeek Harness 本地记忆人格孪生插件</title>
-  <meta name="description" content="在 DeepSeek Harness 里构建带独立本地 Markdown 记忆的人格孪生，一行命令直装，支持普通会话选人格、人格工作台、私聊工作过程时间轴与多人格群聊。" />
+  <title>群体智能 — DeepSeek Harness 本地数字孪生与跨会话人格插件</title>
+  <meta name="description" content="在 DeepSeek Harness 里构建基于 BDES 决策内核与本地 Markdown 记忆的数字孪生：单人高保真推演、逐字原话溯源、离线盲测校准与多人格独立盲测群聊。" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="canonical" href="https://shinji00222.github.io/collective-intelligence/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Collective Intelligence" />
-  <meta property="og:title" content="群体智能 — DeepSeek Harness 本地记忆人格孪生插件" />
-  <meta property="og:description" content="构建带独立本地 Markdown 记忆的人格孪生（无需 Git），一行命令安装，支持普通会话选人格、私聊时间轴与多人格群聊。" />
+  <meta property="og:title" content="群体智能 — DeepSeek Harness 本地数字孪生与跨会话人格插件" />
+  <meta property="og:description" content="BDES 四层核心认知、本地 Markdown 记忆、逐字原话溯源、无梯度盲测校准与多人格群聊协作。" />
   <meta property="og:url" content="https://shinji00222.github.io/collective-intelligence/" />
   <meta property="og:image" content="https://shinji00222.github.io/collective-intelligence/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Collective Intelligence — Local Markdown Memory Persona Twins for DeepSeek Harness" />
-  <meta name="twitter:description" content="Persistent persona twins with independent local Markdown memory (no Git required), one-line install via npm." />
+  <meta name="twitter:title" content="Collective Intelligence — Local Persona Twins for DeepSeek Harness" />
+  <meta name="twitter:description" content="BDES decision cores, local Markdown memory, verbatim evidence traceability, holdout-gated calibration, and multi-twin collaboration." />
   <meta name="twitter:image" content="https://shinji00222.github.io/collective-intelligence/og-card.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="#top">
-        <img class="brand-mark" src="./favicon.svg" width="30" height="30" alt="" />
-        <span class="brand-name" data-i18n="brand">群体智能</span>
+        <img class="brand-mark" src="./favicon.svg" width="32" height="32" alt="" />
+        <span class="brand-text">
+          <span class="brand-name" data-i18n="brand">群体智能</span>
+          <span class="brand-sub">for DeepSeek Harness</span>
+        </span>
       </a>
       <nav class="site-nav" aria-label="主导航">
+        <a href="#scenarios" data-i18n="nav.scenarios">能做什么</a>
+        <a href="#pillars" data-i18n="nav.pillars">可信溯源</a>
+        <a href="#how" data-i18n="nav.how">工作原理</a>
         <a href="#showcase" data-i18n="nav.showcase">实机界面</a>
-        <a href="#memory" data-i18n="nav.memory">本地记忆</a>
-        <a href="#capabilities" data-i18n="nav.capabilities">核心能力</a>
+        <a href="#compare" data-i18n="nav.compare">方案对比</a>
         <a href="#install" data-i18n="nav.install">快速上手</a>
-        <a href="#faq" data-i18n="nav.faq">常见问题</a>
       </nav>
       <div class="header-actions">
         <div class="lang-switch" role="group" aria-label="语言切换 / Language">
@@ -41,211 +48,559 @@
           <button class="lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
         </div>
         <a class="btn btn-ghost" href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener">GitHub</a>
-        <a class="btn btn-primary" href="#install" data-i18n="cta.installNow">立即安装</a>
+        <a class="btn btn-primary" href="#install" data-i18n="cta.installNow">立即安装 →</a>
       </div>
     </div>
   </header>
 
   <main id="top">
-    <!-- Hero -->
+    <!-- Hero (Listen Twins 50/50 Split) -->
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <h1 data-i18n="hero.title">构建带独立本地 Markdown 记忆的人格孪生</h1>
+          <span class="pill pill-cobalt mono-label" data-i18n="hero.badge">OPEN SOURCE · V0.2.0-PREVIEW.41</span>
+          <h1 data-i18n="hero.title">让 AI 按真实逻辑思考、记忆与协作</h1>
           <p class="hero-lead" data-i18n="hero.lead">
-            运行在 DeepSeek Harness 里的开源插件。原生会话关掉就忘；装上群体智能 后，每个人格在本地维护自己的 Markdown 笔记，持续沉淀偏好、决定与项目进度，换新会话照样接着干。
+            运行在 DeepSeek Harness 里的开源数字孪生与本地记忆插件。
+          </p>
+          <p class="hero-sub" data-i18n="hero.sub">
+            从个体的一手决策准则（BDES）与本地 Markdown 情景记忆出发，向上延伸到多角色先盲测再讨论的群聊协作——每一步判断可溯源、可验证，数据 100% 留在本地。
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary btn-lg" href="#install" data-i18n="hero.primary">一行命令安装</a>
-            <a class="btn btn-outline btn-lg" href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener" data-i18n="hero.secondary">查看源码</a>
+            <a class="btn btn-primary btn-lg" href="#install" data-i18n="hero.primary">一行命令安装 →</a>
+            <a class="btn btn-outline btn-lg" href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener" data-i18n="hero.secondary">查看 GitHub 源码</a>
           </div>
-          <div class="hero-badges">
-            <a href="https://github.com/shinji00222/collective-intelligence/stargazers" target="_blank" rel="noopener">
-              <img src="https://img.shields.io/github/stars/shinji00222/collective-intelligence?style=flat-square&label=Stars&color=2563eb" alt="GitHub Stars" height="20" />
-            </a>
-            <a href="https://www.npmjs.com/package/dsh-persona-twin" target="_blank" rel="noopener">
-              <img src="https://img.shields.io/npm/v/dsh-persona-twin?style=flat-square&color=111318" alt="npm version" height="20" />
-            </a>
-            <a href="https://github.com/awesome-dsh-plugin/awesome-dsh-plugin" target="_blank" rel="noopener">
-              <img src="https://img.shields.io/badge/awesome--dsh--plugin-listed-16a34a?style=flat-square" alt="Listed in awesome-dsh-plugin" height="20" />
-            </a>
+          <div class="hero-meta-row">
+            <span><i class="hero-meta-dot" aria-hidden="true"></i><em style="font-style:normal" data-i18n="hero.m1">MIT 开源</em></span>
+            <span><i class="hero-meta-dot" aria-hidden="true"></i><em style="font-style:normal" data-i18n="hero.m2">100% 本地 Markdown（无需 Git）</em></span>
+            <span><i class="hero-meta-dot" aria-hidden="true"></i><em style="font-style:normal" data-i18n="hero.m3">DSH 0.2.x 已实机验证</em></span>
           </div>
-          <p class="hero-meta" data-i18n="hero.meta">
-            MIT 开源，纯本地存储（无需 Git），已在 DSH 0.2.2-rc.3 验证。
-          </p>
         </div>
 
-        <div class="hero-visual">
+        <div class="sand-frame">
+          <div class="demo-switch-bar">
+            <div class="demo-switch-tabs" role="tablist" aria-label="实机演示切换">
+              <button class="demo-tab is-active" type="button" role="tab" aria-selected="true" data-hero-demo="twin" data-i18n="hero.demoTwin">数字孪生工作台</button>
+              <button class="demo-tab" type="button" role="tab" aria-selected="false" data-hero-demo="bot" data-i18n="hero.demoBot">Bot 记忆与群聊</button>
+            </div>
+            <span class="demo-version">DSH 0.2.2-rc.3</span>
+          </div>
           <div class="window-frame">
             <div class="window-bar">
               <span class="dot-group" aria-hidden="true"><i></i><i></i><i></i></span>
-              <span class="window-title" data-i18n="hero.windowTitle">DeepSeek Harness — 实机演示</span>
-              <span class="window-tag">v0.2.0-preview.17</span>
+              <span class="window-title" id="hero-demo-title">Digital Twin — BDES + RAG + 离线校准</span>
+              <span class="mono-label" style="color:#8FF0B0">LIVE</span>
             </div>
             <img
-              src="./media/demo.gif"
-              alt="群体智能 实机演示：私聊工作过程时间轴、微信直觉群聊与群聊信息抽屉"
-              width="1120"
-              height="700"
+              id="hero-demo-img"
+              src="./media/twin-demo.gif"
+              alt="个人数字孪生工作台实机演示"
+              width="1024"
+              height="640"
             />
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Interactive Real Screenshot Showcase -->
-    <section class="section section-tinted" id="showcase">
+    <!-- Cobalt Full-Width Interactive Scenario Band (Listen Twins Signature) -->
+    <section class="section-cobalt" id="scenarios">
       <div class="container">
         <div class="section-head">
-          <h2 data-i18n="showcase.heading">看看实际跑起来长什么样</h2>
-          <p data-i18n="showcase.sub">以下 5 张图均采集自本地隔离运行的 DSH 0.2.2-rc.3 与本插件实机界面。点下方标签直接切换场景。</p>
+          <span class="mono-label" style="color:var(--ink-on-blue-muted)" data-i18n="scen.eyebrow">WHAT COLLECTIVE INTELLIGENCE CAN DO</span>
+          <h2 data-i18n="scen.heading">从单人决策复现，到多角色协作推演</h2>
+          <p data-i18n="scen.sub">点选下方场景，查看同一套本地引擎如何在不同任务下工作。</p>
+        </div>
+
+        <div class="scenario-tabs" role="tablist" aria-label="核心应用场景">
+          <button class="scenario-tab is-active" type="button" role="tab" aria-selected="true" data-scenario="twin" data-i18n="scen.t1">单人决策孪生</button>
+          <button class="scenario-tab" type="button" role="tab" aria-selected="false" data-scenario="group" data-i18n="scen.t2">孪生群聊盲测</button>
+          <button class="scenario-tab" type="button" role="tab" aria-selected="false" data-scenario="memory" data-i18n="scen.t3">跨会话本地记忆</button>
+          <button class="scenario-tab" type="button" role="tab" aria-selected="false" data-scenario="medical" data-i18n="scen.t4">专业文献循证</button>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-card-top">
+            <span class="mono-label" style="color:var(--cobalt)" id="scen-kicker">SINGLE TWIN · TWO-STAGE REASONING</span>
+            <span class="pill pill-green mono-label" id="scen-status">HOLDOUT VERIFIED</span>
+          </div>
+          <p class="prompt-query" id="scen-query">
+            “如果我们把核心存储从自研迁移到托管云数据库，按你一贯的架构红线会怎么拍板？”
+          </p>
+          <div class="prompt-footer">
+            <div class="prompt-chips" id="scen-chips">
+              <span class="prompt-chip">BDES 四层核心认知</span>
+              <span class="prompt-chip prompt-chip-muted">两步隐式推演</span>
+              <span class="prompt-chip prompt-chip-muted">按需回忆 RAG</span>
+            </div>
+            <button class="prompt-run-btn" type="button" id="scen-toggle-btn" aria-label="展开或收起输出预览" title="展开/收起示例输出">↓</button>
+          </div>
+          <div class="prompt-preview" id="scen-preview">
+            <div class="prompt-preview-head">
+              <strong style="font-size:13.5px;color:var(--cobalt)" id="scen-out-title">推演结论与口语输出</strong>
+              <span class="mono-label" style="color:var(--ink-muted)" id="scen-out-meta">D-PATH + E-REDLINE · 1 EVIDENCE CARD</span>
+            </div>
+            <p class="prompt-preview-body" id="scen-out-body">
+              先算清退出成本再谈省事。如果核心状态必须离开本地磁盘、且停服就无法离线读取，这条直接踩中我的 E 层红线——可以做可选同步，但主库必须保留纯本地可读格式。
+            </p>
+            <p class="prompt-evidence" id="scen-out-evidence">
+              溯源依据 [2025-11 · storage-principle]：“宁可多写两百行本地索引，也绝不把用户长期记忆锁进外部黑盒。”
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-Column Traceability Pillars (Listen Twins "Trace any answer down to a real person") -->
+    <section class="section" id="pillars">
+      <div class="container">
+        <div class="section-head is-centered">
+          <span class="mono-label" style="color:var(--cobalt)" data-i18n="pil.eyebrow">EVIDENCE-FIRST ARCHITECTURE</span>
+          <h2 data-i18n="pil.heading">每一句判断，都有据可查</h2>
+          <p data-i18n="pil.sub">不靠玄学提示词硬凑“像本人”，而是把决策准则、情景原话与群体分歧全部显式拆开。</p>
+        </div>
+
+        <div class="pillar-grid">
+          <!-- Pillar 1 -->
+          <article class="pillar-card">
+            <div class="pillar-visual">
+              <div class="mock-card">
+                <div class="mock-header">
+                  <span class="mono-label" style="color:var(--cobalt)">CORE/BDE.MD</span>
+                  <span class="pill pill-cobalt mono-label">NO RAG NEEDED</span>
+                </div>
+                <div class="bdes-rows">
+                  <div class="bdes-row">
+                    <span class="bdes-key">B</span>
+                    <span class="bdes-val" data-i18n="pil.m1.b">背景经历与明确的知识边界</span>
+                  </div>
+                  <div class="bdes-row">
+                    <span class="bdes-key">D</span>
+                    <span class="bdes-val" data-i18n="pil.m1.d">不确定场景下的分步推理起手式</span>
+                  </div>
+                  <div class="bdes-row">
+                    <span class="bdes-key">E</span>
+                    <span class="bdes-val" data-i18n="pil.m1.e">成本 / 风险 / 跨期 / 冲突四槽位红线</span>
+                  </div>
+                  <div class="bdes-row">
+                    <span class="bdes-key">S</span>
+                    <span class="bdes-val" data-i18n="pil.m1.s">原声语癖锚点与零客服腔约束</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pillar-copy">
+              <h3 data-i18n="pil.c1.title">常驻 BDES 决策内核</h3>
+              <p data-i18n="pil.c1.desc">把“怎么想”和“怎么说”解耦。先按 D/E 规则算出立场，再按 S 原声锚点转成自然口语；就算关闭 RAG，也能独立按本人方式拍板。</p>
+            </div>
+          </article>
+
+          <!-- Pillar 2 -->
+          <article class="pillar-card">
+            <div class="pillar-visual">
+              <div class="mock-card">
+                <div class="mock-header">
+                  <span class="mono-label" style="color:var(--cobalt)">RECALL TRACE</span>
+                  <span class="pill pill-green mono-label">ON-DEMAND</span>
+                </div>
+                <div class="quote-box" data-i18n="pil.m2.quote">
+                  “2024 年做过一版在线同步，排障成本翻倍后全部回退成了纯本地文件。”
+                </div>
+                <div class="trace-meta">
+                  <span>episodic/2024-sync.md</span>
+                  <span>2024-09 · BM25+VEC</span>
+                </div>
+              </div>
+            </div>
+            <div class="pillar-copy">
+              <h3 data-i18n="pil.c2.title">逐字原话与时间线溯源</h3>
+              <p data-i18n="pil.c2.desc">每张情景记忆卡片强制附带 eventDate 与逐字 evidence。支持多轮指代消解、按需回忆，以及显式区分“立场已更新”与“前提条件不同”。</p>
+            </div>
+          </article>
+
+          <!-- Pillar 3 -->
+          <article class="pillar-card">
+            <div class="pillar-visual">
+              <div class="mock-card">
+                <div class="mock-header">
+                  <span class="mono-label" style="color:var(--cobalt)">INDEPENDENT FIRST</span>
+                  <span class="pill pill-amber mono-label">ANTI-HERDING</span>
+                </div>
+                <div class="dot-matrix" aria-hidden="true">
+                  <span class="is-strong"></span><span class="is-strong"></span><span class="is-strong"></span><span class="is-strong"></span><span class="is-strong"></span><span class="is-strong"></span>
+                  <span class="is-mid"></span><span class="is-mid"></span><span class="is-mid"></span><span></span><span></span><span></span>
+                  <span class="is-strong"></span><span class="is-strong"></span><span class="is-strong"></span><span class="is-strong"></span><span class="is-mid"></span><span class="is-mid"></span>
+                  <span class="is-mid"></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <div class="dist-bars">
+                  <div class="dist-row">
+                    <span data-i18n="pil.m3.l1">保守方案</span>
+                    <div class="dist-track"><div class="dist-fill" style="width:62%"></div></div>
+                    <span>62%</span>
+                  </div>
+                  <div class="dist-row">
+                    <span data-i18n="pil.m3.l2">折中分期</span>
+                    <div class="dist-track"><div class="dist-fill is-soft" style="width:28%"></div></div>
+                    <span>28%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="pillar-copy">
+              <h3 data-i18n="pil.c3.title">先独立盲测，再群聊碰撞</h3>
+              <p data-i18n="pil.c3.desc">多人格讨论最怕“第一个人说完，后面全附和”。孪生群聊支持先并发隔离盲测表态，再把真实分歧放进多轮自由讨论里碰撞。</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works 01-04 Zig-Zag Split (Listen Twins 01-05 + Simulacra Individual-to-Group Flow) -->
+    <section class="section section-bordered" id="how">
+      <div class="container">
+        <div class="section-head is-centered">
+          <span class="mono-label" style="color:var(--cobalt)" data-i18n="how.eyebrow">HOW IT WORKS</span>
+          <h2 data-i18n="how.heading">从一手语料到群体协作，四步闭环</h2>
+          <p data-i18n="how.sub">把个体决策的严谨沉淀，与多角色协作的开放推演接在同一套本地目录规范上。</p>
+        </div>
+
+        <div class="steps-stack">
+          <!-- Step 01 -->
+          <div class="step-row">
+            <div class="step-copy">
+              <span class="step-num">01</span>
+              <h3 data-i18n="how.s1.title">提取与落盘：纯本地 Markdown，随时可看可改</h3>
+              <p data-i18n="how.s1.desc">没有黑盒数据库，也不要求初始化 Git。普通会话里的长期记忆与数字孪生的 BDES 核心、情景卡片全部落盘为清晰可读的本地文件。</p>
+              <ul class="check-list">
+                <li data-i18n="how.s1.b1">按稳定 ID 存放在本地目录，任意编辑器直接修改或回滚 core/history 快照</li>
+                <li data-i18n="how.s1.b2">提炼入库前自动过滤 sk-、ghp_、Bearer 等常见凭据格式</li>
+                <li data-i18n="how.s1.b3">支持用配套工具 bde-persona-forge 清洗导出，或直接批量挂载整个父目录</li>
+              </ul>
+            </div>
+            <div class="step-visual sand-frame">
+              <div class="memory-explorer" aria-label="本地目录结构示例">
+                <div class="explorer-sidebar">
+                  <div class="explorer-path">twins/lin-architect/</div>
+                  <button class="file-btn is-active" type="button" data-file="bde">core/bde.md</button>
+                  <button class="file-btn" type="button" data-file="episodic">episodic/2025-arch.md</button>
+                  <button class="file-btn" type="button" data-file="memory">MEMORY.md</button>
+                </div>
+                <div class="explorer-viewer">
+                  <div class="explorer-header">
+                    <span id="mem-filename">core/bde.md</span>
+                    <span class="explorer-hint" data-i18n="memory.hint">纯本地文件 · 无需 Git</span>
+                  </div>
+                  <pre><code id="mem-content">## B · Background &amp; Boundary
+- 10 年基础架构与本地工具开发背景，不评论未接触过的闭源商业方案。
+
+## D · Decision Procedure
+1. 先核对数据归属与离线可用性；
+2. 再算长期维护复杂度，优先用纯文件替代重服务。
+
+## E · Evaluation &amp; Redlines
+- 红线：绝不把用户核心记忆锁进不可导出的外部黑盒。
+
+## S · Style &amp; Voice
+- 先给结论，短句直说，不用客服客套和清单体。</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 02 -->
+          <div class="step-row is-reversed">
+            <div class="step-copy">
+              <span class="step-num">02</span>
+              <h3 data-i18n="how.s2.title">按需回忆与跨语言母语思考</h3>
+              <p data-i18n="how.s2.desc">普通问题先由 BDES 独立作答，强关联或明确问到经历、年份、原话时才触发混合 RAG，避免无关旧事干扰当下判断。</p>
+              <ul class="check-list">
+                <li data-i18n="how.s2.b1">中英文停用词过滤 BM25 + 可选向量混合检索，同主题多年份按最新时间锚定</li>
+                <li data-i18n="how.s2.b2">默认开启自动翻译：译为角色母语思考检索，再带 ## S 风格约束回译</li>
+                <li data-i18n="how.s2.b3">可选按角色开启 PubMed 医学文献摘要检索，在推演与回译中保留编号引文</li>
+              </ul>
+            </div>
+            <div class="step-visual sand-frame">
+              <div class="timeline-stack">
+                <div class="timeline-item">
+                  <div class="timeline-top">
+                    <span class="timeline-date">2025-11 · LATEST ANCHOR</span>
+                    <span class="pill pill-green mono-label">ADOPTED</span>
+                  </div>
+                  <p class="timeline-text" data-i18n="how.s2.c1">采用纯 Markdown + 本地索引方案，兼顾可读性与毫秒级检索。</p>
+                </div>
+                <div class="timeline-item is-muted">
+                  <div class="timeline-top">
+                    <span class="timeline-date">2024-06 · EARLIER EVOLUTION</span>
+                    <span class="pill pill-sand mono-label">FOLDED</span>
+                  </div>
+                  <p class="timeline-text" data-i18n="how.s2.c2">早期评估过托管向量库，因迁移与排障成本过高被 2025 方案替代（stance-changes.json 已记录依据）。</p>
+                </div>
+                <div class="timeline-item">
+                  <div class="timeline-top">
+                    <span class="timeline-date">TRANSLATION BRIDGE</span>
+                    <span class="pill pill-cobalt mono-label">## S PRESERVED</span>
+                  </div>
+                  <p class="timeline-text" data-i18n="how.s2.c3">中文提问 → 角色母语思考与召回 → 保留母语原声与口语粗粝度回译。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 03 -->
+          <div class="step-row">
+            <div class="step-copy">
+              <span class="step-num">03</span>
+              <h3 data-i18n="how.s3.title">离线盲测校准与防退化门禁</h3>
+              <p data-i18n="how.s3.desc">不靠主观感觉调 Prompt。测试集与人格目录解耦，支持纯 BDES 关 RAG 专项打磨、裁判模型分离、决策选择题计分与二轮反驳压测。</p>
+              <ul class="check-list">
+                <li data-i18n="how.s3.b1">结构化 Diff 补丁按区块微调，绝不静默删改已有 E 层红线原文</li>
+                <li data-i18n="how.s3.b2">盲测 holdout 逐题拦截：只有涨分且无老题退化才允许自动合并</li>
+                <li data-i18n="how.s3.b3">同屏 4 组消融对照（裸模型 / Free-form / 纯 BDES / BDES+RAG），增益一目了然</li>
+              </ul>
+            </div>
+            <div class="step-visual sand-frame">
+              <div class="mock-card">
+                <div class="mock-header">
+                  <span class="mono-label" style="color:var(--cobalt)">CALIBRATION BRIEF</span>
+                  <span class="pill pill-green mono-label">HOLDOUT GATE: PASS</span>
+                </div>
+                <div class="brief-metrics">
+                  <div class="metric-box">
+                    <div class="metric-val">4-Group</div>
+                    <div class="metric-label" data-i18n="how.s3.m1">同套盲测一键消融对照</div>
+                  </div>
+                  <div class="metric-box">
+                    <div class="metric-val">2-Turn</div>
+                    <div class="metric-label" data-i18n="how.s3.m2">对抗追问反驳守底线压测</div>
+                  </div>
+                </div>
+                <div class="ablation-list">
+                  <div class="ablation-row">
+                    <span class="ablation-label">Bare Model</span>
+                    <div class="ablation-bar"><i style="width:46%"></i></div>
+                    <span class="ablation-tag">BASE</span>
+                  </div>
+                  <div class="ablation-row">
+                    <span class="ablation-label">Free-form</span>
+                    <div class="ablation-bar"><i style="width:60%"></i></div>
+                    <span class="ablation-tag">+14%</span>
+                  </div>
+                  <div class="ablation-row">
+                    <span class="ablation-label">BDES (No RAG)</span>
+                    <div class="ablation-bar"><i style="width:79%"></i></div>
+                    <span class="ablation-tag">+33%</span>
+                  </div>
+                  <div class="ablation-row">
+                    <span class="ablation-label">BDES + RAG</span>
+                    <div class="ablation-bar"><i class="is-best" style="width:92%"></i></div>
+                    <span class="ablation-tag">BEST</span>
+                  </div>
+                </div>
+                <div class="gate-banner">
+                  <span data-i18n="how.s3.gate">结构化补丁已校验：0 条 E 层红线丢失 · 0 道盲测题退化</span>
+                  <span class="mono-label">MERGED</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 04 -->
+          <div class="step-row is-reversed">
+            <div class="step-copy">
+              <span class="step-num">04</span>
+              <h3 data-i18n="how.s4.title">向上延伸：多人格群聊与工作区协同</h3>
+              <p data-i18n="how.s4.desc">单人孪生打磨好之后，可以一键批量挂载拉进孪生群聊做观点碰撞；在完整 Bot 合并包里，还能像微信群一样把本地项目目录一次性授权给全群一起干活。</p>
+              <ul class="check-list">
+                <li data-i18n="how.s4.b1">孪生群聊支持 @点名、主持模型自动挑人、先独立盲测再多轮自由讨论</li>
+                <li data-i18n="how.s4.b2">Bot 模式自带私聊无框工作时间轴、微信直觉群聊抽屉与「全体」工作区授权</li>
+                <li data-i18n="how.s4.b3">后端 TwinRegistry 与前端 Tab 注册接口完全开放，方便按业务二次扩展</li>
+              </ul>
+            </div>
+            <div class="step-visual sand-frame">
+              <div class="flow-diagram">
+                <div class="flow-nodes">
+                  <div class="flow-node">
+                    <strong>Twin A</strong>
+                    <span data-i18n="how.s4.n1">架构师 BDES</span>
+                  </div>
+                  <div class="flow-node">
+                    <strong>Twin B</strong>
+                    <span data-i18n="how.s4.n2">产品经理 BDES</span>
+                  </div>
+                  <div class="flow-node">
+                    <strong>Twin C</strong>
+                    <span data-i18n="how.s4.n3">领域专家 BDES</span>
+                  </div>
+                </div>
+                <div class="flow-arrow">↓ &nbsp; INDEPENDENT BLIND STANCE (UP TO 4X PARALLEL) &nbsp; ↓</div>
+                <div class="flow-stage">
+                  <div>
+                    <strong data-i18n="how.s4.st1">孪生群聊讨论 / Bot 协同工作区</strong>
+                    <div style="font-size:12.5px;color:var(--ink-secondary);margin-top:3px" data-i18n="how.s4.st2">@点名 · 多轮交锋 · 可随时停止 · 独立落盘历史</div>
+                  </div>
+                  <span class="pill pill-cobalt mono-label">GROUP READY</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real Interface Showcase (All 9 Verified Screenshots) -->
+    <section class="section section-bordered" id="showcase">
+      <div class="container">
+        <div class="section-head">
+          <span class="mono-label" style="color:var(--cobalt)" data-i18n="showcase.eyebrow">VERIFIED SCREENSHOTS</span>
+          <h2 data-i18n="showcase.heading">全部来自隔离 DSH 实机界面</h2>
+          <p data-i18n="showcase.sub">覆盖个人数字孪生工作台（虚构示例人物）与 Bot 多人格协作共 9 个实机场景。</p>
+        </div>
+
+        <div class="showcase-filter" role="tablist" aria-label="截图分类">
+          <button class="filter-btn is-active" type="button" role="tab" aria-selected="true" data-filter="twin" data-i18n="showcase.fTwin">数字孪生工作台 (4)</button>
+          <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter="bot" data-i18n="showcase.fBot">Bot 与本地记忆 (5)</button>
         </div>
 
         <div class="showcase-shell">
           <div class="showcase-tabs" role="tablist" aria-label="实机界面场景切换">
-            <button class="tab-btn is-active" role="tab" aria-selected="true" data-scene="picker">
-              <strong data-i18n="scene.picker.tab">普通模式选人格</strong>
-              <span data-i18n="scene.picker.short">不进 Bot 模式也能养出长期孪生</span>
+            <!-- Twin group (4) -->
+            <button class="tab-btn is-active" role="tab" aria-selected="true" data-group="twin" data-scene="twinBdes">
+              <strong data-i18n="scene.twinBdes.tab">纯对话与 BDES 独立决策</strong>
+              <span data-i18n="scene.twinBdes.short">零工具守住边界，母语思考自动翻译</span>
             </button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-scene="workbench">
+            <button class="tab-btn" role="tab" aria-selected="false" data-group="twin" data-scene="twinRag">
+              <strong data-i18n="scene.twinRag.tab">混合 RAG 与逐字溯源</strong>
+              <span data-i18n="scene.twinRag.short">气泡底部展示命中年份、主题与原话</span>
+            </button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-group="twin" data-scene="twinEditor">
+              <strong data-i18n="scene.twinEditor.tab">BDES 编辑与快照回滚</strong>
+              <span data-i18n="scene.twinEditor.short">在线维护四层认知，一键恢复 history</span>
+            </button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-group="twin" data-scene="twinCalib">
+              <strong data-i18n="scene.twinCalib.tab">离线校准与 4 组消融</strong>
+              <span data-i18n="scene.twinCalib.short">独立裁判打分与 holdout 防退化门禁</span>
+            </button>
+
+            <!-- Bot group (5) -->
+            <button class="tab-btn is-hidden" role="tab" aria-selected="false" data-group="bot" data-scene="picker">
+              <strong data-i18n="scene.picker.tab">普通模式直选人格</strong>
+              <span data-i18n="scene.picker.short">不进 Bot 模式也能养出长期记忆</span>
+            </button>
+            <button class="tab-btn is-hidden" role="tab" aria-selected="false" data-group="bot" data-scene="workbench">
               <strong data-i18n="scene.workbench.tab">人格工作台</strong>
-              <span data-i18n="scene.workbench.short">管设定、开关自动记忆、导入旧对话</span>
+              <span data-i18n="scene.workbench.short">改设定、开关自动记忆、导入旧对话</span>
             </button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-scene="timeline">
+            <button class="tab-btn is-hidden" role="tab" aria-selected="false" data-group="bot" data-scene="timeline">
               <strong data-i18n="scene.timeline.tab">私聊工作过程时间轴</strong>
-              <span data-i18n="scene.timeline.short">dot 查普通历史，步骤与耗时透明</span>
+              <span data-i18n="scene.timeline.short">dot 查普通历史，工具步骤与耗时透明</span>
             </button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-scene="group">
+            <button class="tab-btn is-hidden" role="tab" aria-selected="false" data-group="bot" data-scene="group">
               <strong data-i18n="scene.group.tab">微信直觉多人格群聊</strong>
               <span data-i18n="scene.group.short">默认立即响应，多角色分工接话</span>
             </button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-scene="drawer">
+            <button class="tab-btn is-hidden" role="tab" aria-selected="false" data-group="bot" data-scene="drawer">
               <strong data-i18n="scene.drawer.tab">群聊信息抽屉</strong>
-              <span data-i18n="scene.drawer.short">头像宫格、一键拉人、群设置与解散</span>
+              <span data-i18n="scene.drawer.short">头像宫格、批量拉人、群设置与解散</span>
             </button>
           </div>
 
-          <div class="showcase-stage">
+          <div class="sand-frame">
             <div class="window-frame">
               <div class="window-bar">
                 <span class="dot-group" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="window-title" id="scene-window-title">普通 DSH 会话 — 输入框旁直接选人格</span>
-                <button class="btn-link" type="button" id="toggle-gif-btn">切到动图预览</button>
+                <span class="window-title" id="scene-window-title">数字孪生 — 纯 BDES 独立决策与自动翻译</span>
+                <button class="btn-link-dark" type="button" id="toggle-gif-btn">切到动图预览</button>
               </div>
               <img
                 id="scene-image"
-                src="./media/screenshots/standard-persona-picker.png"
-                alt="普通 DSH 会话下展开选择人格菜单"
-                width="1120"
-                height="700"
+                src="./media/screenshots/twin-chat-bdes.png"
+                alt="数字孪生纯对话与 BDES 独立决策界面"
+                width="1024"
+                height="640"
               />
             </div>
             <div class="scene-caption">
-              <h3 id="scene-title">普通模式选人格</h3>
-              <p id="scene-desc">不需要切到 Bot 模式，在原生 DSH 输入框旁点「普通会话」就能直接切换已有人格或新建人格。未绑定的普通会话、子会话和无痕会话默认完全隔离。</p>
+              <h3 id="scene-title">纯对话与 BDES 独立决策</h3>
+              <p id="scene-desc">数字孪生纯聊默认不暴露外部工具，守住知识边界；提问自动译为角色母语思考并保留原声，关闭 RAG 也能按常驻 BDES 独立决策。</p>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Local Markdown Memory Inspector -->
-    <section class="section" id="memory">
-      <div class="container memory-grid">
-        <div class="memory-copy">
-          <h2 data-i18n="memory.heading">记忆就躺在本地 Markdown 里，随时翻看、随时改</h2>
-          <p data-i18n-html="memory.lead">
-            没有黑盒向量库，也不要求初始化 Git 仓库。每个人格按稳定 ID 存放在
-            <code>$DSH_HOME/persona-continuity/memories/&lt;personaId&gt;/</code>
-            下，用任意文本编辑器都能直接打开、编辑或删掉。
-          </p>
-          <ul class="clean-list">
-            <li data-i18n-html="memory.b1"><strong>自主提炼与去重</strong>：空闲时自动回顾新对话、修订旧结论并合并重复条目，也可按人格单独关闭自动记忆。</li>
-            <li data-i18n-html="memory.b2"><strong>按句召回与继续上次</strong>：新会话直接说「继续上次」，自动召回相关笔记并检索同工作区旧对话。</li>
-            <li data-i18n-html="memory.b3"><strong>自动脱敏</strong>：提炼入库前自动过滤 <code>sk-…</code>、<code>ghp_…</code>、<code>Bearer …</code> 等常见凭据格式。</li>
-          </ul>
-        </div>
-
-        <div class="memory-explorer" aria-label="本地记忆目录结构示例">
-          <div class="explorer-sidebar">
-            <div class="explorer-path">memories/architect/</div>
-            <button class="file-btn is-active" type="button" data-file="index">MEMORY.md</button>
-            <button class="file-btn" type="button" data-file="prefs">notes/preferences.md</button>
-            <button class="file-btn" type="button" data-file="arch">notes/storage-decision.md</button>
-          </div>
-          <div class="explorer-viewer">
-            <div class="explorer-header">
-              <span id="mem-filename">MEMORY.md</span>
-              <span class="explorer-hint" data-i18n="memory.hint">纯本地文件 · 无需 Git</span>
-            </div>
-            <pre><code id="mem-content"># 长期记忆索引（architect）
-
-- [沟通与协作偏好](notes/preferences.md) — 中文交流，先给结论再补细节
-- [本地存储约定](notes/storage-decision.md) — 笔记存为纯 Markdown，不依赖 Git
-- 每次新会话按句按工作区召回，普通会话与无痕会话默认隔离</code></pre>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Capabilities: Two Modes Clearly Separated -->
-    <section class="section section-tinted" id="capabilities">
+    <!-- Cobalt Comparison Table (Listen Twins Signature) -->
+    <section class="section-cobalt" id="compare">
       <div class="container">
         <div class="section-head">
-          <h2 data-i18n="cap.heading">两种使用方式，按需选择</h2>
-          <p data-i18n="cap.sub">只想要跨会话记忆就装纯插件包；想用多人格群聊和工作区协同，直接打合并包。</p>
+          <span class="mono-label" style="color:var(--ink-on-blue-muted)" data-i18n="cmp.eyebrow">WHY LOCAL PERSONA TWINS</span>
+          <h2 data-i18n="cmp.heading">相比普通 Prompt 与云端黑盒记忆，差在哪？</h2>
+          <p data-i18n="cmp.sub">把可控性、可验证性和数据主权都还给本地。</p>
         </div>
 
-        <div class="mode-columns">
-          <div class="mode-block">
-            <div class="mode-head">
-              <h3 data-i18n="cap.p.title">纯插件模式</h3>
-              <span class="mode-tag" data-i18n="cap.p.tag">轻巧独立</span>
-            </div>
-            <p class="mode-summary" data-i18n="cap.p.summary">装进任意 DSH 0.2.x profile，直接在原生普通对话里使用。</p>
-            <dl class="feature-dl">
-              <dt data-i18n="cap.p.t1">普通会话直选人格</dt>
-              <dd data-i18n="cap.p.d1">输入框旁新建、切换、右键重命名人格；已有普通会话也可绑定并自动提炼入库。</dd>
-              <dt data-i18n="cap.p.t2">人格工作台管理</dt>
-              <dd data-i18n="cap.p.d2">统一编辑人格设定、开关自动记忆、搜索与删改长期记忆，支持查看来源轮次。</dd>
-              <dt data-i18n="cap.p.t3">从旧对话一键导入</dt>
-              <dd data-i18n="cap.p.d3">选中未绑定或当前人格的历史会话导入记忆，后台排队提炼并自动去重。</dd>
-              <dt data-i18n="cap.p.t4">严格范围隔离</dt>
-              <dd data-i18n="cap.p.d4">不同人格按工作区隔离记忆；普通会话、子会话和无痕会话不写入、不注入。</dd>
-            </dl>
-          </div>
-
-          <div class="mode-block">
-            <div class="mode-head">
-              <h3 data-i18n="cap.b.title">完整 Bot 合并包</h3>
-              <span class="mode-tag mode-tag-accent" data-i18n="cap.b.tag">全功能协同</span>
-            </div>
-            <p class="mode-summary" data-i18n="cap.b.summary">包含纯插件全部能力，额外提供侧栏频道、多人格群聊与工作区协同。</p>
-            <dl class="feature-dl">
-              <dt data-i18n="cap.b.t1">私聊工作过程时间轴</dt>
-              <dd data-i18n="cap.b.d1">dot 与其他人格私聊共用无框折叠时间轴，实时展示工具步骤、耗时与显式摘要；额度不足直接给中文提示。</dd>
-              <dt data-i18n="cap.b.t2">主人格查普通 DSH 历史</dt>
-              <dd data-i18n="cap.b.d2">唯一主人格（dot）在本地私聊里可只读搜索普通 DSH 对话记录，其他人格与群聊默认隔离。</dd>
-              <dt data-i18n="cap.b.t3">微信直觉群聊与抽屉</dt>
-              <dd data-i18n="cap.b.d3">默认立即响应并显示已收到人数；右上角展开群聊抽屉，头像宫格、一键拉人与解散群聊集中管理。</dd>
-              <dt data-i18n="cap.b.t4">群聊「全体」工作区授权与细粒度权限</dt>
-              <dd data-i18n="cap.b.d4">右侧工作区点「全体」一键授权给全群人格（可选允许写入）；右键人格单独开关浏览器与电脑控制；内置 6 个纯本地原创人格模板。</dd>
-            </dl>
-          </div>
+        <div class="compare-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th data-i18n="cmp.col0">能力维度</th>
+                <th data-i18n="cmp.col1">普通 System Prompt</th>
+                <th data-i18n="cmp.col2">云端黑盒记忆服务</th>
+                <th class="is-highlight" data-i18n="cmp.col3">群体智能（本地孪生）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="cmp.r1.k">数据归属与可读性</td>
+                <td data-i18n-html="cmp.r1.a"><span class="mark-no">×</span>仅存单次会话</td>
+                <td data-i18n-html="cmp.r1.b"><span class="mark-no">×</span>托管黑盒向量库</td>
+                <td class="is-highlight" data-i18n-html="cmp.r1.c"><span class="mark-yes">✓</span>纯本地 Markdown，随时编辑回滚</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp.r2.k">决策逻辑与红线守恒</td>
+                <td data-i18n-html="cmp.r2.a"><span class="mark-no">×</span>易受追问诱导滑坡</td>
+                <td data-i18n-html="cmp.r2.b"><span class="mark-no">×</span>只拼零散记忆片段</td>
+                <td class="is-highlight" data-i18n-html="cmp.r2.c"><span class="mark-yes">✓</span>常驻 BDES + 两步推演 + 反驳压测</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp.r3.k">原话与时间线溯源</td>
+                <td data-i18n-html="cmp.r3.a"><span class="mark-no">×</span>无出处易脑补</td>
+                <td data-i18n-html="cmp.r3.b"><span class="mark-no">×</span>新旧观点容易混杂</td>
+                <td class="is-highlight" data-i18n-html="cmp.r3.c"><span class="mark-yes">✓</span>逐字 evidence + 时间折叠 + 立场演变</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp.r4.k">迭代调优与防退化</td>
+                <td data-i18n-html="cmp.r4.a"><span class="mark-no">×</span>凭手感改词易改崩</td>
+                <td data-i18n-html="cmp.r4.b"><span class="mark-no">×</span>缺少盲测门禁</td>
+                <td class="is-highlight" data-i18n-html="cmp.r4.c"><span class="mark-yes">✓</span>无梯度 Diff 补丁 + holdout 防退化门禁</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp.r5.k">多角色群聊协作</td>
+                <td data-i18n-html="cmp.r5.a"><span class="mark-no">×</span>单角色串行</td>
+                <td data-i18n-html="cmp.r5.b"><span class="mark-no">×</span>缺乏防跟风机制</td>
+                <td class="is-highlight" data-i18n-html="cmp.r5.c"><span class="mark-yes">✓</span>先独立盲测再讨论 + Bot 全体工作区授权</td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp.r6.k">部署门槛与扩展性</td>
+                <td data-i18n-html="cmp.r6.a"><span class="mark-yes">✓</span>零部署</td>
+                <td data-i18n-html="cmp.r6.b"><span class="mark-no">×</span>依赖账号与云 API</td>
+                <td class="is-highlight" data-i18n-html="cmp.r6.c"><span class="mark-yes">✓</span>一行 npm 直装 · 无需 Git · 可插拔扩展</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <!-- Quick Start -->
+    <!-- Quick Start Install -->
     <section class="section" id="install">
-      <div class="container install-wrap">
+      <div class="container-narrow">
         <div class="section-head">
-          <h2 data-i18n="inst.heading">快速上手</h2>
+          <span class="mono-label" style="color:var(--cobalt)" data-i18n="inst.eyebrow">QUICK START</span>
+          <h2 data-i18n="inst.heading">3 分钟装进 DeepSeek Harness</h2>
           <p data-i18n-html="inst.sub">环境要求：DeepSeek Harness 0.2.x（桌面版或 Web 宿主）、Node.js ≥ 22.13（支持 <code>node:sqlite</code>）。</p>
         </div>
 
         <div class="install-switcher" role="tablist" aria-label="选择安装方式">
-          <button class="switch-btn is-active" role="tab" aria-selected="true" data-install="plugin" data-i18n="inst.tab1">方式一：纯插件包</button>
+          <button class="switch-btn is-active" role="tab" aria-selected="true" data-install="plugin" data-i18n="inst.tab1">方式一：纯插件包（推荐）</button>
           <button class="switch-btn" role="tab" aria-selected="false" data-install="bundle" data-i18n="inst.tab2">方式二：完整 Bot 合并包</button>
         </div>
 
@@ -258,9 +613,9 @@
             <pre><code>dsh plugin --profile web add dsh-persona-twin</code></pre>
           </div>
           <ol class="steps-list">
-            <li data-i18n-html="inst.p.s1">运行上面一行命令后重启对应 profile 即可生效（自定义 profile 请把 <code>web</code> 换成你的 profile 名）。</li>
-            <li data-i18n-html="inst.p.s2">在 DSH 左侧面板打开 <strong>「人格工作台」</strong>，或在普通会话输入框旁点「普通会话」新建并切换人格。</li>
-            <li data-i18n-html="inst.p.s3">新开会话直接说「继续上次」，即可召回该人格的本地 Markdown 记忆。</li>
+            <li data-i18n-html="inst.p.s1">运行后重启对应 profile 即可生效（自定义 profile 请把 <code>web</code> 换成你的 profile 名）。</li>
+            <li data-i18n-html="inst.p.s2">左侧栏可直接使用 <strong>「人格工作台」</strong>（普通会话跨会话记忆）与 <strong>「数字孪生」</strong>（BDES 决策、混合 RAG、校准与孪生群聊）。</li>
+            <li data-i18n-html="inst.p.s3">新开普通会话直接说「继续上次」，即可召回该人格的本地 Markdown 笔记。</li>
           </ol>
         </div>
 
@@ -274,54 +629,111 @@
 npm run pack:tobs   # 可用 TOBS_DIST=&lt;目录&gt; 指定桌面产物位置</code></pre>
           </div>
           <ol class="steps-list">
-            <li data-i18n-html="inst.b.s1">生成自包含的单文件包 <code>dist/dsh-persona-twin-&lt;版本&gt;-with-tobs.tgz</code>，可直接通过 DSH 插件管理器安装。</li>
+            <li data-i18n-html="inst.b.s1">生成自包含单文件包 <code>dist/dsh-persona-twin-&lt;版本&gt;-with-tobs.tgz</code>，通过 DSH 插件管理器安装。</li>
             <li data-i18n-html="inst.b.s2">安装前请先从目标 profile 卸掉旧的同类 Bot 插件，避免重复加载。</li>
-            <li data-i18n-html="inst.b.s3">插件 ID 不变，从纯插件切换到合并包后，已有人格和本地记忆全部照常保留。</li>
+            <li data-i18n-html="inst.b.s3">插件 ID 保持不变，从纯插件升级到合并包后，已有人格、孪生目录与本地记忆全部保留。</li>
           </ol>
+        </div>
+
+        <div class="forge-note">
+          <p data-i18n-html="inst.forge">想从原始访谈或长文语料自动清洗出标准 BDES + 情景卡片目录？可搭配开源清洗工具 <strong>bde-persona-forge</strong>（半成品）导出后一键挂载。</p>
+          <a class="btn btn-outline" href="https://github.com/shinji00222/bde-persona-forge" target="_blank" rel="noopener">bde-persona-forge →</a>
         </div>
       </div>
     </section>
 
-    <!-- FAQ -->
-    <section class="section section-tinted" id="faq">
-      <div class="container faq-wrap">
+    <!-- FAQ (Listen Twins Minimal Dividers) -->
+    <section class="section section-bordered" id="faq">
+      <div class="container-narrow">
         <div class="section-head">
+          <span class="mono-label" style="color:var(--cobalt)">FAQ</span>
           <h2 data-i18n="faq.heading">常见问题</h2>
         </div>
 
         <div class="faq-list">
           <details open>
-            <summary data-i18n="faq.q1">记忆存在哪里？会上传到外部服务器吗？</summary>
-            <p data-i18n-html="faq.a1">不会上传。所有记忆都以纯 Markdown 存放在本地 <code>$DSH_HOME/persona-continuity/memories/&lt;personaId&gt;/</code>，无需 Git。提炼与召回只把必要正文发给当前会话配置的模型，插件本身不额外联网。</p>
+            <summary data-i18n="faq.q1">记忆和数字孪生数据存在哪里？会上传吗？</summary>
+            <p data-i18n-html="faq.a1">不会上传。所有记忆与孪生配置均以纯文本 Markdown / JSON 存放在本地 <code>$DSH_HOME/persona-continuity/</code>（无需 Git）。推理时只把必要上下文发给你当前配置的模型，插件本身没有外部上报。</p>
           </details>
           <details>
-            <summary data-i18n="faq.q2">纯插件包和合并包怎么选？</summary>
-            <p data-i18n="faq.a2">平时只用 DSH 原生界面、只需要跨会话人格记忆，选纯插件包最轻巧；想要完整的侧栏频道、私聊时间轴、微信直觉多人格群聊和工作区协同，直接打合并包。</p>
+            <summary data-i18n="faq.q2">纯插件包和完整 Bot 合并包怎么选？</summary>
+            <p data-i18n="faq.a2">纯插件包已经自带「普通会话跨会话记忆」和完整的「数字孪生工作台 + 孪生群聊」；如果你还需要微信直觉多 Bot 协作群、私聊工作过程时间轴和一键「全体」工作区文件授权，再打合并包即可。</p>
           </details>
           <details>
-            <summary data-i18n="faq.q3">普通会话、子会话和无痕会话会被记住吗？</summary>
-            <p data-i18n="faq.a3">不会。只有主动绑定了人格的会话才会提炼和召回记忆；未绑定的普通会话、子会话和无痕会话默认完全隔离。</p>
+            <summary data-i18n="faq.q3">数字孪生怎么避免“瞎编经历”或越改越差？</summary>
+            <p data-i18n="faq.a3">三道护栏：第一，纯对话默认不暴露搜索工具，按 B 层知识边界拒答超纲内容；第二，所有情景记忆必须带逐字 evidence 与年份，且缺失原因证据时禁止脑补；第三，离线校准采用结构化 Diff 补丁，必须通过 holdout 盲测防退化门禁才会合并。</p>
           </details>
           <details>
-            <summary data-i18n="faq.q4">如何本地运行测试与验收？</summary>
-            <p data-i18n-html="faq.a4">运行 <code>npm run check</code> 做语法检查、<code>npm test</code> 跑单元测试；功能验收建议使用隔离的 <code>DSH_HOME</code> 启动 profile，避免影响日常配置。</p>
+            <summary data-i18n="faq.q4">普通会话、子会话和无痕会话会被记住吗？</summary>
+            <p data-i18n="faq.a4">不会。只有主动绑定了人格的会话才会提炼和召回记忆；未绑定的普通会话、子会话和无痕会话默认完全隔离。</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.q5">如何本地开发、跑测试和验收？</summary>
+            <p data-i18n-html="faq.a5">运行 <code>npm run check</code> 做语法检查、<code>npm test</code> 跑单元测试；功能验收建议用隔离的 <code>DSH_HOME</code> 启动独立 profile，避免影响日常环境。</p>
           </details>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div>
-        <strong data-i18n="brand">群体智能</strong>
-        <p>Collective Intelligence · MIT License</p>
+  <!-- Dual-Layer Footer (Listen Twins Signature) -->
+  <footer>
+    <div class="footer-directory">
+      <div class="container footer-grid">
+        <div>
+          <a class="brand" href="#top">
+            <img class="brand-mark" src="./favicon.svg" width="30" height="30" alt="" />
+            <span class="brand-text">
+              <span class="brand-name" data-i18n="brand">群体智能</span>
+              <span class="brand-sub">Collective Intelligence</span>
+            </span>
+          </a>
+          <p class="footer-brand-desc" data-i18n="footer.desc">
+            面向 DeepSeek Harness 的本地数字孪生与跨会话人格记忆插件，MIT 协议开源。
+          </p>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="footer.c1">页面导航</h4>
+          <ul>
+            <li><a href="#scenarios" data-i18n="nav.scenarios">能做什么</a></li>
+            <li><a href="#pillars" data-i18n="nav.pillars">可信溯源</a></li>
+            <li><a href="#how" data-i18n="nav.how">工作原理</a></li>
+            <li><a href="#showcase" data-i18n="nav.showcase">实机界面</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="footer.c2">项目文档</h4>
+          <ul>
+            <li><a href="https://github.com/shinji00222/collective-intelligence/blob/main/docs/single-twin-spec.md" target="_blank" rel="noopener" data-i18n="footer.spec">数字孪生规范</a></li>
+            <li><a href="https://github.com/shinji00222/collective-intelligence/blob/main/README.md" target="_blank" rel="noopener">README (ZH)</a></li>
+            <li><a href="https://github.com/shinji00222/collective-intelligence/blob/main/README.en.md" target="_blank" rel="noopener">README (EN)</a></li>
+            <li><a href="https://www.npmjs.com/package/dsh-persona-twin" target="_blank" rel="noopener">npm: dsh-persona-twin</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="footer.c3">开源社区</h4>
+          <ul>
+            <li><a href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener" data-i18n="footer.repo">GitHub 仓库</a></li>
+            <li><a href="https://github.com/shinji00222/bde-persona-forge" target="_blank" rel="noopener">bde-persona-forge</a></li>
+            <li><a href="https://github.com/shinji00222/collective-intelligence/discussions" target="_blank" rel="noopener" data-i18n="footer.discussions">讨论区</a></li>
+            <li><a href="https://github.com/shinji00222/collective-intelligence/issues" target="_blank" rel="noopener" data-i18n="footer.issues">提交反馈</a></li>
+          </ul>
+        </div>
       </div>
-      <div class="footer-links">
-        <a href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener" data-i18n="footer.repo">GitHub 仓库</a>
-        <a href="https://github.com/shinji00222/collective-intelligence/discussions" target="_blank" rel="noopener" data-i18n="footer.discussions">讨论区</a>
-        <a href="https://github.com/shinji00222/collective-intelligence/issues" target="_blank" rel="noopener" data-i18n="footer.issues">提交反馈</a>
-        <a href="#top" data-i18n="footer.top">回到顶部</a>
+    </div>
+
+    <div class="footer-manifesto">
+      <div class="container">
+        <div class="manifesto-meta">
+          <span>MIT LICENSE</span>
+          <span>100% LOCAL MARKDOWN</span>
+          <span>FOR DEEPSEEK HARNESS</span>
+          <span>BUILT BY SHINJI00222</span>
+        </div>
+        <p class="manifesto-wordmark">Collective Intelligence</p>
       </div>
     </div>
   </footer>
