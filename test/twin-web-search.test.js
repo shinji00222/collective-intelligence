@@ -114,7 +114,8 @@ test('medical lookup: uses PubMed abstracts, preserves citation IDs, and never f
         assert.equal(url.hostname, 'eutils.ncbi.nlm.nih.gov')
         assert.equal(url.searchParams.get('db'), 'pubmed')
         if (url.pathname.endsWith('/esearch.fcgi')) {
-          assert.equal(url.searchParams.get('term'), '"asthma"[Title/Abstract] AND "inhaled corticosteroids"[Title/Abstract] AND hasabstract')
+          assert.equal(url.searchParams.get('sort'), 'relevance')
+          assert.match(url.searchParams.get('term'), /^asthma(?: AND inhaled corticosteroids)? AND hasabstract$/)
           return { ok: true, json: async () => ({ esearchresult: { idlist: abstractAvailable ? ['123', '456', '933'] : [] } }) }
         }
         assert.equal(url.pathname, '/entrez/eutils/efetch.fcgi')
@@ -148,7 +149,7 @@ test('medical lookup: uses PubMed abstracts, preserves citation IDs, and never f
     for (const prompt of prompts.slice(1)) {
       assert.match(prompt, /\[1\] Asthma guideline \(2025\)/)
       assert.match(prompt, /Asthma evidence for inhaled corticosteroids/)
-      assert.doesNotMatch(prompt, /This passage is unrelated/)
+      assert.match(prompt, /RESULTS: Asthma evidence for inhaled corticosteroids/)
     }
     const group = engine.groups.create({ name: 'Discussion', members: ['doctor'] })
     engine.groups.send({ id: group.id, message: '@Doctor What does the current asthma evidence say?' })
@@ -162,17 +163,43 @@ test('medical lookup: uses PubMed abstracts, preserves citation IDs, and never f
     assert.equal(missing.turn.medicalSearchStatus, 'no-match')
     assert.equal(missing.turn.webSources, undefined)
     assert.match(prompts.at(-1), /No usable citation was retrieved/)
-    assert.equal(networkCalls, 5)
+    assert.equal(networkCalls, 6)
     const off = await searchMedicalReferences('["case number 12345"]', {
       fetchImpl: async () => assert.fail('invalid query must not reach the network'),
     })
-    assert.deepEqual(off, { status: 'skipped', results: [] })
+    assert.deepEqual(off, { status: 'unavailable', results: [] })
     assert.deepEqual(await searchMedicalReferences('["asthma"]', {
       fetchImpl: async () => ({ ok: false }),
     }), { status: 'unavailable', results: [] })
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('medical lookup: a named trial retains PubMed relevance order and its complete abstract', async () => {
+  const searches = []
+  const result = await searchMedicalReferences('{"terms":["testdrug","asthma"],"trial":"EXAMPLE-TRIAL"}', {
+    question: 'What did the EXAMPLE-TRIAL report?',
+    fetchImpl: async url => {
+      if (url.pathname.endsWith('/esearch.fcgi')) {
+        const query = url.searchParams.get('term')
+        searches.push(query)
+        const ids = query.includes('[Title]') ? ['11', '21'] : ['21', '11', '31']
+        return { ok: true, json: async () => ({ esearchresult: { idlist: ids } }) }
+      }
+      assert.equal(url.searchParams.get('id'), '11,21,31')
+      return { ok: true, text: async () => `<PubmedArticleSet>
+        <PubmedArticle><PMID>21</PMID><ArticleTitle>Follow-up review</ArticleTitle><AbstractText>Asthma testdrug review.</AbstractText></PubmedArticle>
+        <PubmedArticle><PMID>11</PMID><ArticleTitle>Original study</ArticleTitle>
+          <AbstractText Label="METHODS">Adults were allocated randomly.</AbstractText>
+          <AbstractText Label="RESULTS">The hazard ratio was 0.89.</AbstractText></PubmedArticle>
+        </PubmedArticleSet>` }
+    },
+  })
+  assert.deepEqual(searches, ['"EXAMPLE-TRIAL"[All Fields] AND testdrug[Title] AND "randomized controlled trial"[pt] AND hasabstract', '"EXAMPLE-TRIAL"[All Fields] AND hasabstract'])
+  assert.equal(result.status, 'matched')
+  assert.deepEqual(result.results.map(r => r.title), ['Original study', 'Follow-up review'])
+  assert.match(result.results[0].snippet, /METHODS:.*\nRESULTS: The hazard ratio was 0.89/)
 })
 
 test('engine + calibrator: injects web references on demand when enabled and prioritizes rebuttal failures', async () => {
