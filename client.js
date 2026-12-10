@@ -58,132 +58,146 @@ window.__ModuleLoader__.load({
     }
 
     const css = `
-.dpm_root{display:grid;gap:16px;width:100%;max-width:680px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
-.dpm_workspace{box-sizing:border-box;width:100%;height:100%;overflow:auto;padding:clamp(16px,4vw,48px);color:var(--dsw-alias-label-primary)}
-.dpm_workspaceTitle{margin:0 0 24px;font-size:24px;line-height:1.3;font-weight:600}
-.dpm_workspaceGrid{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,680px);gap:clamp(16px,3vw,32px);align-items:start}
-.dpm_roster{display:grid;gap:6px;min-width:0}
-.dpm_rosterButton{display:flex;align-items:center;gap:8px;min-width:0;text-align:left;padding:9px 12px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}
-.dpm_rosterButton:hover,.dpm_rosterButton[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover)}
+.dpm_root{display:grid;gap:16px;width:100%;max-width:720px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
+.dpm_workspace{box-sizing:border-box;width:100%;height:100%;overflow:auto;padding:clamp(20px,3.5vw,40px);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base, transparent)}
+.dpm_workspaceTitle{margin:0 0 20px;font-size:20px;line-height:28px;font-weight:600;letter-spacing:-0.01em}
+.dpm_workspaceGrid{display:grid;grid-template-columns:minmax(160px,220px) minmax(0,720px);gap:clamp(16px,3vw,32px);align-items:start}
+.dpm_roster{display:grid;gap:4px;min-width:0}
+.dpm_rosterButton{display:flex;align-items:center;gap:8px;min-width:0;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer;transition:background-color 0.15s ease,color 0.15s ease}
+.dpm_rosterButton:hover,.dpm_rosterButton[aria-pressed=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dpm_rosterButton[aria-pressed=true]{font-weight:500}
 .dpm_rosterButton span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:680px){.dpm_workspaceGrid{grid-template-columns:minmax(0,1fr)}.dpm_roster{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}}
-.dpm_toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:14px;border-bottom:0.5px solid var(--dsw-alias-border-l2)}
+.dpm_toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:12px;border-bottom:0.5px solid var(--dsw-alias-border-l2)}
 .dpm_toolbarLeft{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 220px}
 .dpm_toolbarRight{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.dpm_selectorBtn{display:inline-flex;align-items:center;gap:6px;height:36px;max-width:100%;padding:0 14px;border-radius:18px;border:none;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;font-weight:500;cursor:pointer;min-width:0}
+.dpm_selectorBtn{display:inline-flex;align-items:center;gap:6px;height:34px;max-width:100%;padding:0 12px;border-radius:17px;border:none;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-weight:500;cursor:pointer;min-width:0;transition:background-color 0.15s ease}
 .dpm_selectorBtn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
-.dpm_selectorBtn:disabled{opacity:0.55;cursor:not-allowed}
+.dpm_selectorBtn:disabled{opacity:0.5;cursor:not-allowed}
 .dpm_selectorText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.dpm_card{display:grid;gap:14px;padding:16px;border-radius:16px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1, transparent);min-width:0}
+.dpm_card{display:grid;gap:14px;padding:16px 18px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2, transparent);min-width:0}
 .dpm_cardHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-width:0}
-.dpm_cardTitle{margin:0;font-size:15px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary)}
+.dpm_cardTitle{margin:0;font-size:14px;font-weight:600;line-height:20px;color:var(--dsw-alias-label-primary)}
 .dpm_field{display:grid;gap:6px;min-width:0}
-.dpm_label{font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary)}
+.dpm_label{font-size:12.5px;font-weight:500;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dpm_hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);margin:0}
-.dpm_textarea{box-sizing:border-box;width:100%;min-height:88px;padding:8px 12px;border-radius:8px;border:0.5px solid var(--dsw-alias-border-l4);background:var(--dsw-specific-input-major, var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:20px;resize:vertical;outline:none}
+.dpm_textarea{box-sizing:border-box;width:100%;min-height:88px;padding:10px 12px;border-radius:8px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-specific-input-major, var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:21px;resize:vertical;outline:none;transition:border-color 0.15s ease}
 .dpm_textarea:focus{border-color:var(--dsw-alias-state-business-primary)}
-.dpm_textarea:disabled{opacity:0.6;cursor:not-allowed}
+.dpm_textarea:disabled{opacity:0.55;cursor:not-allowed}
 .dpm_settingRow{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0 4px;border-top:0.5px solid var(--dsw-alias-border-l2)}
 .dpm_settingInfo{display:grid;gap:2px;min-width:0;flex:1}
 .dpm_actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dpm_toggleGroup{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dpm_toggleItem{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .dpm_statusText{font-size:12px;line-height:18px;color:var(--dsw-alias-state-success-primary);display:inline-flex;align-items:center;gap:4px}
-.dpm_error{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}
-.dpm_notice{margin:0;padding:8px 12px;border-radius:10px;font-size:12px;line-height:18px;background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary)}
-.dpm_warnBanner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label);font-size:12px;line-height:18px}
+.dpm_error{margin:0;padding:8px 12px;border-radius:8px;font-size:12.5px;line-height:18px;color:var(--dsw-alias-state-error-primary);background:var(--dsw-alias-state-error-tertiary, rgba(239,68,68,0.08));overflow-wrap:anywhere}
+.dpm_notice{margin:0;padding:8px 12px;border-radius:8px;font-size:12.5px;line-height:18px;background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary)}
+.dpm_warnBanner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:8px;background:var(--dsw-alias-state-warn-tertiary);color:var(--dsw-alias-state-warn-label);font-size:12px;line-height:18px}
 .dpm_list{display:grid;gap:8px;min-width:0}
-.dpm_item{display:grid;gap:6px;width:100%;text-align:left;padding:12px 14px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer;min-width:0;box-sizing:border-box}
-.dpm_item:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l4)}
+.dpm_item{display:grid;gap:6px;width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer;min-width:0;box-sizing:border-box;transition:background-color 0.15s ease,border-color 0.15s ease}
+.dpm_item:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l3)}
 .dpm_item:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px}
-.dpm_itemTop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
-.dpm_itemTitle{font-size:14px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
-.dpm_itemSummary{font-size:13px;line-height:19px;color:var(--dsw-alias-label-secondary);margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.dpm_meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);min-width:0}
-.dpm_mono{font-family:var(--dsw-font-mono, monospace);font-size:11px;overflow-wrap:anywhere}
-.dpm_detailBox{display:grid;gap:12px;padding:14px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);min-width:0}
+.dpm_itemTop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;flex-wrap:wrap}
+.dpm_itemTitle{font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.dpm_itemSummary{font-size:12.5px;line-height:19px;color:var(--dsw-alias-label-secondary);margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dpm_meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);min-width:0;font-variant-numeric:tabular-nums}
+.dpm_mono{font-family:var(--dsw-font-mono, monospace);font-size:11.5px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
+.dpm_detailBox{display:grid;gap:8px;padding:12px 14px;border-radius:10px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);min-width:0}
 .dpm_detailBody{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:21px;color:var(--dsw-alias-label-primary)}
-.dpm_sourceRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-module-platform);min-width:0}
-.dpm_empty{margin:0;padding:20px 12px;text-align:center;font-size:13px;color:var(--dsw-alias-label-tertiary);border-radius:12px;border:0.5px dashed var(--dsw-alias-border-l3)}
+.dpm_sourceRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);border:0.5px solid var(--dsw-alias-border-l2);min-width:0}
+.dpm_empty{margin:0;padding:24px 16px;text-align:center;font-size:13px;line-height:20px;color:var(--dsw-alias-label-tertiary);border-radius:10px;border:0.5px dashed var(--dsw-alias-border-l3)}
 .dpm_pickerBtn{max-width:clamp(80px, 16vw, 168px);padding:0 10px;border-radius:18px}
-.dpm_select{box-sizing:border-box;height:36px;padding:0 10px;border-radius:8px;border:0.5px solid var(--dsw-alias-border-l4);background:var(--dsw-specific-input-major, var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none}
+.dpm_select{box-sizing:border-box;height:32px;padding:0 10px;border-radius:8px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-specific-input-major, var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;outline:none;transition:border-color 0.15s ease}
+.dpm_select:focus{border-color:var(--dsw-alias-state-business-primary)}
 .dpm_studioOverlay{position:absolute;z-index:30;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base, #121316);border:0.5px solid var(--dsw-alias-border-l3);border-radius:10px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.35)}
 .dpm_studioInline{box-sizing:border-box;width:100%;height:100%;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base, transparent);overflow:hidden}
-.dpm_studio{box-sizing:border-box;width:100%;height:100%;min-height:0;display:grid;grid-template-columns:252px minmax(0,1fr);color:var(--dsw-alias-label-primary);container-type:inline-size;container-name:twin-studio}
-.dpm_studioSide{box-sizing:border-box;display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;padding:16px 14px;border-right:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base, transparent);overflow:auto}
-.dpm_studioBrand{display:grid;gap:6px}
-.dpm_studioTitle{margin:0;font-size:18px;line-height:1.3;font-weight:600;display:flex;align-items:center;gap:8px}
-.dpm_studioRoster{display:grid;gap:6px;align-content:start;flex:1 1 auto;min-height:0;overflow:auto}
-.dpm_studioPerson{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-radius:10px;border:0.5px solid transparent;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer;text-align:left;width:100%;box-sizing:border-box}
-.dpm_studioPerson:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.dpm_studioPerson[aria-pressed=true]{background:var(--dsw-alias-bg-layer-3);border-color:var(--dsw-alias-state-business-primary)}
+.dpm_studio{box-sizing:border-box;width:100%;height:100%;min-height:0;display:grid;grid-template-columns:244px minmax(0,1fr);color:var(--dsw-alias-label-primary);container-type:inline-size;container-name:twin-studio}
+.dpm_studioSide{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;padding:14px 12px;border-right:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base, transparent);overflow:auto}
+.dpm_studioBrand{display:grid;gap:10px}
+.dpm_studioTitleRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dpm_studioTitle{margin:0;font-size:15px;line-height:22px;font-weight:600;display:flex;align-items:center;gap:8px;letter-spacing:-0.01em}
+.dpm_studioRoster{display:grid;gap:2px;align-content:start;flex:1 1 auto;min-height:0;overflow:auto}
+.dpm_studioPerson{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-radius:8px;border:0.5px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer;text-align:left;width:100%;box-sizing:border-box;transition:background-color 0.15s ease,color 0.15s ease}
+.dpm_studioPerson:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dpm_studioPerson[aria-pressed=true]{background:var(--dsw-alias-bg-layer-3);border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}
+.dpm_studioPerson:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:-1px}
+.dpm_studioPerson .dpm_personRemove{opacity:0;transition:opacity 0.15s ease}
+.dpm_studioPerson:hover .dpm_personRemove,.dpm_studioPerson:focus-within .dpm_personRemove{opacity:0.75}
+.dpm_studioPerson .dpm_personRemove:hover{opacity:1}
 .dpm_studioPersonMain{display:grid;gap:2px;min-width:0;flex:1}
-.dpm_studioPersonName{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dpm_studioPersonMeta{font-size:11px;color:var(--dsw-alias-label-tertiary)}
-.dpm_studioMain{box-sizing:border-box;display:flex;flex-direction:column;height:100%;min-width:0;min-height:0;overflow:hidden}
-.dpm_studioTop{position:relative;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px;border-bottom:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base, transparent);flex-shrink:0}
+.dpm_studioPersonName{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
+.dpm_studioPersonMeta{font-size:11.5px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.dpm_studioMain{box-sizing:border-box;display:flex;flex-direction:column;height:100%;min-width:0;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base, transparent)}
+.dpm_studioTop{position:relative;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:10px 20px;border-bottom:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base, transparent);flex-shrink:0}
 .dpm_studioTopLeft{display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
-.dpm_studioBody{flex:1 1 auto;min-height:0;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.dpm_studioTopName{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap}
+.dpm_studioTopSep{width:1px;height:14px;background:var(--dsw-alias-border-l3);flex-shrink:0}
+.dpm_studioBody{flex:1 1 auto;min-height:0;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:14px}
 .bh-bubble-reply{display:none!important}
-.dpm_chatPane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px}
-.dpm_chatLog{flex:1 1 auto;min-height:180px;display:flex;flex-direction:column;gap:14px;overflow:auto;padding:12px 6px 8px;background:var(--dsw-alias-bg-base, transparent)}
+.dpm_chatPane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px;width:100%;max-width:820px;margin:0 auto}
+.dpm_chatSubbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 2px}
+.dpm_chatLog{flex:1 1 auto;min-height:180px;display:flex;flex-direction:column;gap:18px;overflow:auto;padding:12px 4px 10px;background:var(--dsw-alias-bg-base, transparent)}
 .dpm_chatComposer{flex-shrink:0;padding-top:4px}
-.dpm_composerBar{display:flex;align-items:flex-end;gap:10px;padding:8px 10px 8px 16px;border-radius:24px;border:1px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);transition:border-color 0.15s ease}
+.dpm_composerBar{display:flex;align-items:flex-end;gap:10px;padding:10px 12px 10px 16px;border-radius:20px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);transition:border-color 0.15s ease}
 .dpm_composerBar:focus-within{border-color:var(--dsw-alias-border-l4)}
-.dpm_composerInput{flex:1 1 auto;min-width:0;min-height:24px;max-height:140px;padding:4px 0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:22px;resize:none;outline:none}
+.dpm_composerInput{flex:1 1 auto;min-width:0;min-height:24px;max-height:140px;padding:4px 0;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:14px;line-height:22px;resize:none;outline:none}
 .dpm_composerInput::placeholder{color:var(--dsw-alias-label-tertiary)}
-.dpm_sendCircle{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:999px;background:var(--dsw-alias-state-business-primary,#4b83f2);color:#fff;font-size:15px;font-weight:600;line-height:1;cursor:pointer;transition:opacity 0.15s ease,transform 0.1s ease}
-.dpm_sendCircle:hover:not(:disabled){opacity:0.9}
-.dpm_sendCircle:disabled{opacity:0.35;cursor:not-allowed;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary)}
+.dpm_sendCircle{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:999px;background:var(--dsw-alias-state-business-primary,#4b83f2);color:#fff;font-size:15px;font-weight:600;line-height:1;cursor:pointer;transition:opacity 0.15s ease}
+.dpm_sendCircle:hover:not(:disabled){opacity:0.88}
+.dpm_sendCircle:disabled{opacity:0.32;cursor:not-allowed;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary)}
 .dpm_sendCircleStop{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);border:0.5px solid var(--dsw-alias-border-l4)}
-.dpm_msgRow{display:flex;align-items:flex-start;gap:10px;max-width:86%;align-self:flex-start}
-.dpm_avatar{flex-shrink:0;width:28px;height:28px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-secondary);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;margin-top:18px;user-select:none}
-.dpm_msgBody{display:flex;flex-direction:column;gap:4px;min-width:0}
-.dpm_msgAuthor{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary);padding-left:2px}
+.dpm_msgRow{display:flex;align-items:flex-start;gap:10px;max-width:92%;align-self:flex-start}
+.dpm_avatar{flex-shrink:0;width:26px;height:26px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l3);color:var(--dsw-alias-label-secondary);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;margin-top:2px;user-select:none}
+.dpm_msgBody{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.dpm_msgAuthor{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--dsw-alias-label-secondary)}
 .dpm_memSplit{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
 @container twin-studio (max-width:740px){
   .dpm_studio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-  .dpm_studioSide{height:auto;max-height:170px;border-right:0;border-bottom:0.5px solid var(--dsw-alias-border-l2)}
+  .dpm_studioSide{height:auto;max-height:176px;border-right:0;border-bottom:0.5px solid var(--dsw-alias-border-l2)}
   .dpm_memSplit{grid-template-columns:minmax(0,1fr)}
 }
-.dpm_tabs{display:flex;gap:4px;flex-wrap:wrap}
-.dpm_tabBtn{padding:6px 12px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
-.dpm_tabBtn:hover,.dpm_tabBtn[aria-selected=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dpm_bubbleUser{align-self:flex-end;max-width:78%;padding:9px 14px;border-radius:16px 16px 4px 16px;background:var(--dsw-alias-state-business-primary,#4b83f2);color:#fff;white-space:pre-wrap;font-size:13px;line-height:20px}
-.dpm_bubbleTwin{align-self:flex-start;max-width:100%;display:grid;gap:8px;padding:10px 14px;border-radius:4px 16px 16px 16px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);white-space:pre-wrap;font-size:13px;line-height:21px}
-.dpm_recallChips{display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:0.5px dashed var(--dsw-alias-border-l2);font-size:11px;color:var(--dsw-alias-label-tertiary)}
-.dpm_recallChip{padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-module-platform)}
-.dpm_scoreGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
-.dpm_scoreBox{padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:0.5px solid var(--dsw-alias-border-l3);display:grid;gap:2px}
-.dpm_sideSwitch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:10px;background:var(--dsw-alias-bg-module-platform)}
-.dpm_sideSwitchBtn{padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
+.dpm_tabs{display:flex;gap:2px;flex-wrap:wrap}
+.dpm_tabBtn{padding:5px 10px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:background-color 0.15s ease,color 0.15s ease}
+.dpm_tabBtn:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dpm_tabBtn[aria-selected=true]{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+.dpm_bubbleUser{align-self:flex-end;max-width:76%;padding:10px 14px;border-radius:16px 16px 4px 16px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);white-space:pre-wrap;font-size:14px;line-height:22px}
+.dpm_bubbleTwin{align-self:flex-start;max-width:100%;display:grid;gap:8px;padding:2px 0;white-space:pre-wrap;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
+.dpm_bubbleGroupTwin{padding:10px 14px;border-radius:4px 14px 14px 14px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}
+.dpm_recallChips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding-top:8px;border-top:0.5px solid var(--dsw-alias-border-l2);font-size:11.5px;color:var(--dsw-alias-label-tertiary)}
+.dpm_recallChip{padding:2px 8px;border-radius:6px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
+.dpm_scoreGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.dpm_scoreBox{padding:10px 12px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);border:0.5px solid var(--dsw-alias-border-l2);display:grid;gap:2px}
+.dpm_sideSwitch{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l2)}
+.dpm_sideSwitchBtn{padding:5px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:500;cursor:pointer;transition:background-color 0.15s ease,color 0.15s ease}
 .dpm_sideSwitchBtn[aria-pressed=true]{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
-.dpm_groupSystem{align-self:center;padding:4px 12px;border-radius:999px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
-.dpm_groupSummary{align-self:stretch;padding:12px 14px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);display:flex;flex-direction:column;gap:6px;white-space:pre-wrap;line-height:1.65;font-size:13px}
-.dpm_webRefLink{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:11px;text-decoration:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dpm_groupSystem{align-self:center;padding:4px 12px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.dpm_groupSummary{align-self:stretch;padding:14px 16px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);display:flex;flex-direction:column;gap:8px;white-space:pre-wrap;line-height:1.65;font-size:13.5px}
+.dpm_webRefLink{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:11.5px;text-decoration:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background-color 0.15s ease}
 .dpm_webRefLink:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dpm_groupSpeakerRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}
 .dpm_mentionBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.dpm_mentionChip{padding:3px 9px;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}
+.dpm_mentionChip{padding:3px 9px;border-radius:6px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer;transition:background-color 0.15s ease,color 0.15s ease}
 .dpm_mentionChip:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
-.dpm_memberGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:220px;overflow:auto;padding:8px;border-radius:10px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2)}
-.dpm_memberCheck{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;font-size:13px;cursor:pointer}
+.dpm_memberGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:220px;overflow:auto;padding:8px;border-radius:10px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1)}
+.dpm_memberCheck{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:6px;font-size:13px;cursor:pointer}
 .dpm_memberCheck:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dpm_helpWrap{position:relative;display:inline-flex;align-items:center}
-.dpm_helpBtn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l4);background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:600;line-height:1;cursor:pointer}
-.dpm_helpBtn:hover,.dpm_helpBtn[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-state-business-primary)}
-.dpm_helpPopover{display:none;position:absolute;top:calc(100% + 8px);right:0;z-index:50;width:312px;max-width:min(312px,calc(100vw - 32px));padding:12px 14px;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l4);background:var(--dsw-alias-bg-layer-3,#1f2128);color:var(--dsw-alias-label-primary);box-shadow:0 10px 28px rgba(0,0,0,0.35);font-size:12px;line-height:19px}
+.dpm_helpBtn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l3);background:transparent;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:12px;font-weight:500;line-height:1;cursor:pointer;transition:background-color 0.15s ease,color 0.15s ease}
+.dpm_helpBtn:hover,.dpm_helpBtn[aria-expanded=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dpm_helpPopover{display:none;position:absolute;top:calc(100% + 8px);right:0;z-index:50;width:308px;max-width:min(308px,calc(100vw - 32px));padding:12px 14px;border-radius:10px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-3,#1f2128);color:var(--dsw-alias-label-primary);box-shadow:0 8px 24px rgba(0,0,0,0.32);font-size:12px;line-height:19px}
 .dpm_helpWrap:hover .dpm_helpPopover,.dpm_helpWrap:focus-within .dpm_helpPopover,.dpm_helpPopover[data-open=true]{display:grid;gap:8px}
 .dpm_helpItem{display:grid;gap:2px}
 .dpm_helpTitle{font-weight:600;color:var(--dsw-alias-label-primary)}
 .dpm_helpDesc{color:var(--dsw-alias-label-secondary);margin:0}
-.dpm_tableWrap{width:100%;overflow-x:auto;border-radius:12px;border:0.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-2)}
-.dpm_table{width:100%;border-collapse:collapse;font-size:12px;line-height:19px;color:var(--dsw-alias-label-primary)}
-.dpm_table th,.dpm_table td{padding:9px 10px;border-bottom:0.5px solid var(--dsw-alias-border-l3);text-align:left;vertical-align:top}
-.dpm_table th{font-weight:500;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-module-platform);white-space:nowrap}
+.dpm_tableWrap{width:100%;overflow-x:auto;border-radius:10px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1)}
+.dpm_table{width:100%;border-collapse:collapse;font-size:12.5px;line-height:19px;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}
+.dpm_table th,.dpm_table td{padding:9px 10px;border-bottom:0.5px solid var(--dsw-alias-border-l2);text-align:left;vertical-align:top}
+.dpm_table th{font-weight:500;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2);white-space:nowrap}
 .dpm_table tr:last-child td{border-bottom:0}
 .dpm_table tbody tr:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .dpm_tableNum{text-align:center!important;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dpm_tableStrong{font-weight:600;color:var(--dsw-alias-label-primary)}
-.dpm_tableSub{display:block;font-size:11px;color:var(--dsw-alias-label-tertiary);margin-top:2px}
+.dpm_tableSub{display:block;font-size:11.5px;color:var(--dsw-alias-label-tertiary);margin-top:2px}
 `
     const styleId = 'dsh-persona-twin/styles'
     if (typeof document !== 'undefined') {
@@ -2109,35 +2123,34 @@ window.__ModuleLoader__.load({
       const studioContent = h('div', { className: 'dpm_studio' },
         h('aside', { className: 'dpm_studioSide' },
           h('div', { className: 'dpm_studioBrand' },
-            h('h1', { className: 'dpm_studioTitle' },
-              h(IconDigitalTwin, { size: 20 }),
-              h('span', null, '数字孪生'),
+            h('div', { className: 'dpm_studioTitleRow' },
+              h('h1', { className: 'dpm_studioTitle' },
+                h(IconDigitalTwin, { size: 18 }),
+                h('span', null, '数字孪生'),
+              ),
+              h(Button, {
+                size: 'sm', variant: 'ghost', disabled: busy,
+                onClick: () => (viewMode === 'twins' ? loadState(selectedId) : loadGroups(selectedGroupId)),
+              }, '刷新'),
             ),
-            h('p', { className: 'dpm_hint' }, '独立纯聊工作区 · 批量管理 · 孪生群聊'),
             h('div', { className: 'dpm_sideSwitch', role: 'group', 'aria-label': '视图切换' },
               h('button', {
                 type: 'button', className: 'dpm_sideSwitchBtn',
                 'aria-pressed': viewMode === 'twins',
                 onClick: () => setViewMode('twins'),
-              }, `单人孪生 (${twins.length})`),
+              }, `单人 (${twins.length})`),
               h('button', {
                 type: 'button', className: 'dpm_sideSwitchBtn',
                 'aria-pressed': viewMode === 'groups',
                 onClick: () => { setViewMode('groups'); void loadGroups(selectedGroupId) },
-              }, `孪生群聊 (${groups.length})`),
+              }, `群聊 (${groups.length})`),
             ),
             viewMode === 'twins'
-              ? h('div', { className: 'dpm_actions' },
-                h(Button, { size: 'sm', variant: 'primary', onClick: () => setMountOpen(true), disabled: busy }, '挂载 / 批量 / 新建'),
-                h(Button, { size: 'sm', variant: 'outline', onClick: () => loadState(selectedId), disabled: busy }, '刷新'),
-              )
-              : h('div', { className: 'dpm_actions' },
-                h(Button, { size: 'sm', variant: 'primary', onClick: openCreateGroupModal, disabled: busy || !twins.length }, '新建群聊'),
-                h(Button, { size: 'sm', variant: 'outline', onClick: () => loadGroups(selectedGroupId), disabled: busy }, '刷新'),
-              ),
+              ? h(Button, { size: 'sm', variant: 'outline', onClick: () => setMountOpen(true), disabled: busy }, '+ 挂载或新建人格')
+              : h(Button, { size: 'sm', variant: 'outline', onClick: openCreateGroupModal, disabled: busy || !twins.length }, '+ 新建孪生群聊'),
             viewMode === 'twins' && twins.length > 0 && h(Input, {
               value: twinSearch,
-              placeholder: '筛选人格名称或 ID…',
+              placeholder: '搜索人格…',
               onChange: v => setTwinSearch(typeof v === 'string' ? v : v.target.value),
             }),
           ),
@@ -2153,18 +2166,20 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'dpm_studioPersonName' }, item.displayName),
                 h('span', { className: 'dpm_studioPersonMeta' }, `v${item.revision} · ${item.ragEnabled === false ? '无 RAG' : '混合 RAG'}${item.twoStepGeneration ? ' · 两步' : ''}`),
               ),
-              h(Button, {
-                size: 'sm', variant: 'ghost', disabled: busy, title: '移除挂载（不删除本地文件）',
-                onClick: async e => {
-                  e.stopPropagation()
-                  setBusy(true)
-                  try {
-                    await call('/twin/unregister', { id: item.id })
-                    setNotice(`已移除挂载「${item.displayName}」（本地文件保留未删）`)
-                    await loadState(selectedId === item.id ? '' : selectedId)
-                  } catch (err) { setError(err.message) } finally { setBusy(false) }
-                },
-              }, '×'))),
+              h('span', { className: 'dpm_personRemove' },
+                h(Button, {
+                  size: 'sm', variant: 'ghost', disabled: busy, title: '移除挂载（不删除本地文件）',
+                  onClick: async e => {
+                    e.stopPropagation()
+                    setBusy(true)
+                    try {
+                      await call('/twin/unregister', { id: item.id })
+                      setNotice(`已移除挂载「${item.displayName}」（本地文件保留未删）`)
+                      await loadState(selectedId === item.id ? '' : selectedId)
+                    } catch (err) { setError(err.message) } finally { setBusy(false) }
+                  },
+                }, '×'),
+              ))),
               !visibleTwins.length && h('p', { className: 'dpm_empty' }, twins.length ? '没有匹配的人格' : '尚未挂载任何个人数字孪生目录'),
             )
             : h('nav', { className: 'dpm_studioRoster', 'aria-label': '孪生群聊列表' },
@@ -2178,18 +2193,20 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'dpm_studioPersonName' }, item.name),
                 h('span', { className: 'dpm_studioPersonMeta' }, `${item.members?.length || 0} 人 · ${item.settings?.mode === 'discuss' ? `讨论 ${item.settings?.rounds || 2} 轮` : '@点名/主持'}${item.settings?.independentFirst ? ' · 先独立表态' : ''}`),
               ),
-              h(Button, {
-                size: 'sm', variant: 'ghost', disabled: busy, title: '删除群聊',
-                onClick: async e => {
-                  e.stopPropagation()
-                  setBusy(true)
-                  try {
-                    await call('/twin/group/delete', { id: item.id })
-                    setNotice(`已删除群聊「${item.name}」`)
-                    await loadGroups(selectedGroupId === item.id ? '' : selectedGroupId)
-                  } catch (err) { setError(err.message) } finally { setBusy(false) }
-                },
-              }, '×'))),
+              h('span', { className: 'dpm_personRemove' },
+                h(Button, {
+                  size: 'sm', variant: 'ghost', disabled: busy, title: '删除群聊',
+                  onClick: async e => {
+                    e.stopPropagation()
+                    setBusy(true)
+                    try {
+                      await call('/twin/group/delete', { id: item.id })
+                      setNotice(`已删除群聊「${item.name}」`)
+                      await loadGroups(selectedGroupId === item.id ? '' : selectedGroupId)
+                    } catch (err) { setError(err.message) } finally { setBusy(false) }
+                  },
+                }, '×'),
+              ))),
               !groups.length && h('p', { className: 'dpm_empty' }, twins.length ? '点击上方「新建群聊」，把已挂载的数字孪生拉进同一个群讨论。' : '先挂载至少一个数字孪生，再建群聊。'),
             ),
         ),
@@ -2197,8 +2214,9 @@ window.__ModuleLoader__.load({
           ? h('main', { className: 'dpm_studioMain' },
             h('header', { className: 'dpm_studioTop' },
               h('div', { className: 'dpm_studioTopLeft' },
-                activeGroup && h('strong', { style: { fontSize: 15 } }, activeGroup.name),
-                activeGroup && h(Tag, null, `${activeGroupMembers.length} 位成员`),
+                activeGroup && h('span', { className: 'dpm_studioTopName' }, activeGroup.name),
+                activeGroup && h('span', { className: 'dpm_hint' }, `${activeGroupMembers.length} 位成员`),
+                activeGroup && h('span', { className: 'dpm_studioTopSep', 'aria-hidden': 'true' }),
                 activeGroup && h('select', {
                   className: 'dpm_select',
                   'aria-label': '群聊发言模式',
@@ -2230,9 +2248,9 @@ window.__ModuleLoader__.load({
                   onChange: e => void handleUpdateGroupSettings({ maxResponders: Number(e.target.value) }),
                 }, ...[1, 2, 3, 4, 5].map(n => h('option', { key: n, value: String(n) }, `最多 ${n} 人答`))),
               ),
-              h('div', { className: 'dpm_actions' },
+              h('div', { className: 'dpm_toggleGroup' },
                 activeGroup && h(React.Fragment, null,
-                  activeGroup.settings?.mode === 'discuss' && h(React.Fragment, null,
+                  activeGroup.settings?.mode === 'discuss' && h('span', { className: 'dpm_toggleItem' },
                     h('span', { className: 'dpm_label' }, '智能选人'),
                     h(Switch, {
                       checked: Boolean(activeGroup.settings?.smartPick),
@@ -2246,24 +2264,26 @@ window.__ModuleLoader__.load({
                       },
                     }),
                   ),
-                  h('span', { className: 'dpm_label' }, '先独立表态'),
-                  h(Switch, {
-                    checked: Boolean(activeGroup.settings?.independentFirst),
-                    label: '首轮盲测独立表态，防止跟着前一个人说',
-                    disabled: busy || groupRunning,
-                    onChange: checked => void handleUpdateGroupSettings({ independentFirst: Boolean(checked) }),
-                  }),
+                  h('span', { className: 'dpm_toggleItem' },
+                    h('span', { className: 'dpm_label' }, '先独立表态'),
+                    h(Switch, {
+                      checked: Boolean(activeGroup.settings?.independentFirst),
+                      label: '首轮盲测独立表态，防止跟着前一个人说',
+                      disabled: busy || groupRunning,
+                      onChange: checked => void handleUpdateGroupSettings({ independentFirst: Boolean(checked) }),
+                    }),
+                  ),
                   h(Button, { size: 'sm', variant: 'outline', disabled: busy || groupRunning, onClick: () => openEditGroupModal(activeGroup) }, '成员与设置'),
-                  h(Button, { size: 'sm', variant: 'outline', disabled: busy || groupRunning || !(activeGroup.messages || []).some(m => m.role === 'twin' && !m.error), onClick: handleSummarizeGroup }, '生成讨论纪要'),
-                  h(Button, { size: 'sm', variant: 'outline', disabled: busy || groupRunning, onClick: handleClearGroupMessages }, '清空记录'),
+                  h(Button, { size: 'sm', variant: 'outline', disabled: busy || groupRunning || !(activeGroup.messages || []).some(m => m.role === 'twin' && !m.error), onClick: handleSummarizeGroup }, '讨论纪要'),
+                  h(Button, { size: 'sm', variant: 'ghost', disabled: busy || groupRunning, onClick: handleClearGroupMessages }, '清空'),
                 ),
                 dockPanels && panelId && h(Button, {
-                  size: 'sm', variant: 'outline',
+                  size: 'sm', variant: 'ghost',
                   onClick: () => {
                     dockPanels.close(panelId)
                     dockPanels.open('bh:channels')
                   },
-                }, '返回 Bot 对话'),
+                }, '返回 Bot'),
               ),
             ),
             h('div', { className: 'dpm_studioBody' },
@@ -2314,7 +2334,7 @@ window.__ModuleLoader__.load({
                           h('span', null, speakerLabel),
                           phaseTag && h(Tag, null, phaseTag),
                         ),
-                        h('div', { className: 'dpm_bubbleTwin' },
+                        h('div', { className: 'dpm_bubbleTwin dpm_bubbleGroupTwin' },
                           msg.error
                             ? h('p', { className: 'dpm_error' }, `发言失败：${msg.error}`)
                             : h('div', null, renderInlineMarkdown(msg.text)),
@@ -2379,7 +2399,8 @@ window.__ModuleLoader__.load({
           : h('main', { className: 'dpm_studioMain' },
           h('header', { className: 'dpm_studioTop' },
             h('div', { className: 'dpm_studioTopLeft' },
-              detail && h('strong', { style: { fontSize: 15 } }, detail.meta.displayName),
+              detail && h('span', { className: 'dpm_studioTopName' }, detail.meta.displayName),
+              detail && h('span', { className: 'dpm_studioTopSep', 'aria-hidden': 'true' }),
               detail && h('div', { className: 'dpm_tabs', role: 'tablist' },
                 ...allTabs.map(item => h('button', {
                   key: item.id, type: 'button', role: 'tab', className: 'dpm_tabBtn',
@@ -2388,10 +2409,9 @@ window.__ModuleLoader__.load({
                 }, item.label)),
               ),
             ),
-            h('div', { className: 'dpm_actions' },
-              detail && h(React.Fragment, null,
-                h(Tag, null, detail.meta?.autoTranslate !== false ? `翻译 → ${String(detail.personaLanguage || '母语').toUpperCase()}` : '不翻译'),
-                h('span', { className: 'dpm_label' }, '自动翻译'),
+            h('div', { className: 'dpm_toggleGroup' },
+              detail && h('span', { className: 'dpm_toggleItem' },
+                h('span', { className: 'dpm_label' }, detail.personaLanguage ? `翻译 (${String(detail.personaLanguage).toUpperCase()})` : '自动翻译'),
                 h(Switch, {
                   checked: detail.meta?.autoTranslate !== false,
                   label: '开启自动翻译为角色母语',
@@ -2399,36 +2419,42 @@ window.__ModuleLoader__.load({
                   onChange: handleToggleTranslate,
                 }),
               ),
-              detail && h(Tag, null, detail.meta?.ragEnabled !== false ? 'RAG 已开' : 'RAG 已关'),
-              detail && h('span', { className: 'dpm_label' }, '情景记忆 RAG'),
-              detail && h(Switch, {
-                checked: detail.meta?.ragEnabled !== false,
-                label: '开启情景记忆 RAG',
-                disabled: busy,
-                onChange: handleToggleRag,
-              }),
-              detail && h(Tag, null, detail.meta?.twoStepGeneration ? '两步推演' : '单步直出'),
-              detail && h('span', { className: 'dpm_label' }, '两步推演'),
-              detail && h(Switch, {
-                checked: Boolean(detail.meta?.twoStepGeneration),
-                label: '开启两步推演（先 D/E 算立场再转 S 口语）',
-                disabled: busy,
-                onChange: handleToggleTwoStep,
-              }),
-              detail && h('span', { className: 'dpm_label' }, '联网查资料'),
-              detail && h(Switch, {
-                checked: Boolean(detail.meta?.webSearchEnabled),
-                label: '开启按需联网查客观资料（仅补事实，立场与口吻仍按 BDES）',
-                disabled: busy,
-                onChange: checked => handleToggleWebSearch(checked),
-              }),
-              detail?.meta?.webSearchEnabled && h('span', { className: 'dpm_label' }, '限医学文献'),
-              detail?.meta?.webSearchEnabled && h(Switch, {
-                checked: Boolean(detail.meta.medicalSearchEnabled),
-                label: '将联网资料限定为 PubMed 医学文献',
-                disabled: busy,
-                onChange: checked => handleToggleWebSearch(checked, true),
-              }),
+              detail && h('span', { className: 'dpm_toggleItem' },
+                h('span', { className: 'dpm_label' }, '情景记忆'),
+                h(Switch, {
+                  checked: detail.meta?.ragEnabled !== false,
+                  label: '开启情景记忆 RAG',
+                  disabled: busy,
+                  onChange: handleToggleRag,
+                }),
+              ),
+              detail && h('span', { className: 'dpm_toggleItem' },
+                h('span', { className: 'dpm_label' }, '两步推演'),
+                h(Switch, {
+                  checked: Boolean(detail.meta?.twoStepGeneration),
+                  label: '开启两步推演（先 D/E 算立场再转 S 口语）',
+                  disabled: busy,
+                  onChange: handleToggleTwoStep,
+                }),
+              ),
+              detail && h('span', { className: 'dpm_toggleItem' },
+                h('span', { className: 'dpm_label' }, '联网查资料'),
+                h(Switch, {
+                  checked: Boolean(detail.meta?.webSearchEnabled),
+                  label: '开启按需联网查客观资料（仅补事实，立场与口吻仍按 BDES）',
+                  disabled: busy,
+                  onChange: checked => handleToggleWebSearch(checked),
+                }),
+              ),
+              detail?.meta?.webSearchEnabled && h('span', { className: 'dpm_toggleItem' },
+                h('span', { className: 'dpm_label' }, '限医学文献'),
+                h(Switch, {
+                  checked: Boolean(detail.meta.medicalSearchEnabled),
+                  label: '将联网资料限定为 PubMed 医学文献',
+                  disabled: busy,
+                  onChange: checked => handleToggleWebSearch(checked, true),
+                }),
+              ),
               detail && h('div', { className: 'dpm_helpWrap', ref: toggleHelpRef },
                 h('button', {
                   type: 'button',
@@ -2447,7 +2473,7 @@ window.__ModuleLoader__.load({
                     h('p', { className: 'dpm_helpDesc' }, '把提问自动译成角色母语去思考和查记忆，再按本人语气译回你的语言；关闭后直接按原语言对话。'),
                   ),
                   h('div', { className: 'dpm_helpItem' },
-                    h('span', { className: 'dpm_helpTitle' }, '情景记忆 RAG'),
+                    h('span', { className: 'dpm_helpTitle' }, '情景记忆'),
                     h('p', { className: 'dpm_helpDesc' }, '按需检索过往经历、原话和时间线记忆，普通问题优先用常驻人设作答；关闭后仅靠核心认知（BDES）回答。'),
                   ),
                   h('div', { className: 'dpm_helpItem' },
@@ -2461,12 +2487,12 @@ window.__ModuleLoader__.load({
                 ),
               ),
               dockPanels && panelId && h(Button, {
-                size: 'sm', variant: 'outline',
+                size: 'sm', variant: 'ghost',
                 onClick: () => {
                   dockPanels.close(panelId)
                   dockPanels.open('bh:channels')
                 },
-              }, '返回 Bot 对话'),
+              }, '返回 Bot'),
             ),
           ),
           h('div', { className: 'dpm_studioBody' },
@@ -2474,10 +2500,10 @@ window.__ModuleLoader__.load({
             notice && h('p', { className: 'dpm_notice' }, notice),
             detail ? h(React.Fragment, null,
               tab === 'chat' && h('div', { className: 'dpm_chatPane' },
-                h('div', { className: 'dpm_cardHeader' },
-                  h('span', { className: 'dpm_hint' }, `${detail.meta.displayName}（v${detail.meta.revision}）· 纯文本零工具对话 · 共 ${detail.totalCards ?? detail.cards?.length ?? 0} 张记忆卡片`),
+                h('div', { className: 'dpm_chatSubbar' },
+                  h('span', { className: 'dpm_hint' }, `v${detail.meta.revision}，已挂载 ${detail.totalCards ?? detail.cards?.length ?? 0} 张记忆卡片`),
                   h(Button, {
-                    size: 'sm', variant: 'outline', disabled: busy,
+                    size: 'sm', variant: 'ghost', disabled: busy,
                     onClick: async () => {
                       setBusy(true)
                       setError('')
@@ -2502,7 +2528,7 @@ window.__ModuleLoader__.load({
                       h('div', { className: 'dpm_avatar', title: detail.meta.displayName }, String(detail.meta.displayName || '?').trim().slice(0, 2)),
                       h('div', { className: 'dpm_msgBody' },
                         h('div', { className: 'dpm_msgAuthor' }, h('span', null, detail.meta.displayName)),
-                        h('div', { className: 'dpm_bubbleTwin' },
+                        h('div', { className: 'dpm_bubbleTwin dpm_bubbleGroupTwin' },
                           h('div', null, renderInlineMarkdown(turn.assistant)),
                           turn.assistantOriginal && h('div', { style: { fontSize: 12, opacity: 0.75, borderTop: '0.5px dashed var(--dsw-alias-border-l2)', paddingTop: 6 } }, `母语原声（${String(turn.personaLanguage || '原语').toUpperCase()}）：`, renderInlineMarkdown(turn.assistantOriginal)),
                           turn.ragEnabled === false
@@ -2627,7 +2653,7 @@ window.__ModuleLoader__.load({
               ),
               tab === 'calibrate' && h('div', { className: 'dpm_root', style: { maxWidth: '100%' } },
                 h('div', { className: 'dpm_card' },
-                  h('h2', { className: 'dpm_cardTitle' }, '① 上传测试集'),
+                  h('h2', { className: 'dpm_cardTitle' }, '上传测试集'),
                   h('div', { className: 'dpm_meta' },
                     h('span', null, `练习题：${detail.evalStats?.trainCount || 0} 题`),
                     h('span', null, `正式考题：${detail.evalStats?.holdoutCount || 0} 题`),
@@ -2661,7 +2687,7 @@ window.__ModuleLoader__.load({
                   }),
                 ),
                 h('div', { className: 'dpm_card' },
-                  h('h2', { className: 'dpm_cardTitle' }, '② 相似度测试（只测不改，看各方面有多像）'),
+                  h('h2', { className: 'dpm_cardTitle' }, '相似度测试'),
                   h('p', { className: 'dpm_hint' }, '只打分、不改任何人设规则。测完可点开每道题的得分和 AI 裁判评语。'),
                   h('div', { className: 'dpm_actions' },
                     h('span', { className: 'dpm_label' }, '只测性格和说话规则（不翻记忆库）'),
@@ -2678,7 +2704,7 @@ window.__ModuleLoader__.load({
                   ),
                 ),
                 h('div', { className: 'dpm_card' },
-                  h('h2', { className: 'dpm_cardTitle' }, '③ 自动打磨（根据错题改规则、洗掉 AI 味）'),
+                  h('h2', { className: 'dpm_cardTitle' }, '自动打磨'),
                   h('p', { className: 'dpm_hint' }, '先让 AI 做练习题挑刺，再自动微调性格和说话方式；只有通过正式考题把关后才会保存修改。'),
                   h('div', { className: 'dpm_actions' },
                     h(Button, {
