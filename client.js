@@ -2,7 +2,7 @@ window.__ModuleLoader__.load({
   id: 'dsh-persona-twin',
   factory(require) {
     const React = require('react')
-    const { createElement: h, useEffect, useId, useState } = React
+    const { createElement: h, useEffect, useId, useRef, useState } = React
     const ReactDOM = (() => { try { return require('react-dom') } catch { return null } })()
     const createPortal = ReactDOM?.createPortal
     const primitives = require('@deepseek-ai/dsh-client-ui-primitives')
@@ -2212,7 +2212,7 @@ window.__ModuleLoader__.load({
         ),
         viewMode === 'groups'
           ? h('main', { className: 'dpm_studioMain' },
-            h('header', { className: 'dpm_studioTop' },
+            (activeGroup || (dockPanels && panelId)) && h('header', { className: 'dpm_studioTop' },
               h('div', { className: 'dpm_studioTopLeft' },
                 activeGroup && h('span', { className: 'dpm_studioTopName' }, activeGroup.name),
                 activeGroup && h('span', { className: 'dpm_hint' }, `${activeGroupMembers.length} 位成员`),
@@ -2397,7 +2397,7 @@ window.__ModuleLoader__.load({
             ),
           )
           : h('main', { className: 'dpm_studioMain' },
-          h('header', { className: 'dpm_studioTop' },
+          (detail || (dockPanels && panelId)) && h('header', { className: 'dpm_studioTop' },
             h('div', { className: 'dpm_studioTopLeft' },
               detail && h('span', { className: 'dpm_studioTopName' }, detail.meta.displayName),
               detail && h('span', { className: 'dpm_studioTopSep', 'aria-hidden': 'true' }),
