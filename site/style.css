@@ -945,10 +945,51 @@ pre code {
   color: var(--ink-on-blue-muted);
 }
 
+/* Simulacra-style restrained scroll & load reveal (progressive enhancement) */
+html.has-reveal [data-reveal] {
+  opacity: 0;
+  transform: translateY(32px);
+  transition: opacity 0.6s var(--ease-out-expo), transform 0.6s var(--ease-out-expo);
+  will-change: opacity, transform;
+}
+
+html.has-reveal [data-reveal].is-revealed {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+html.has-reveal [data-reveal][data-reveal-delay="1"] {
+  transition-delay: 0.1s;
+}
+
+html.has-reveal [data-reveal][data-reveal-delay="2"] {
+  transition-delay: 0.18s;
+}
+
+@keyframes dshFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.is-swapping {
+  animation: dshFadeIn 0.28s var(--ease-out-expo) both;
+}
+
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  html.has-reveal [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
   }
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

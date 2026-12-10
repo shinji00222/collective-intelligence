@@ -55,7 +55,7 @@
     <!-- Hero: Clean Editorial Header + Real Product Demo -->
     <section class="hero">
       <div class="container">
-        <div class="hero-header">
+        <div class="hero-header" data-reveal>
           <h1 data-i18n="hero.title">让 AI 按真实逻辑思考、记忆与协作</h1>
           <p class="hero-lead" data-i18n="hero.lead">
             运行在 DeepSeek Harness 里的开源数字孪生与本地记忆插件。把一个人的决策准则、历史原话与工作记忆存成纯本地 Markdown，既能单人高保真对话，也能拉进群聊先盲测表态再展开讨论。
@@ -67,7 +67,7 @@
           </div>
         </div>
 
-        <div class="hero-stage">
+        <div class="hero-stage" data-reveal data-reveal-delay="1">
           <div class="stage-bar">
             <div class="segmented" role="tablist" aria-label="实机界面切换">
               <button class="seg-btn is-active" type="button" role="tab" aria-selected="true" data-hero-demo="chat" data-i18n="hero.demoChat">单人对话与溯源</button>
@@ -93,7 +93,7 @@
     <!-- Cobalt Band: Interactive Scenarios (Listen Twins Signature) -->
     <section class="section-cobalt" id="scenarios">
       <div class="container">
-        <div class="cobalt-head">
+        <div class="cobalt-head" data-reveal>
           <h2 data-i18n="scen.heading">同一套本地引擎，覆盖四类真实工作流</h2>
           <p data-i18n="scen.sub">点击下方场景，查看提问、回答与底层依据。</p>
         </div>
@@ -105,7 +105,7 @@
           <button class="scenario-tab" type="button" role="tab" aria-selected="false" data-scenario="medical" data-i18n="scen.t4">医学文献循证</button>
         </div>
 
-        <div class="scenario-sheet">
+        <div class="scenario-sheet" data-reveal data-reveal-delay="1">
           <p class="scenario-prompt" id="scen-query">
             “如果把核心存储从本地文件迁移到托管云数据库，按你一贯的架构红线会怎么拍板？”
           </p>
@@ -123,14 +123,14 @@
     <!-- Core Architecture: 3 Clean Editorial Rows with Real Artifacts -->
     <section class="section" id="architecture">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head" data-reveal>
           <h2 data-i18n="arch.heading">把黑盒拆开，每一层都可读可验</h2>
           <p data-i18n="arch.sub">不靠玄学提示词硬凑“像本人”，而是把核心决策、情景原话、盲测校准和群体讨论拆成清晰的本地文件与可复现流程。</p>
         </div>
 
         <div class="feature-rows">
           <!-- Row 1: Local Markdown & BDES -->
-          <div class="feature-row">
+          <div class="feature-row" data-reveal>
             <div class="feature-copy">
               <h3 data-i18n="arch.r1.title">决策内核与记忆都写在本地 Markdown 里</h3>
               <p data-i18n="arch.r1.desc">
@@ -167,7 +167,7 @@
           </div>
 
           <!-- Row 2: Calibration & Holdout Gate (Real Screenshot) -->
-          <div class="feature-row is-flipped">
+          <div class="feature-row is-flipped" data-reveal>
             <div class="feature-copy">
               <h3 data-i18n="arch.r2.title">靠盲测门禁打磨，不靠手感改词</h3>
               <p data-i18n="arch.r2.desc">
@@ -193,7 +193,7 @@
           </div>
 
           <!-- Row 3: Blind-First Twin Groups & Bot Mode (Real Screenshot) -->
-          <div class="feature-row">
+          <div class="feature-row" data-reveal>
             <div class="feature-copy">
               <h3 data-i18n="arch.r3.title">从单人对话，延伸到多角色群聊协作</h3>
               <p data-i18n="arch.r3.desc">
@@ -224,7 +224,7 @@
     <!-- Verified Screenshots Gallery (All 9 Real Captures) -->
     <section class="section section-bordered" id="showcase">
       <div class="container">
-        <div class="gallery-top">
+        <div class="gallery-top" data-reveal>
           <div class="section-head">
             <h2 data-i18n="showcase.heading">全部 9 个实机界面</h2>
             <p data-i18n="showcase.sub">采集自隔离运行的 DSH 0.2.2-rc.3，示例人物均为虚构。</p>
@@ -235,7 +235,7 @@
           </div>
         </div>
 
-        <div class="gallery-shell">
+        <div class="gallery-shell" data-reveal data-reveal-delay="1">
           <div class="gallery-nav" role="tablist" aria-label="界面场景切换">
             <button class="tab-btn is-active" role="tab" aria-selected="true" data-group="twin" data-scene="twinBdes">
               <strong data-i18n="scene.twinBdes.tab">纯对话与 BDES 独立决策</strong>
@@ -300,12 +300,12 @@
     <!-- Cobalt Comparison Table -->
     <section class="section-cobalt" id="compare">
       <div class="container">
-        <div class="cobalt-head">
+        <div class="cobalt-head" data-reveal>
           <h2 data-i18n="cmp.heading">相比普通 Prompt 与云端黑盒记忆</h2>
           <p data-i18n="cmp.sub">把可控性、可验证性和数据归属留在本地。</p>
         </div>
 
-        <div class="compare-wrap">
+        <div class="compare-wrap" data-reveal data-reveal-delay="1">
           <table class="compare-table">
             <thead>
               <tr>
@@ -354,7 +354,7 @@
 
     <!-- Install -->
     <section class="section" id="install">
-      <div class="container-reading">
+      <div class="container-reading" data-reveal>
         <div class="section-head">
           <h2 data-i18n="inst.heading">3 分钟装进 DeepSeek Harness</h2>
           <p data-i18n-html="inst.sub">需要 DeepSeek Harness 0.2.x（桌面版或 Web 宿主）与 Node.js ≥ 22.13（支持 <code>node:sqlite</code>）。</p>
@@ -404,7 +404,7 @@ npm run pack:tobs   # 可用 TOBS_DIST=&lt;目录&gt; 指定桌面产物位置</
 
     <!-- FAQ -->
     <section class="section section-bordered" id="faq">
-      <div class="container-reading">
+      <div class="container-reading" data-reveal>
         <div class="section-head">
           <h2 data-i18n="faq.heading">常见问题</h2>
         </div>

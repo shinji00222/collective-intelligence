@@ -603,12 +603,20 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
   const langBtns = document.querySelectorAll('.lang-btn');
   const bundleCmdEl = document.getElementById('bundle-cmd');
 
-  function renderHeroDemo(key) {
+  function pulseSwap(el) {
+    if (!el) return;
+    el.classList.remove('is-swapping');
+    void el.offsetWidth;
+    el.classList.add('is-swapping');
+  }
+
+  function renderHeroDemo(key, animate = false) {
     const d = heroDemosByLang[currentLang][key];
     if (!d || !heroDemoImg) return;
     currentHeroDemo = key;
     heroDemoImg.src = d.src;
     heroDemoImg.alt = d.alt;
+    if (animate) pulseSwap(heroDemoImg);
     if (heroDemoCaption) heroDemoCaption.textContent = d.caption;
     heroDemoBtns.forEach((btn) => {
       const active = btn.dataset.heroDemo === key;
@@ -617,13 +625,14 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
     });
   }
 
-  function renderScenario(key) {
+  function renderScenario(key, animate = false) {
     const s = scenariosByLang[currentLang][key];
     if (!s || !scenQuery) return;
     currentScenario = key;
     scenQuery.textContent = s.query;
     scenAnswer.textContent = s.answer;
     scenSource.textContent = s.source;
+    if (animate) pulseSwap(scenQuery.parentElement);
     scenarioBtns.forEach((btn) => {
       const active = btn.dataset.scenario === key;
       btn.classList.toggle('is-active', active);
@@ -715,11 +724,11 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
   }
 
   heroDemoBtns.forEach((btn) => {
-    btn.addEventListener('click', () => renderHeroDemo(btn.dataset.heroDemo));
+    btn.addEventListener('click', () => renderHeroDemo(btn.dataset.heroDemo, true));
   });
 
   scenarioBtns.forEach((btn) => {
-    btn.addEventListener('click', () => renderScenario(btn.dataset.scenario));
+    btn.addEventListener('click', () => renderScenario(btn.dataset.scenario, true));
   });
 
   filterBtns.forEach((btn) => {
@@ -782,4 +791,32 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
   const initLang = urlLang === 'en' || urlLang === 'zh' ? urlLang : (savedLang === 'en' ? 'en' : 'zh');
   applyLang(initLang);
   applyFilter('twin');
+
+  // Simulacra-style restrained scroll reveal (progressive enhancement)
+  const revealNodes = document.querySelectorAll('[data-reveal]');
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (revealNodes.length && 'IntersectionObserver' in window && !reduceMotion) {
+    document.documentElement.classList.add('has-reveal');
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.14, rootMargin: '0px 0px -36px 0px' });
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        revealNodes.forEach((node) => {
+          const rect = node.getBoundingClientRect();
+          if (rect.top < window.innerHeight * 0.92) {
+            node.classList.add('is-revealed');
+          } else {
+            io.observe(node);
+          }
+        });
+      });
+    });
+  }
 })();
