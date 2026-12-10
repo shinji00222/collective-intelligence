@@ -19,7 +19,7 @@
 
 <br />
 
-<img src="docs/twin-demo.gif" width="840" alt="个人数字孪生工作台实机演示：纯 BDES 中英互译对话、混合 RAG 溯源、BDES 编辑回滚与 4 组消融" />
+<img src="docs/screenshots/twin-chat-bdes.png" width="840" alt="个人数字孪生工作台实机界面：两步推演、按需回忆与逐字原话溯源" />
 
 </div>
 

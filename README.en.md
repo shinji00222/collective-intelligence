@@ -19,7 +19,7 @@
 
 <br />
 
-<img src="docs/twin-demo.gif" width="840" alt="Digital Twin Studio demo: pure-BDES bilingual chat, hybrid RAG recall chips, BDES editor with snapshots, and 4-arm ablation" />
+<img src="docs/screenshots/twin-chat-bdes.png" width="840" alt="Digital Twin Studio live interface: two-stage reasoning, on-demand recall, and verbatim quote trace" />
 
 </div>
 

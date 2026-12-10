@@ -67,19 +67,21 @@
 
         <div class="hero-stage">
           <div class="stage-bar">
-            <div class="segmented" role="tablist" aria-label="实机演示切换">
-              <button class="seg-btn is-active" type="button" role="tab" aria-selected="true" data-hero-demo="twin" data-i18n="hero.demoTwin">数字孪生工作台</button>
-              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hero-demo="bot" data-i18n="hero.demoBot">Bot 记忆与群聊</button>
+            <div class="segmented" role="tablist" aria-label="实机界面切换">
+              <button class="seg-btn is-active" type="button" role="tab" aria-selected="true" data-hero-demo="chat" data-i18n="hero.demoChat">单人对话与溯源</button>
+              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hero-demo="editor" data-i18n="hero.demoEditor">人设与记忆</button>
+              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hero-demo="calib" data-i18n="hero.demoCalib">校准与 4 组消融</button>
+              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hero-demo="group" data-i18n="hero.demoGroup">多人格群聊</button>
             </div>
-            <span class="stage-caption" id="hero-demo-caption">隔离 DSH 0.2.2-rc.3 实机录制，展示 BDES 独立决策、RAG 原话溯源与 4 组消融</span>
+            <span class="stage-caption" id="hero-demo-caption">DSH 实机界面：两步推演、按需回忆与逐字原话溯源</span>
           </div>
           <div class="media-frame">
             <img
               id="hero-demo-img"
-              src="./media/twin-demo.gif"
-              alt="个人数字孪生工作台实机演示"
-              width="1024"
-              height="640"
+              src="./media/screenshots/twin-chat-bdes.png"
+              alt="个人数字孪生工作台单人对话与溯源实机界面"
+              width="1280"
+              height="800"
             />
           </div>
         </div>
@@ -284,7 +286,6 @@
             </div>
             <div class="gallery-meta">
               <h3 id="scene-title">纯对话与 BDES 独立决策</h3>
-              <button class="text-action" type="button" id="toggle-gif-btn">查看动图</button>
             </div>
             <p class="gallery-desc" id="scene-desc">
               数字孪生纯聊默认不暴露外部工具，守住知识边界；提问自动译为角色母语思考并保留原声，关闭 RAG 也能按常驻 BDES 独立决策。

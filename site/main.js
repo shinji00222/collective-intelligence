@@ -15,8 +15,10 @@
       'hero.primary': '安装插件',
       'hero.secondary': '查看源码',
       'hero.note': 'MIT 开源，全本地存储，无需 Git',
-      'hero.demoTwin': '数字孪生工作台',
-      'hero.demoBot': 'Bot 记忆与群聊',
+      'hero.demoChat': '单人对话与溯源',
+      'hero.demoEditor': '人设与记忆',
+      'hero.demoCalib': '校准与 4 组消融',
+      'hero.demoGroup': '多人格群聊',
 
       'scen.heading': '同一套本地引擎，覆盖四类真实工作流',
       'scen.sub': '点击下方场景，查看提问、回答与底层依据。',
@@ -154,8 +156,10 @@
       'hero.primary': 'Install Plugin',
       'hero.secondary': 'View Source',
       'hero.note': 'MIT licensed, 100% local, no Git required',
-      'hero.demoTwin': 'Digital Twin Workbench',
-      'hero.demoBot': 'Bot Memory & Groups',
+      'hero.demoChat': 'Chat & Trace',
+      'hero.demoEditor': 'BDES & Memory',
+      'hero.demoCalib': '4-Group Ablation',
+      'hero.demoGroup': 'Multi-Persona Group',
 
       'scen.heading': 'One local engine across four real workflows',
       'scen.sub': 'Select a workflow to inspect the prompt, response, and underlying evidence.',
@@ -282,27 +286,47 @@
 
   const heroDemosByLang = {
     zh: {
-      twin: {
-        caption: '隔离 DSH 0.2.2-rc.3 实机录制，展示 BDES 独立决策、RAG 原话溯源与 4 组消融',
-        src: './media/twin-demo.gif',
-        alt: '个人数字孪生工作台实机演示',
+      chat: {
+        caption: 'DSH 实机界面：两步推演、按需回忆与逐字原话溯源',
+        src: './media/screenshots/twin-chat-bdes.png',
+        alt: '个人数字孪生工作台单人对话与溯源实机界面',
       },
-      bot: {
-        caption: '隔离 DSH 0.2.2-rc.3 实机录制，展示私聊工作时间轴、多人格群聊与群聊抽屉',
-        src: './media/demo.gif',
-        alt: '群体智能 Bot 模式实机演示',
+      editor: {
+        caption: 'DSH 实机界面：在线编辑 BDES 四层核心、回滚历史版本与筛选情景卡片',
+        src: './media/screenshots/twin-bdes-editor.png',
+        alt: '核心 BDES 编辑与情景记忆卡片管理界面',
+      },
+      calib: {
+        caption: 'DSH 实机界面：离线盲测校准记录与同屏 4 组消融对照表',
+        src: './media/screenshots/twin-calibration.png',
+        alt: '离线校准记录与 4 组消融对比明细界面',
+      },
+      group: {
+        caption: 'DSH 实机界面：多角色按各自长期记忆分工接话协作',
+        src: './media/screenshots/group-chat.png',
+        alt: '多人格群聊协作实机界面',
       },
     },
     en: {
-      twin: {
-        caption: 'Recorded on isolated DSH 0.2.2-rc.3: BDES reasoning, RAG quote trace, and 4-group ablation',
-        src: './media/twin-demo.gif',
-        alt: 'Personal Digital Twin Workbench live demo',
+      chat: {
+        caption: 'Live DSH interface: two-stage reasoning, on-demand recall, and verbatim quote trace',
+        src: './media/screenshots/twin-chat-bdes.png',
+        alt: 'Digital Twin Workbench chat and evidence trace',
       },
-      bot: {
-        caption: 'Recorded on isolated DSH 0.2.2-rc.3: DM work timeline, multi-persona group chat, and group drawer',
-        src: './media/demo.gif',
-        alt: 'Collective Intelligence Bot mode live demo',
+      editor: {
+        caption: 'Live DSH interface: edit resident BDES layers, roll back snapshots, and filter episodic cards',
+        src: './media/screenshots/twin-bdes-editor.png',
+        alt: 'BDES editor and episodic memory cards UI',
+      },
+      calib: {
+        caption: 'Live DSH interface: holdout-gated calibration history and 4-group ablation table',
+        src: './media/screenshots/twin-calibration.png',
+        alt: 'Calibration history and 4-group ablation table',
+      },
+      group: {
+        caption: 'Live DSH interface: multi-persona group chat with independent memory per member',
+        src: './media/screenshots/group-chat.png',
+        alt: 'Multi-persona group chat UI',
       },
     },
   };
@@ -553,12 +577,11 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
   };
 
   let currentLang = 'zh';
-  let currentHeroDemo = 'twin';
+  let currentHeroDemo = 'chat';
   let currentScenario = 'twin';
   let currentFilter = 'twin';
   let currentScene = 'twinBdes';
   let currentFile = 'bde';
-  let showingGif = false;
 
   const heroDemoImg = document.getElementById('hero-demo-img');
   const heroDemoCaption = document.getElementById('hero-demo-caption');
@@ -574,7 +597,6 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
   const imgEl = document.getElementById('scene-image');
   const titleEl = document.getElementById('scene-title');
   const descEl = document.getElementById('scene-desc');
-  const gifBtn = document.getElementById('toggle-gif-btn');
 
   const memContentEl = document.getElementById('mem-content');
   const fileBtns = document.querySelectorAll('.file-btn');
@@ -634,12 +656,10 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
     const s = scenesByLang[currentLang][key];
     if (!s || !imgEl) return;
     currentScene = key;
-    showingGif = false;
     imgEl.src = s.src;
     imgEl.alt = s.alt;
     titleEl.textContent = s.title;
     descEl.textContent = s.desc;
-    if (gifBtn) gifBtn.textContent = i18n[currentLang].toggleToGif;
     tabBtns.forEach((btn) => {
       const active = btn.dataset.scene === key;
       btn.classList.toggle('is-active', active);
@@ -685,17 +705,7 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
     renderHeroDemo(currentHeroDemo);
     renderScenario(currentScenario);
     renderMemFile(currentFile);
-
-    if (showingGif) {
-      if (gifBtn) gifBtn.textContent = dict.toggleToShot;
-      const s = scenesByLang[currentLang][currentScene];
-      if (s) {
-        titleEl.textContent = s.title;
-        descEl.textContent = s.desc;
-      }
-    } else {
-      renderScene(currentScene);
-    }
+    renderScene(currentScene);
 
     try {
       localStorage.setItem('dsh-site-lang', lang);
@@ -719,20 +729,6 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
   tabBtns.forEach((btn) => {
     btn.addEventListener('click', () => renderScene(btn.dataset.scene));
   });
-
-  if (gifBtn) {
-    gifBtn.addEventListener('click', () => {
-      if (showingGif) {
-        renderScene(currentScene);
-      } else {
-        showingGif = true;
-        const isTwin = currentFilter === 'twin';
-        imgEl.src = isTwin ? './media/twin-demo.gif' : './media/demo.gif';
-        imgEl.alt = isTwin ? 'Digital Twin live demo' : 'Collective Intelligence Bot live demo';
-        gifBtn.textContent = i18n[currentLang].toggleToShot;
-      }
-    });
-  }
 
   fileBtns.forEach((btn) => {
     btn.addEventListener('click', () => renderMemFile(btn.dataset.file));
