@@ -57,6 +57,63 @@ window.__ModuleLoader__.load({
       return result
     }
 
+    async function callStream(path, data, { onStatus, onDelta } = {}) {
+      const url = typeof document !== 'undefined' && document.baseURI
+        ? new URL('./' + base + path, document.baseURI).toString()
+        : base + path
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'text/event-stream' },
+        body: JSON.stringify(data),
+      })
+      const contentType = String(response.headers?.get('content-type') || '').toLowerCase()
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => null)
+        const error = new Error(errBody?.error || `Request failed (${response.status})`)
+        error.status = response.status
+        throw error
+      }
+      if (!contentType.includes('text/event-stream') || !response.body?.getReader) {
+        return response.json()
+      }
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      let doneResult = null
+      let streamError = null
+      const flushChunk = rawEvent => {
+        const lines = rawEvent.split(/\r?\n/)
+        let eventName = 'message'
+        const dataLines = []
+        for (const line of lines) {
+          if (line.startsWith('event:')) eventName = line.slice(6).trim()
+          else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart())
+        }
+        if (!dataLines.length) return
+        let payload = null
+        try { payload = JSON.parse(dataLines.join('\n')) } catch { return }
+        if (eventName === 'status') onStatus?.(payload)
+        else if (eventName === 'delta' && payload?.text) onDelta?.(payload.text)
+        else if (eventName === 'done') doneResult = payload
+        else if (eventName === 'error') streamError = new Error(payload?.error || '生成失败')
+      }
+      while (true) {
+        const { done, value } = await reader.read()
+        if (value) buffer += decoder.decode(value, { stream: !done })
+        const parts = buffer.split(/\r?\n\r?\n/)
+        buffer = parts.pop() || ''
+        for (const part of parts) {
+          if (part.trim()) flushChunk(part)
+        }
+        if (done) {
+          if (buffer.trim()) flushChunk(buffer)
+          break
+        }
+      }
+      if (streamError) throw streamError
+      return doneResult
+    }
+
     const css = `
 .dpm_root{display:grid;gap:16px;width:100%;max-width:720px;color:var(--dsw-alias-label-primary);font-size:14px;line-height:22px}
 .dpm_workspace{box-sizing:border-box;width:100%;height:100%;overflow:auto;padding:clamp(20px,3.5vw,40px);color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base, transparent)}
@@ -1474,6 +1531,7 @@ window.__ModuleLoader__.load({
 
       // Chat state
       const [chatInput, setChatInput] = useState('')
+      const [pendingTurn, setPendingTurn] = useState(null)
       // BDE edit state
       const [bdeDraft, setBdeDraft] = useState('')
       const [embEndpoint, setEmbEndpoint] = useState('')
@@ -1688,7 +1746,7 @@ window.__ModuleLoader__.load({
             inFlight = false
           }
         }
-        const timer = setInterval(() => { void poll() }, 1200)
+        const timer = setInterval(() => { void poll() }, 450)
         return () => {
           alive = false
           clearInterval(timer)
@@ -1882,12 +1940,40 @@ window.__ModuleLoader__.load({
 
       async function handleSendChat() {
         if (!selectedId || detail?.id !== selectedId || !chatInput.trim() || busy) return
+        const message = chatInput.trim()
+        const twinId = selectedId
         setBusy(true); setError(''); setNotice('')
+        setChatInput('')
+        setPendingTurn({ twinId, user: message, text: '', status: '正在准备回复…' })
         try {
-          await call('/twin/chat', { id: selectedId, message: chatInput.trim() })
-          setChatInput('')
-          await loadDetail(selectedId)
+          let result = null
+          try {
+            result = await callStream('/twin/chat/stream', { id: twinId, message }, {
+              onStatus: info => {
+                if (!info?.message) return
+                setPendingTurn(prev => (prev && prev.twinId === twinId ? { ...prev, status: info.message } : prev))
+              },
+              onDelta: delta => {
+                setPendingTurn(prev => (prev && prev.twinId === twinId ? { ...prev, text: prev.text + delta, status: '' } : prev))
+              },
+            })
+          } catch (streamErr) {
+            if (streamErr?.status === 404 || streamErr?.status === 405) {
+              result = await call('/twin/chat', { id: twinId, message })
+            } else {
+              throw streamErr
+            }
+          }
+          if (result?.turn) {
+            setDetail(prev => (prev && prev.id === twinId
+              ? { ...prev, chatHistory: [...(prev.chatHistory || []), result.turn] }
+              : prev))
+          }
+          setPendingTurn(null)
+          await loadDetail(twinId)
         } catch (err) {
+          setPendingTurn(null)
+          setChatInput(message)
           setError(err.message)
         } finally {
           setBusy(false)
@@ -2552,7 +2638,24 @@ window.__ModuleLoader__.load({
                       ),
                     ),
                   ]),
-                  !(detail.chatHistory || []).length && h('p', { className: 'dpm_empty' }, '在这里直接跟数字孪生聊天：系统会一直带着他的性格、原则和口癖，并在需要时自动翻看 3～5 条过往经历记忆，不调用外部工具。'),
+                  ...(pendingTurn && pendingTurn.twinId === detail.id ? [
+                    h('div', { key: 'pending-u', className: 'dpm_bubbleUser' },
+                      h('div', null, pendingTurn.user),
+                    ),
+                    h('div', { key: 'pending-a', className: 'dpm_msgRow' },
+                      h('div', { className: 'dpm_avatar', title: detail.meta.displayName }, String(detail.meta.displayName || '?').trim().slice(0, 2)),
+                      h('div', { className: 'dpm_msgBody' },
+                        h('div', { className: 'dpm_msgAuthor' }, h('span', null, detail.meta.displayName)),
+                        h('div', { className: 'dpm_bubbleTwin dpm_bubbleGroupTwin' },
+                          pendingTurn.text
+                            ? h('div', null, renderInlineMarkdown(pendingTurn.text))
+                            : h('div', { style: { opacity: 0.7 } }, pendingTurn.status || '正在生成回复…'),
+                          pendingTurn.text && pendingTurn.status && h('div', { className: 'dpm_recallChips' }, pendingTurn.status),
+                        ),
+                      ),
+                    ),
+                  ] : []),
+                  !(detail.chatHistory || []).length && !(pendingTurn && pendingTurn.twinId === detail.id) && h('p', { className: 'dpm_empty' }, '在这里直接跟数字孪生聊天：系统会一直带着他的性格、原则和口癖，并在需要时自动翻看 3～5 条过往经历记忆，不调用外部工具。'),
                 ),
                 h('div', { className: 'dpm_chatComposer' },
                   h('div', { className: 'dpm_composerBar' },
