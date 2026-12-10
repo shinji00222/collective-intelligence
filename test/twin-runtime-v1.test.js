@@ -990,6 +990,15 @@ test('turn pacing classifies L1/L2/L3, detects repeated opening/ending, and anch
   assert.equal(chitchat.tier, 'chitchat')
   assert.equal(formatTurnPacingHint(chitchat, 'zh'), '')
 
+  const repeatedPrompting = computeTurnPacing({
+    userMessage: '你是哪里人',
+    history: [{ user: '你好', assistant: '你好。有什么孩子的事想聊，直接说就行。' }],
+    recallMeta: { mode: 'chitchat', triggerReason: 'skip-chitchat' },
+    lang: 'zh',
+  })
+  assert.equal(repeatedPrompting.avoidPromptingEnding, true)
+  assert.match(formatTurnPacingHint(repeatedPrompting, 'zh'), /禁止重复催问/)
+
   const composer = createBdeTemporalComposer()
   const bde = [
     '# Elon — Core Cognition (BDES)',
