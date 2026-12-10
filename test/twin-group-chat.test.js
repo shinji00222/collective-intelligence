@@ -172,7 +172,7 @@ test('twin group chat: mention, moderator routing, independent-first discussion,
     assert.deepEqual(engine.groups.remove(group.id), { removed: true })
     assert.throws(() => engine.groups.detail(group.id), /未找到群聊/)
   } finally {
-    rmSync(root, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
   }
 })
 

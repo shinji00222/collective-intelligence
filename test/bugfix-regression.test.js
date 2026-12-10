@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -68,6 +68,49 @@ test('storage: empty paths do not resolve to cwd and rollbackBde rejects dot dir
     const mounted = storage.mountTwinDir(twinDir)
     assert.throws(() => storage.rollbackBde(mounted.id, '.'), /未找到指定的历史版本/)
     assert.throws(() => storage.rollbackBde(mounted.id, '..'), /未找到指定的历史版本/)
+  })
+})
+
+test('storage: changing settings and saving a revision preserve extension metadata on disk', async () => {
+  await withTempDir(dir => {
+    const storage = new TwinStorage(dir)
+    const twin = storage.createScaffoldTwin({ id: 'metadata' })
+    const file = join(twin.dir, 'persona.json')
+    const read = () => JSON.parse(readFileSync(file, 'utf8'))
+    const extension = { schema: 2, tags: ['example'] }
+    writeFileSync(file, JSON.stringify({ ...read(), extension }))
+    storage.updatePersonaSettings(twin.id, { ragEnabled: false })
+    assert.deepEqual(read().extension, extension)
+    storage.saveBde(twin.id, 'Updated BDE')
+    assert.deepEqual(read().extension, extension)
+    assert.equal(storage.readPersonaMeta(twin.dir).extension, undefined)
+  })
+})
+
+test('storage: invalid existing registry and chat files survive attempted writes', async () => {
+  await withTempDir(dir => {
+    const storage = new TwinStorage(dir)
+    const twin = storage.createScaffoldTwin({ id: 'existing' })
+    const chatFile = join(storage.chatRoot, twin.id + '.json')
+    for (const invalid of ['{', '{}', 'null']) {
+      writeFileSync(chatFile, invalid)
+      assert.throws(() => storage.appendChatTurn(twin.id, { user: 'test' }), /聊天记录/)
+      assert.equal(readFileSync(chatFile, 'utf8'), invalid)
+      writeFileSync(storage.registryFile, invalid)
+      assert.throws(() => storage.mountTwinDir(twin.dir), /挂载清单/)
+      assert.throws(() => storage.unmountTwin(twin.id), /挂载清单/)
+      assert.equal(readFileSync(storage.registryFile, 'utf8'), invalid)
+    }
+  })
+})
+
+test('storage: recent runs span all kinds and unreadable entries do not consume the limit', async () => {
+  await withTempDir(dir => {
+    const storage = new TwinStorage(dir)
+    const ids = ['eval-train-1750000000000', 'cal-1750000000010', 'ablation-holdout-1750000000020']
+    for (const id of ids) storage.saveEvalRun('sample', { id })
+    writeFileSync(join(storage.evalRoot, 'sample', 'runs', 'eval-train-1750000000030.json'), '{')
+    assert.deepEqual(storage.listEvalRuns('sample', 2).map(run => run.id), [ids[2], ids[1]])
   })
 })
 
