@@ -111,6 +111,7 @@ window.__ModuleLoader__.load({
         }
       }
       if (streamError) throw streamError
+      if (!doneResult?.turn) throw new Error('回复连接已中断，请刷新确认聊天记录后再重试')
       return doneResult
     }
 
@@ -168,7 +169,8 @@ window.__ModuleLoader__.load({
 .dpm_select:focus{border-color:var(--dsw-alias-state-business-primary)}
 .dpm_studioOverlay{position:absolute;z-index:30;box-sizing:border-box;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base, #121316);border:0.5px solid var(--dsw-alias-border-l3);border-radius:10px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.35)}
 .dpm_studioInline{box-sizing:border-box;width:100%;height:100%;display:flex;flex-direction:column;background:var(--dsw-alias-bg-base, transparent);overflow:hidden}
-.dpm_studio{box-sizing:border-box;width:100%;height:100%;min-height:0;display:grid;grid-template-columns:244px minmax(0,1fr);color:var(--dsw-alias-label-primary);container-type:inline-size;container-name:twin-studio}
+.dpm_studioInline,.dpm_studioOverlay{container:twin-studio / inline-size}
+.dpm_studio{box-sizing:border-box;width:100%;height:100%;min-height:0;display:grid;grid-template-columns:244px minmax(0,1fr);color:var(--dsw-alias-label-primary)}
 .dpm_studioSide{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;padding:14px 12px;border-right:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-base, transparent);overflow:auto}
 .dpm_studioBrand{display:grid;gap:10px}
 .dpm_studioTitleRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -191,6 +193,7 @@ window.__ModuleLoader__.load({
 .dpm_studioTopSep{width:1px;height:14px;background:var(--dsw-alias-border-l3);flex-shrink:0}
 .dpm_studioBody{flex:1 1 auto;min-height:0;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:14px}
 .bh-bubble-reply{display:none!important}
+[data-botharness-bot-folders]{display:none!important}
 .dpm_chatPane{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:10px;width:100%;max-width:820px;margin:0 auto}
 .dpm_chatSubbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 2px}
 .dpm_chatLog{flex:1 1 auto;min-height:180px;display:flex;flex-direction:column;gap:18px;overflow:auto;padding:12px 4px 10px;background:var(--dsw-alias-bg-base, transparent)}
@@ -1511,7 +1514,9 @@ window.__ModuleLoader__.load({
       const [twins, setTwins] = useState([])
       const [plugins, setPlugins] = useState(null)
       const [selectedId, setSelectedId] = useState('')
-      const [detail, setDetail] = useState(null)
+      const selectedTwinRef = useRef('')
+      const [loadedDetail, setDetail] = useState(null)
+      const detail = loadedDetail?.id === selectedId ? loadedDetail : null
       const [tab, setTab] = useState('chat')
       const [extTabs, setExtTabs] = useState(() => twinTabRegistry.tabs)
       const [busy, setBusy] = useState(false)
@@ -1530,10 +1535,20 @@ window.__ModuleLoader__.load({
       const [newName, setNewName] = useState('')
 
       // Chat state
-      const [chatInput, setChatInput] = useState('')
+      const [chatDrafts, setChatDrafts] = useState(() => new Map())
+      const chatInput = chatDrafts.get(selectedId) || ''
+      function setChatInput(text) {
+        setChatDrafts(prev => {
+          const next = new Map(prev)
+          if (text) next.set(selectedId, text)
+          else next.delete(selectedId)
+          return next
+        })
+      }
       const [pendingTurn, setPendingTurn] = useState(null)
       // BDE edit state
       const [bdeDraft, setBdeDraft] = useState('')
+      const loadedBdeRef = useRef(null)
       const [embEndpoint, setEmbEndpoint] = useState('')
       const [embModel, setEmbModel] = useState('')
       const [embKey, setEmbKey] = useState('')
@@ -1555,7 +1570,9 @@ window.__ModuleLoader__.load({
       const [twinSearch, setTwinSearch] = useState('')
       const [groups, setGroups] = useState([])
       const [selectedGroupId, setSelectedGroupId] = useState('')
-      const [groupDetail, setGroupDetail] = useState(null)
+      const selectedGroupRef = useRef('')
+      const [loadedGroup, setGroupDetail] = useState(null)
+      const groupDetail = loadedGroup?.group?.id === selectedGroupId ? loadedGroup : null
       const [groupInput, setGroupInput] = useState('')
       const [groupModalOpen, setGroupModalOpen] = useState(false)
       const [groupEditId, setGroupEditId] = useState('')
@@ -1649,36 +1666,43 @@ window.__ModuleLoader__.load({
           const list = data.twins || []
           setTwins(list)
           setPlugins(data.plugins || null)
-          const candidateId = preferId || selectedId
+          const candidateId = selectedTwinRef.current === selectedId ? preferId || selectedId : selectedTwinRef.current
           const nextId = list.some(x => x.id === candidateId) ? candidateId : (list[0]?.id || '')
-          setSelectedId(nextId)
-          if (nextId) await loadDetail(nextId)
-          else {
-            setDetail(null)
-            setJob(null)
-          }
+          await selectTwin(nextId)
         } catch (err) {
           setError(err.message)
         }
       }
 
+      function selectTwin(id) {
+        selectedTwinRef.current = id
+        setSelectedId(id)
+        setJob(null)
+        if (!id) setDetail(null)
+        return loadDetail(id)
+      }
+
       async function loadDetail(id) {
-        if (!id) return
+        if (!id || selectedTwinRef.current !== id) return
         const reqId = ++detailReqRef.current
         setError('')
         try {
           const d = await call('/twin/detail?id=' + encodeURIComponent(id))
-          if (reqId !== detailReqRef.current) return
+          if (reqId !== detailReqRef.current || selectedTwinRef.current !== id) return
           setDetail(d)
           setJob(d.activeJob || null)
-          setBdeDraft(d.bde || '')
+          // A background chat refresh must not replace an edit to the same BDE.
+          if (loadedBdeRef.current?.id !== id || loadedBdeRef.current.bde !== d.bde) {
+            loadedBdeRef.current = { id, bde: d.bde }
+            setBdeDraft(d.bde || '')
+          }
           setEmbEndpoint(d.meta?.embedding?.endpoint || '')
           setEmbModel(d.meta?.embedding?.model || '')
           setEmbKey(d.meta?.embedding?.apiKey || '')
           setJudgeProvider(d.meta?.judgeProvider || '')
           setJudgeModel(d.meta?.judgeModel || '')
         } catch (err) {
-          if (reqId !== detailReqRef.current) return
+          if (reqId !== detailReqRef.current || selectedTwinRef.current !== id) return
           setDetail(prev => (prev?.id === id ? prev : null))
           setJob(prev => (prev?.twinId === id ? prev : null))
           setError(err.message)
@@ -1690,25 +1714,30 @@ window.__ModuleLoader__.load({
           const data = await call('/twin/group/list')
           const list = data.groups || []
           setGroups(list)
-          const candidateId = preferGroupId || selectedGroupId
+          const candidateId = selectedGroupRef.current === selectedGroupId ? preferGroupId || selectedGroupId : selectedGroupRef.current
           const nextId = list.some(g => g.id === candidateId) ? candidateId : (list[0]?.id || '')
-          setSelectedGroupId(nextId)
-          if (nextId) await loadGroupDetail(nextId)
-          else setGroupDetail(null)
+          await selectGroup(nextId)
         } catch (err) {
           setError(err.message)
         }
       }
 
+      function selectGroup(id) {
+        selectedGroupRef.current = id
+        setSelectedGroupId(id)
+        if (!id) setGroupDetail(null)
+        return loadGroupDetail(id)
+      }
+
       async function loadGroupDetail(id) {
-        if (!id) return
+        if (!id || selectedGroupRef.current !== id) return
         const reqId = ++groupReqRef.current
         try {
           const d = await call('/twin/group/detail?id=' + encodeURIComponent(id))
-          if (reqId !== groupReqRef.current) return
+          if (reqId !== groupReqRef.current || selectedGroupRef.current !== id) return
           setGroupDetail(d)
         } catch (err) {
-          if (reqId !== groupReqRef.current) return
+          if (reqId !== groupReqRef.current || selectedGroupRef.current !== id) return
           setGroupDetail(prev => (prev?.group?.id === id ? prev : null))
           setError(err.message)
         }
@@ -1974,7 +2003,7 @@ window.__ModuleLoader__.load({
         } catch (err) {
           setPendingTurn(null)
           setChatInput(message)
-          setError(err.message)
+          if (selectedTwinRef.current === twinId) setError(err.message)
         } finally {
           setBusy(false)
         }
@@ -2245,8 +2274,8 @@ window.__ModuleLoader__.load({
               ...visibleTwins.map(item => h('div', {
                 key: item.id, role: 'button', tabIndex: 0, className: 'dpm_studioPerson',
                 'aria-pressed': selectedId === item.id,
-                onClick: () => { setJob(null); setSelectedId(item.id); void loadDetail(item.id) },
-                onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setJob(null); setSelectedId(item.id); void loadDetail(item.id) } },
+                onClick: () => { void selectTwin(item.id) },
+                onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void selectTwin(item.id) } },
               },
               h('div', { className: 'dpm_studioPersonMain' },
                 h('span', { className: 'dpm_studioPersonName' }, item.displayName),
@@ -2272,8 +2301,8 @@ window.__ModuleLoader__.load({
               ...groups.map(item => h('div', {
                 key: item.id, role: 'button', tabIndex: 0, className: 'dpm_studioPerson',
                 'aria-pressed': selectedGroupId === item.id,
-                onClick: () => { setSelectedGroupId(item.id); void loadGroupDetail(item.id) },
-                onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedGroupId(item.id); void loadGroupDetail(item.id) } },
+                onClick: () => { void selectGroup(item.id) },
+                onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void selectGroup(item.id) } },
               },
               h('div', { className: 'dpm_studioPersonMain' },
                 h('span', { className: 'dpm_studioPersonName' }, item.name),
@@ -2655,7 +2684,7 @@ window.__ModuleLoader__.load({
                       ),
                     ),
                   ] : []),
-                  !(detail.chatHistory || []).length && !(pendingTurn && pendingTurn.twinId === detail.id) && h('p', { className: 'dpm_empty' }, '在这里直接跟数字孪生聊天：系统会一直带着他的性格、原则和口癖，并在需要时自动翻看 3～5 条过往经历记忆，不调用外部工具。'),
+                  !(detail.chatHistory || []).length && !(pendingTurn && pendingTurn.twinId === detail.id) && h('p', { className: 'dpm_empty' }, `向「${detail.meta.displayName}」发第一条消息。`),
                 ),
                 h('div', { className: 'dpm_chatComposer' },
                   h('div', { className: 'dpm_composerBar' },
@@ -3175,6 +3204,28 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
+        ctx.inject?.(['workspaces'], workspaceCtx => {
+          workspaceCtx.effect(() => {
+            const list = workspaceCtx.workspaces.list
+            const sheet = document.createElement('style')
+            document.head.appendChild(sheet)
+            const sync = () => {
+              const selectors = []
+              for (const item of list.getSnapshot()?.items || []) {
+                // The primary bot registers this private working directory in DSH on startup.
+                const path = String(item.path || '').replaceAll('\\', '/')
+                if (!/\/botharness\/tob-workspaces\/bot-[a-f0-9]{32}\/?$/i.test(path)) continue
+                const keys = [`workspace:${item.workspaceId}`, `overflow:${item.workspaceId}`,
+                  ...item.sessionIds.map(id => `session:${id}`)]
+                for (const key of keys) selectors.push(`[role="tree"] [data-row-key="${CSS.escape(key)}"]`)
+              }
+              sheet.textContent = selectors.length ? selectors.join(',') + '{display:none!important}' : ''
+            }
+            const unsubscribe = list.subscribe(sync)
+            sync()
+            return () => { unsubscribe(); sheet.remove() }
+          })
+        })
         const ns = 'persona-continuity'
         ctx.effect(() => ctx.locale.register(ns, dictionaries))
         const t = ctx.locale.bind(ns)
