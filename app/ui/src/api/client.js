@@ -1,0 +1,315 @@
+import { buildApiUrl, resolveApiConfig } from './config.js'
+import { consumeSseResponse } from './sse.js'
+
+export class ApiError extends Error {
+  constructor({ code = 'REQUEST_FAILED', message = '请求失败', status = 0, configPath = '', detail = '' } = {}) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+    this.status = status
+    this.configPath = configPath
+    this.detail = detail
+  }
+}
+
+function normalizeRecallSources(raw) {
+  const list = Array.isArray(raw?.sources)
+    ? raw.sources
+    : Array.isArray(raw?.recalled)
+      ? raw.recalled
+      : Array.isArray(raw?.citations)
+        ? raw.citations
+        : []
+
+  return list
+    .filter(item => item && typeof item === 'object')
+    .map((item, idx) => ({
+      id: String(item.id || item.cardId || item.pmid || `src-${idx}`),
+      title: String(item.title || item.topic || item.label || item.source || item.id || '').trim(),
+      date: String(item.date || item.eventDate || item.year || '').trim(),
+      excerpt: String(item.excerpt || item.evidence || item.quote || item.snippet || item.text || '').trim(),
+      url: typeof item.url === 'string' && /^https?:\/\//i.test(item.url) ? item.url : '',
+    }))
+    .filter(item => item.title || item.excerpt)
+}
+
+export function normalizeTwinMessage(raw, fallbackIndex = 0) {
+  if (!raw || typeof raw !== 'object') return null
+  const roleRaw = String(raw.role || '').toLowerCase()
+  const role = roleRaw === 'user' ? 'user' : 'assistant'
+  return {
+    id: String(raw.id || `msg-${fallbackIndex}`),
+    role,
+    text: String(raw.text ?? raw.content ?? ''),
+    createdAt: raw.createdAt || raw.timestamp || '',
+    sources: normalizeRecallSources(raw),
+    saved: true,
+  }
+}
+
+export function normalizeGroupMessage(raw, fallbackIndex = 0) {
+  if (!raw || typeof raw !== 'object') return null
+  return {
+    id: String(raw.id || `gmsg-${fallbackIndex}`),
+    role: String(raw.role || 'assistant'),
+    text: String(raw.text ?? raw.content ?? ''),
+    memberId: raw.memberId || raw.speakerId || '',
+    memberName: raw.memberName || raw.speakerName || '',
+    phase: raw.phase || '',
+    round: typeof raw.round === 'number' ? raw.round : null,
+    createdAt: raw.createdAt || raw.timestamp || '',
+  }
+}
+
+async function parseErrorResponse(response) {
+  let payload = null
+  try {
+    payload = await response.json()
+  } catch {
+    payload = null
+  }
+  if (payload && typeof payload === 'object') {
+    return new ApiError({
+      code: String(payload.code || `HTTP_${response.status}`),
+      message: String(payload.message || response.statusText || '请求失败'),
+      status: response.status,
+      configPath: String(payload.configPath || ''),
+      detail: String(payload.detail || ''),
+    })
+  }
+  return new ApiError({
+    code: `HTTP_${response.status}`,
+    message: response.statusText || `HTTP ${response.status}`,
+    status: response.status,
+  })
+}
+
+export function createApiClient(overrides = {}) {
+  const cfg = { ...resolveApiConfig(), ...overrides }
+  const fetchImpl = overrides.fetch || globalThis.fetch.bind(globalThis)
+
+  async function requestJson(apiPath, options = {}) {
+    const url = buildApiUrl(cfg.apiBaseUrl, apiPath)
+    let response
+    try {
+      response = await fetchImpl(url, {
+        ...options,
+        headers: {
+          Accept: 'application/json',
+          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(options.headers || {}),
+        },
+      })
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err
+      throw new ApiError({
+        code: 'NETWORK_ERROR',
+        message: '无法连接到后端服务，请检查引擎是否已启动。',
+        status: 0,
+      })
+    }
+
+    if (!response.ok) {
+      throw await parseErrorResponse(response)
+    }
+    if (response.status === 204) return null
+    return response.json()
+  }
+
+  return {
+    config: cfg,
+
+    async getEngineStatus() {
+      const data = await requestJson('/api/engine/status')
+      const allowed = new Set(['starting', 'ready', 'unconfigured', 'unavailable'])
+      const status = allowed.has(data?.status) ? data.status : 'unavailable'
+      return {
+        status,
+        message: String(data?.message || ''),
+        configPath: String(data?.configPath || ''),
+        detail: String(data?.detail || ''),
+        version: String(data?.version || ''),
+      }
+    },
+
+    async getEngineModels() {
+      const data = await requestJson('/api/engine/models')
+      const models = Array.isArray(data?.models)
+        ? data.models
+          .filter(m => m && m.provider && m.model)
+          .map(m => ({ provider: String(m.provider), model: String(m.model) }))
+        : []
+      const current = data?.current && data.current.provider && data.current.model
+        ? { provider: String(data.current.provider), model: String(data.current.model) }
+        : null
+      return { models, current }
+    },
+
+    async setEngineModel({ provider, model }) {
+      return requestJson('/api/engine/model', {
+        method: 'POST',
+        body: JSON.stringify({ provider, model }),
+      })
+    },
+
+    async listTwins() {
+      const data = await requestJson('/api/twins')
+      const twins = Array.isArray(data?.twins)
+        ? data.twins
+          .filter(t => t && t.id)
+          .map(t => ({
+            id: String(t.id),
+            name: String(t.name || t.id),
+            subtitle: String(t.subtitle || t.role || ''),
+          }))
+        : []
+      return { twins }
+    },
+
+    async importTwin({ directory }) {
+      const data = await requestJson('/api/twins/import', {
+        method: 'POST',
+        body: JSON.stringify({ directory }),
+      })
+      const twin = data?.twin && data.twin.id ? data.twin : data
+      return {
+        id: String(twin?.id || ''),
+        name: String(twin?.name || twin?.id || ''),
+      }
+    },
+
+    async getTwinDetail(id) {
+      const data = await requestJson(`/api/twins/${encodeURIComponent(id)}`)
+      const messages = Array.isArray(data?.messages)
+        ? data.messages.map((m, i) => normalizeTwinMessage(m, i)).filter(Boolean)
+        : []
+      return {
+        id: String(data?.id || id),
+        name: String(data?.name || id),
+        subtitle: String(data?.subtitle || ''),
+        messages,
+      }
+    },
+
+    async streamTwinChat(id, { message, requestId }, { signal, onEvent } = {}) {
+      const url = buildApiUrl(cfg.apiBaseUrl, `/api/twins/${encodeURIComponent(id)}/chat`)
+      let response
+      try {
+        response = await fetchImpl(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'text/event-stream',
+          },
+          body: JSON.stringify({ message, requestId }),
+          signal,
+        })
+      } catch (err) {
+        if (signal?.aborted || err?.name === 'AbortError') {
+          return { receivedDone: false, receivedError: false, aborted: true, eventCount: 0 }
+        }
+        throw new ApiError({
+          code: 'NETWORK_ERROR',
+          message: '单聊连接中断，正在核对已保存历史。',
+          status: 0,
+        })
+      }
+
+      if (!response.ok) {
+        throw await parseErrorResponse(response)
+      }
+
+      return consumeSseResponse(response, { onEvent, signal })
+    },
+
+    async cancelTwinChat(id, { requestId }) {
+      return requestJson(`/api/twins/${encodeURIComponent(id)}/chat/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ requestId }),
+      })
+    },
+
+    async listGroups() {
+      const data = await requestJson('/api/groups')
+      const groups = Array.isArray(data?.groups)
+        ? data.groups
+          .filter(g => g && g.id)
+          .map(g => ({
+            id: String(g.id),
+            name: String(g.name || g.id),
+            memberIds: Array.isArray(g.memberIds) ? g.memberIds.map(String) : [],
+            mode: g.mode === 'discuss' ? 'discuss' : 'mention',
+            independentFirst: Boolean(g.independentFirst),
+            state: ['idle', 'running', 'interrupted', 'failed'].includes(g.state) ? g.state : 'idle',
+          }))
+        : []
+      return { groups }
+    },
+
+    async createGroup({ name, memberIds, mode, independentFirst }) {
+      const data = await requestJson('/api/groups', {
+        method: 'POST',
+        body: JSON.stringify({ name, memberIds, mode, independentFirst }),
+      })
+      const g = data?.group && data.group.id ? data.group : data
+      return {
+        id: String(g?.id || ''),
+        name: String(g?.name || name),
+        memberIds: Array.isArray(g?.memberIds) ? g.memberIds.map(String) : memberIds,
+        mode: g?.mode === 'discuss' ? 'discuss' : 'mention',
+        independentFirst: typeof g?.independentFirst === 'boolean' ? g.independentFirst : Boolean(independentFirst),
+        state: ['idle', 'running', 'interrupted', 'failed'].includes(g?.state) ? g.state : 'idle',
+      }
+    },
+
+    async getGroupDetail(id) {
+      const data = await requestJson(`/api/groups/${encodeURIComponent(id)}`)
+      const messages = Array.isArray(data?.messages)
+        ? data.messages.map((m, i) => normalizeGroupMessage(m, i)).filter(Boolean)
+        : []
+      return {
+        id: String(data?.id || id),
+        name: String(data?.name || id),
+        memberIds: Array.isArray(data?.memberIds) ? data.memberIds.map(String) : [],
+        mode: data?.mode === 'discuss' ? 'discuss' : 'mention',
+        independentFirst: Boolean(data?.independentFirst),
+        state: ['idle', 'running', 'interrupted', 'failed'].includes(data?.state) ? data.state : 'idle',
+        messages,
+        error: data?.error && typeof data.error === 'object'
+          ? { code: String(data.error.code || ''), message: String(data.error.message || '') }
+          : null,
+        activeRequestId: data?.activeRequestId ? String(data.activeRequestId) : '',
+      }
+    },
+
+    async sendGroupMessage(id, { message, requestId }) {
+      return requestJson(`/api/groups/${encodeURIComponent(id)}/send`, {
+        method: 'POST',
+        body: JSON.stringify({ message, requestId }),
+      })
+    },
+
+    async cancelGroupRun(id, { requestId }) {
+      return requestJson(`/api/groups/${encodeURIComponent(id)}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ requestId }),
+      })
+    },
+
+    // Optional mock-server inspection hooks; silently returns null against real backend.
+    async getMockInfo() {
+      try {
+        return await requestJson('/api/__mock/state')
+      } catch {
+        return null
+      }
+    },
+
+    async setMockScenario(scenario) {
+      return requestJson('/api/__mock/scenario', {
+        method: 'POST',
+        body: JSON.stringify({ scenario }),
+      })
+    },
+  }
+}
