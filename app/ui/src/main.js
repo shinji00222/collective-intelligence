@@ -1,0 +1,859 @@
+import { createApiClient } from './api/client.js'
+import { createWorkspaceStore } from './state/store.js'
+import { escapeHtml, renderSafeMessageHtml } from './ui/markdown.js'
+
+const ENGINE_LABELS = {
+  starting: '引擎启动中',
+  ready: '引擎已就绪',
+  unconfigured: '引擎未配置',
+  unavailable: '服务不可用',
+}
+
+const GROUP_STATE_LABELS = {
+  idle: '空闲',
+  running: '讨论中',
+  interrupted: '已中断',
+  failed: '执行失败',
+}
+
+const el = {
+  btnRefreshAll: document.getElementById('btn-refresh-all'),
+  btnSidebarPrimaryAction: document.getElementById('btn-sidebar-primary-action'),
+
+  stageTopTitle: document.getElementById('stage-top-title'),
+  stageTopSub: document.getElementById('stage-top-sub'),
+  stageTopBadge: document.getElementById('stage-top-badge'),
+  engineStatusPill: document.getElementById('engine-status-pill'),
+  engineStatusLabel: document.getElementById('engine-status-label'),
+  engineBanner: document.getElementById('engine-banner'),
+  engineBannerTitle: document.getElementById('engine-banner-title'),
+  engineBannerMessage: document.getElementById('engine-banner-message'),
+  engineBannerPath: document.getElementById('engine-banner-path'),
+  btnRetryEngine: document.getElementById('btn-retry-engine'),
+
+  modelSelect: document.getElementById('model-select'),
+  mockToolbar: document.getElementById('mock-toolbar'),
+  mockScenarioSelect: document.getElementById('mock-scenario-select'),
+
+  btnEmptyImport: document.getElementById('btn-empty-import'),
+  btnEmptyCreateGroup: document.getElementById('btn-empty-create-group'),
+  btnWelcomeImport: document.getElementById('btn-welcome-import'),
+  btnWelcomeGroup: document.getElementById('btn-welcome-group'),
+
+  tabTwins: document.getElementById('tab-twins'),
+  tabGroups: document.getElementById('tab-groups'),
+  countTwins: document.getElementById('count-twins'),
+  countGroups: document.getElementById('count-groups'),
+  sidebarFilter: document.getElementById('sidebar-filter'),
+  panelListTwins: document.getElementById('panel-list-twins'),
+  panelListGroups: document.getElementById('panel-list-groups'),
+  twinList: document.getElementById('twin-list'),
+  twinListEmpty: document.getElementById('twin-list-empty'),
+  groupList: document.getElementById('group-list'),
+  groupListEmpty: document.getElementById('group-list-empty'),
+
+  viewEmpty: document.getElementById('view-empty'),
+  stageEmptyStatus: document.getElementById('stage-empty-status'),
+
+  viewTwin: document.getElementById('view-twin'),
+  twinSubtitle: document.getElementById('twin-subtitle'),
+  btnRefreshTwin: document.getElementById('btn-refresh-twin'),
+  twinNotice: document.getElementById('twin-notice'),
+  twinMessages: document.getElementById('twin-messages'),
+  twinStatusBar: document.getElementById('twin-status-bar'),
+  twinStatusText: document.getElementById('twin-status-text'),
+  twinInput: document.getElementById('twin-input'),
+  btnTwinStop: document.getElementById('btn-twin-stop'),
+  btnTwinSend: document.getElementById('btn-twin-send'),
+
+  viewGroup: document.getElementById('view-group'),
+  groupMeta: document.getElementById('group-meta'),
+  btnToggleMembers: document.getElementById('btn-toggle-members'),
+  btnRefreshGroup: document.getElementById('btn-refresh-group'),
+  groupMembersDrawer: document.getElementById('group-members-drawer'),
+  groupMembersHint: document.getElementById('group-members-hint'),
+  groupMembersList: document.getElementById('group-members-list'),
+  groupNotice: document.getElementById('group-notice'),
+  groupMessages: document.getElementById('group-messages'),
+  groupMentionBar: document.getElementById('group-mention-bar'),
+  groupStatusBar: document.getElementById('group-status-bar'),
+  groupStatusText: document.getElementById('group-status-text'),
+  groupInput: document.getElementById('group-input'),
+  btnGroupStop: document.getElementById('btn-group-stop'),
+  btnGroupSend: document.getElementById('btn-group-send'),
+
+  modalImport: document.getElementById('modal-import'),
+  formImport: document.getElementById('form-import'),
+  inputImportDir: document.getElementById('input-import-dir'),
+  importError: document.getElementById('import-error'),
+  btnSubmitImport: document.getElementById('btn-submit-import'),
+
+  modalCreateGroup: document.getElementById('modal-create-group'),
+  formCreateGroup: document.getElementById('form-create-group'),
+  inputGroupName: document.getElementById('input-group-name'),
+  selectGroupMode: document.getElementById('select-group-mode'),
+  inputGroupIndependent: document.getElementById('input-group-independent'),
+  inputGroupMemberSearch: document.getElementById('input-group-member-search'),
+  btnGroupSelectAll: document.getElementById('btn-group-select-all'),
+  btnGroupClearMembers: document.getElementById('btn-group-clear-members'),
+  groupSelectedCount: document.getElementById('group-selected-count'),
+  groupMemberPicker: document.getElementById('group-member-picker'),
+  createGroupError: document.getElementById('create-group-error'),
+  btnSubmitGroup: document.getElementById('btn-submit-group'),
+
+  toastContainer: document.getElementById('toast-container'),
+}
+
+const api = createApiClient()
+const store = createWorkspaceStore({ api, onChange: render })
+
+let lastRenderedTwinKey = ''
+let lastRenderedGroupKey = ''
+let lastModalTrigger = null
+const selectedGroupMemberIds = new Set()
+
+function showToast(text) {
+  const node = document.createElement('div')
+  node.className = 'dpm_toast'
+  node.textContent = text
+  el.toastContainer.appendChild(node)
+  setTimeout(() => node.remove(), 2600)
+}
+
+function openModal(modalEl, focusEl) {
+  lastModalTrigger = document.activeElement
+  modalEl.hidden = false
+  if (focusEl) requestAnimationFrame(() => focusEl.focus())
+}
+
+function closeModal(modalEl) {
+  if (modalEl.hidden) return
+  modalEl.hidden = true
+  if (lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
+    lastModalTrigger.focus()
+  }
+  lastModalTrigger = null
+}
+
+function getTwinNameById(id) {
+  const found = store.state.twins.find(t => t.id === id)
+  return found ? found.name : id
+}
+
+function getAvatarLabel(name) {
+  return String(name || '?').trim().slice(0, 2) || '?'
+}
+
+function syncComposerHeight(textarea) {
+  textarea.style.height = '24px'
+  const next = Math.min(textarea.scrollHeight, 140)
+  textarea.style.height = `${Math.max(24, next)}px`
+  textarea.style.overflowY = textarea.scrollHeight > 140 ? 'auto' : 'hidden'
+}
+
+function scrollToBottom(container) {
+  container.scrollTop = container.scrollHeight
+}
+
+function renderSourcesHtml(sources) {
+  if (!Array.isArray(sources) || sources.length === 0) return ''
+  const chips = sources.map(src => {
+    const label = [src.date, src.title || src.id].filter(Boolean).join(' · ')
+    return `<span class="dpm_recallChip">${escapeHtml(label)}</span>`
+  }).join('')
+  const items = sources.map(src => {
+    const title = escapeHtml(src.title || src.id)
+    const date = src.date ? `<span class="dpm_hint">${escapeHtml(src.date)}</span>` : ''
+    const excerpt = src.excerpt ? `<p class="dpm_recallExcerpt">${escapeHtml(src.excerpt)}</p>` : ''
+    return `<li class="dpm_recallDetailItem"><div class="dpm_recallDetailHead"><span>${title}</span>${date}</div>${excerpt}</li>`
+  }).join('')
+  return `
+    <details class="dpm_recallWrap sources-box">
+      <summary><span>本轮翻到的记忆：</span>${chips}</summary>
+      <ul class="dpm_recallDetails">${items}</ul>
+    </details>
+  `
+}
+
+function renderEngineBar(state) {
+  const { engine, models, currentModel, modelsLoading, modelSwitching, mockInfo } = state
+
+  el.engineStatusPill.className = `dpm_statusPill status-${engine.status}`
+  el.engineStatusLabel.textContent = ENGINE_LABELS[engine.status] || engine.status
+
+  if (engine.status === 'ready') {
+    el.engineBanner.hidden = true
+  } else {
+    el.engineBanner.hidden = false
+    el.engineBanner.className = 'dpm_engineBanner ' + (
+      engine.status === 'unavailable' ? 'is-error'
+        : engine.status === 'starting' ? 'is-info'
+          : ''
+    )
+    el.engineBannerTitle.textContent = ENGINE_LABELS[engine.status] || '引擎状态异常'
+    const parts = [engine.message, engine.detail].filter(Boolean)
+    el.engineBannerMessage.textContent = parts.join(' · ') || '请检查本地引擎配置。'
+    if (engine.configPath) {
+      el.engineBannerPath.hidden = false
+      el.engineBannerPath.textContent = engine.configPath
+    } else {
+      el.engineBannerPath.hidden = true
+    }
+  }
+
+  el.modelSelect.disabled = modelsLoading || modelSwitching || engine.status === 'unavailable'
+  const currentKey = currentModel ? `${currentModel.provider}::${currentModel.model}` : ''
+  const optionsHtml = []
+  if (modelsLoading) {
+    optionsHtml.push('<option value="">加载模型中…</option>')
+  } else if (models.length === 0) {
+    optionsHtml.push('<option value="">暂无可用模型</option>')
+  } else {
+    if (!currentKey) optionsHtml.push('<option value="">请选择模型…</option>')
+    for (const m of models) {
+      const val = `${m.provider}::${m.model}`
+      const selected = val === currentKey ? ' selected' : ''
+      optionsHtml.push(`<option value="${escapeHtml(val)}"${selected}>${escapeHtml(m.provider)} / ${escapeHtml(m.model)}</option>`)
+    }
+  }
+  el.modelSelect.innerHTML = optionsHtml.join('')
+
+  if (mockInfo?.mock) {
+    el.mockToolbar.hidden = false
+    if (mockInfo.scenario && el.mockScenarioSelect.value !== mockInfo.scenario) {
+      el.mockScenarioSelect.value = mockInfo.scenario
+    }
+  } else {
+    el.mockToolbar.hidden = true
+  }
+}
+
+function renderSidebar(state) {
+  const q = state.filterText.trim().toLowerCase()
+  el.countTwins.textContent = String(state.twins.length)
+  el.countGroups.textContent = String(state.groups.length)
+
+  const isTwinsTab = state.navTab === 'twins'
+  el.tabTwins.setAttribute('aria-selected', String(isTwinsTab))
+  el.tabTwins.setAttribute('aria-pressed', String(isTwinsTab))
+  el.tabGroups.setAttribute('aria-selected', String(!isTwinsTab))
+  el.tabGroups.setAttribute('aria-pressed', String(!isTwinsTab))
+  el.panelListTwins.hidden = !isTwinsTab
+  el.panelListGroups.hidden = isTwinsTab
+
+  el.btnSidebarPrimaryAction.textContent = isTwinsTab ? '+ 导入角色目录' : '+ 新建孪生群聊'
+  el.sidebarFilter.hidden = !isTwinsTab && state.groups.length <= 6
+  el.sidebarFilter.placeholder = isTwinsTab ? '搜索人格…' : '搜索群聊…'
+
+  const filteredTwins = state.twins.filter(t =>
+    !q || t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q)
+  )
+  el.twinListEmpty.hidden = filteredTwins.length > 0
+  el.twinList.innerHTML = filteredTwins.map(twin => {
+    const selected = state.activeView.kind === 'twin' && state.activeView.id === twin.id
+    const session = state.twinSessions.get(twin.id)
+    const streamingDot = session?.streaming ? '<span class="dpm_pulseDot" title="正在生成"></span>' : ''
+    const failedTag = session?.failedDraft ? '<span class="dpm_tag state-failed">未送达</span>' : ''
+    return `
+      <button
+        type="button"
+        class="dpm_studioPerson"
+        role="option"
+        aria-selected="${selected}"
+        aria-pressed="${selected}"
+        data-open-twin="${escapeHtml(twin.id)}"
+      >
+        <span class="dpm_studioPersonMain">
+          <span class="dpm_studioPersonName">${escapeHtml(twin.name)}</span>
+          <span class="dpm_studioPersonMeta">${escapeHtml(twin.subtitle || twin.id)}</span>
+        </span>
+        <span class="dpm_personBadges">${streamingDot}${failedTag}</span>
+      </button>
+    `
+  }).join('')
+
+  const filteredGroups = state.groups.filter(g =>
+    !q || g.name.toLowerCase().includes(q) || g.id.toLowerCase().includes(q)
+  )
+  el.groupListEmpty.hidden = filteredGroups.length > 0
+  el.groupList.innerHTML = filteredGroups.map(group => {
+    const selected = state.activeView.kind === 'group' && state.activeView.id === group.id
+    const modeText = group.mode === 'discuss' ? '讨论模式' : '@点名/主持'
+    const indepText = group.independentFirst ? ' · 先独立表态' : ''
+    const stateTag = group.state === 'running'
+      ? '<span class="dpm_pulseDot" title="讨论中"></span>'
+      : group.state === 'interrupted'
+        ? '<span class="dpm_tag state-interrupted">已中断</span>'
+        : group.state === 'failed'
+          ? '<span class="dpm_tag state-failed">失败</span>'
+          : ''
+    return `
+      <button
+        type="button"
+        class="dpm_studioPerson"
+        role="option"
+        aria-selected="${selected}"
+        aria-pressed="${selected}"
+        data-open-group="${escapeHtml(group.id)}"
+      >
+        <span class="dpm_studioPersonMain">
+          <span class="dpm_studioPersonName">${escapeHtml(group.name)}</span>
+          <span class="dpm_studioPersonMeta">${group.memberIds.length} 人 · ${modeText}${indepText}</span>
+        </span>
+        <span class="dpm_personBadges">${stateTag}</span>
+      </button>
+    `
+  }).join('')
+}
+
+function renderTwinView(state) {
+  const twinId = state.activeView.id
+  const twin = state.twins.find(t => t.id === twinId) || { id: twinId, name: twinId, subtitle: '' }
+  const session = store.ensureTwinSession(twinId)
+
+  el.stageTopTitle.textContent = twin.name
+  el.stageTopSub.hidden = true
+  el.stageTopBadge.hidden = true
+  el.twinSubtitle.textContent = twin.subtitle || `角色 ID: ${twin.id}`
+  el.twinInput.placeholder = `向「${twin.name}」提问或追问（Enter 发送，Shift+Enter 换行）`
+
+  if (lastRenderedTwinKey !== twinId) {
+    el.twinInput.value = session.draftInput
+    syncComposerHeight(el.twinInput)
+    lastRenderedTwinKey = twinId
+  } else if (el.twinInput.value !== session.draftInput && (session.draftInput === '' || session.failedDraft)) {
+    el.twinInput.value = session.draftInput
+    syncComposerHeight(el.twinInput)
+  }
+
+  if (session.loadError) {
+    el.twinNotice.hidden = false
+    el.twinNotice.className = 'dpm_notice tone-error'
+    el.twinNotice.textContent = `加载角色历史失败：${session.loadError.message}`
+  } else if (session.notice) {
+    el.twinNotice.hidden = false
+    el.twinNotice.className = `dpm_notice tone-${session.notice.tone || 'info'}`
+    el.twinNotice.textContent = session.notice.text
+  } else {
+    el.twinNotice.hidden = true
+  }
+
+  const avatarText = getAvatarLabel(twin.name)
+  const parts = []
+  if (session.loading && !session.loaded) {
+    parts.push('<p class="dpm_empty">正在加载历史记录…</p>')
+  } else if (session.messages.length === 0 && !session.pendingUserDraft && !session.failedDraft) {
+    parts.push(`<p class="dpm_empty">向「${escapeHtml(twin.name)}」发第一条消息。</p>`)
+  } else {
+    for (const msg of session.messages) {
+      if (msg.role === 'user') {
+        parts.push(`<div class="dpm_bubbleUser" data-msg-id="${escapeHtml(msg.id)}">${renderSafeMessageHtml(msg.text)}</div>`)
+      } else {
+        const sourcesHtml = renderSourcesHtml(msg.sources)
+        parts.push(`
+          <div class="dpm_msgRow" data-msg-id="${escapeHtml(msg.id)}">
+            <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
+            <div class="dpm_msgBody">
+              <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
+              <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
+                <div>${renderSafeMessageHtml(msg.text)}</div>
+                ${sourcesHtml}
+              </div>
+            </div>
+          </div>
+        `)
+      }
+    }
+
+    if (session.pendingUserDraft) {
+      parts.push(`<div class="dpm_bubbleUser">${renderSafeMessageHtml(session.pendingUserDraft.text)}</div>`)
+    }
+
+    if (session.streaming && session.streamingReply) {
+      const bodyHtml = session.streamingReply.text
+        ? renderSafeMessageHtml(session.streamingReply.text)
+        : `<span style="opacity:0.7">${escapeHtml(session.statusText || '正在生成回复…')}</span>`
+      parts.push(`
+        <div class="dpm_msgRow">
+          <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
+          <div class="dpm_msgBody">
+            <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
+            <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
+              <div>${bodyHtml}</div>
+              ${renderSourcesHtml(session.streamingReply.sources)}
+            </div>
+          </div>
+        </div>
+      `)
+    }
+
+    if (session.failedDraft) {
+      const partialHtml = session.failedDraft.partialReply
+        ? `<div class="failed-draft-partial"><strong>中断前已收到的未保存片段：</strong><br />${renderSafeMessageHtml(session.failedDraft.partialReply)}</div>`
+        : ''
+      parts.push(`
+        <section class="failed-draft-card" role="alert">
+          <div class="failed-draft-head">未保存草稿（流式中断 / 未确认落盘）</div>
+          <div><strong>原问题：</strong>${escapeHtml(session.failedDraft.userText)}</div>
+          <div><strong>原因：</strong>${escapeHtml(session.failedDraft.reason)}</div>
+          ${partialHtml}
+          <div class="dpm_actions">
+            <button type="button" class="dpm_btn dpm_btnPrimary dpm_btnSm" data-retry-twin-draft="${escapeHtml(twinId)}">重试发送</button>
+            <button type="button" class="dpm_btn dpm_btnOutline dpm_btnSm" data-dismiss-twin-draft="${escapeHtml(twinId)}">忽略草稿</button>
+          </div>
+        </section>
+      `)
+    }
+  }
+
+  el.twinMessages.innerHTML = parts.join('')
+  scrollToBottom(el.twinMessages)
+
+  el.twinStatusBar.hidden = !session.streaming
+  el.twinStatusText.textContent = session.statusText || '正在生成回复…'
+  el.btnTwinStop.hidden = !session.streaming
+  el.btnTwinSend.hidden = session.streaming
+  el.btnTwinSend.disabled = session.streaming
+    || !el.twinInput.value.trim()
+    || state.engine.status === 'unavailable'
+    || state.engine.status === 'unconfigured'
+}
+
+function renderGroupView(state) {
+  const groupId = state.activeView.id
+  const summary = state.groups.find(g => g.id === groupId)
+  const session = store.ensureGroupSession(groupId)
+  const detail = session.detail || summary || {
+    id: groupId,
+    name: groupId,
+    memberIds: [],
+    mode: 'mention',
+    independentFirst: false,
+    state: 'idle',
+    messages: [],
+    error: null,
+  }
+
+  const modeLabel = detail.mode === 'discuss' ? '自由讨论（多轮互评）' : '@点名 / 主持挑人'
+  const indepLabel = detail.independentFirst ? '先独立表态：开' : '先独立表态：关'
+
+  el.stageTopTitle.textContent = detail.name
+  el.stageTopSub.hidden = false
+  el.stageTopSub.textContent = `${detail.memberIds.length} 位成员`
+  el.stageTopBadge.hidden = detail.state === 'idle'
+  el.stageTopBadge.className = `dpm_tag state-${detail.state}`
+  el.stageTopBadge.textContent = GROUP_STATE_LABELS[detail.state] || detail.state
+  el.groupMeta.textContent = `${modeLabel} · ${indepLabel}`
+
+  if (lastRenderedGroupKey !== groupId) {
+    el.groupInput.value = session.draftInput
+    syncComposerHeight(el.groupInput)
+    lastRenderedGroupKey = groupId
+  } else if (el.groupInput.value !== session.draftInput && session.draftInput === '') {
+    el.groupInput.value = ''
+    syncComposerHeight(el.groupInput)
+  }
+
+  el.btnToggleMembers.setAttribute('aria-expanded', String(state.membersDrawerOpen))
+  el.groupMembersDrawer.hidden = !state.membersDrawerOpen
+  el.groupMembersHint.textContent = `共 ${detail.memberIds.length} 位角色`
+  el.groupMembersList.innerHTML = detail.memberIds.length === 0
+    ? '<span class="dpm_hint">当前群聊暂无成员。</span>'
+    : detail.memberIds.map(id => `<span class="dpm_recallChip">${escapeHtml(getTwinNameById(id))}</span>`).join('')
+
+  if (detail.memberIds.length > 0) {
+    el.groupMentionBar.hidden = false
+    const allChip = '<button type="button" class="dpm_mentionChip" data-insert-mention="所有人">@所有人</button>'
+    const memberChips = detail.memberIds.map(id => {
+      const fullName = getTwinNameById(id)
+      return `<button type="button" class="dpm_mentionChip" data-insert-mention="${escapeHtml(fullName)}">@${escapeHtml(fullName)}</button>`
+    }).join('')
+    el.groupMentionBar.innerHTML = allChip + memberChips
+  } else {
+    el.groupMentionBar.hidden = true
+  }
+
+  if (session.loadError) {
+    el.groupNotice.hidden = false
+    el.groupNotice.className = 'dpm_notice tone-error'
+    el.groupNotice.textContent = `加载群聊详情失败：${session.loadError.message}`
+  } else if (session.notice) {
+    el.groupNotice.hidden = false
+    el.groupNotice.className = `dpm_notice tone-${session.notice.tone || 'info'}`
+    el.groupNotice.textContent = session.notice.text
+  } else if (detail.state === 'interrupted') {
+    el.groupNotice.hidden = false
+    el.groupNotice.className = 'dpm_notice tone-warn'
+    el.groupNotice.textContent = detail.error?.message || '上一轮讨论已中断（可能因引擎重启或手动停止），以下为已提交保存的发言。'
+  } else if (detail.state === 'failed') {
+    el.groupNotice.hidden = false
+    el.groupNotice.className = 'dpm_notice tone-error'
+    el.groupNotice.textContent = detail.error?.message || '本轮群聊执行失败，请检查模型或成员配置后重试。'
+  } else {
+    el.groupNotice.hidden = true
+  }
+
+  const messages = Array.isArray(detail.messages) ? detail.messages : []
+  const parts = []
+  if (session.loading && !session.loaded) {
+    parts.push('<p class="dpm_empty">正在加载群聊记录…</p>')
+  } else if (detail.memberIds.length === 0 && messages.length === 0) {
+    parts.push('<p class="dpm_empty">这是一个空群，暂无角色成员。请新建包含角色的群聊。</p>')
+  } else if (messages.length === 0) {
+    parts.push('<p class="dpm_empty">在下方发一条问题或议题，群里的角色会按设定依次作答，已提交的发言将自动更新。</p>')
+  } else {
+    for (const msg of messages) {
+      if (msg.role === 'user') {
+        parts.push(`<div class="dpm_bubbleUser" data-msg-id="${escapeHtml(msg.id)}">${renderSafeMessageHtml(msg.text)}</div>`)
+      } else {
+        const speaker = msg.memberName || (msg.memberId ? getTwinNameById(msg.memberId) : '角色')
+        const avatarText = getAvatarLabel(speaker)
+        const phaseTag = msg.phase === 'independent'
+          ? '<span class="dpm_tag">独立表态</span>'
+          : msg.phase === 'discuss'
+            ? `<span class="dpm_tag">第 ${msg.round || 2} 轮讨论</span>`
+            : ''
+        parts.push(`
+          <div class="dpm_msgRow" data-msg-id="${escapeHtml(msg.id)}">
+            <div class="dpm_avatar" title="${escapeHtml(speaker)}">${escapeHtml(avatarText)}</div>
+            <div class="dpm_msgBody">
+              <div class="dpm_msgAuthor"><span>${escapeHtml(speaker)}</span>${phaseTag}</div>
+              <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">${renderSafeMessageHtml(msg.text)}</div>
+            </div>
+          </div>
+        `)
+      }
+    }
+  }
+  el.groupMessages.innerHTML = parts.join('')
+  scrollToBottom(el.groupMessages)
+
+  const isRunning = detail.state === 'running'
+  el.groupInput.placeholder = detail.mode === 'discuss'
+    ? '抛出议题，让群成员展开多轮讨论（Enter 发送，Shift+Enter 换行）'
+    : '输入消息，@名字 点名或直接发问（Enter 发送，Shift+Enter 换行）'
+  el.groupStatusBar.hidden = !isRunning
+  el.groupStatusText.textContent = session.stopping
+    ? '正在停止本轮群聊…'
+    : '群聊运行中，正在轮询已提交发言…'
+  el.btnGroupStop.hidden = !isRunning
+  el.btnGroupStop.disabled = session.stopping
+  el.btnGroupSend.hidden = isRunning
+  el.btnGroupSend.disabled = isRunning
+    || session.sending
+    || !el.groupInput.value.trim()
+    || detail.memberIds.length === 0
+    || state.engine.status === 'unavailable'
+    || state.engine.status === 'unconfigured'
+}
+
+function render(state) {
+  renderEngineBar(state)
+  renderSidebar(state)
+
+  el.viewEmpty.hidden = state.activeView.kind !== 'empty'
+  el.viewTwin.hidden = state.activeView.kind !== 'twin'
+  el.viewGroup.hidden = state.activeView.kind !== 'group'
+
+  if (state.activeView.kind === 'empty') {
+    el.stageTopTitle.textContent = '群体智能'
+    el.stageTopSub.hidden = true
+    el.stageTopBadge.hidden = true
+    el.stageEmptyStatus.textContent = state.engine.status === 'ready'
+      ? '点击左侧「+ 导入角色目录」导入本地角色，或切换到「群聊」创建多角色讨论群。'
+      : (state.engine.message || '请先检查引擎状态或导入角色。')
+  } else if (state.activeView.kind === 'twin') {
+    renderTwinView(state)
+  } else if (state.activeView.kind === 'group') {
+    renderGroupView(state)
+  }
+}
+
+function getFilteredPickerTwins() {
+  const q = el.inputGroupMemberSearch.value.trim().toLowerCase()
+  return store.state.twins.filter(t =>
+    !q || t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q)
+  )
+}
+
+function renderGroupMemberPicker() {
+  const twins = getFilteredPickerTwins()
+  el.groupSelectedCount.textContent = `已选 ${selectedGroupMemberIds.size} 人`
+
+  if (twins.length === 0) {
+    el.groupMemberPicker.innerHTML = '<p class="dpm_hint">没有可选的角色</p>'
+    return
+  }
+
+  el.groupMemberPicker.innerHTML = twins.map(t => {
+    const checked = selectedGroupMemberIds.has(t.id) ? ' checked' : ''
+    return `
+      <label class="dpm_memberCheck">
+        <input type="checkbox" value="${escapeHtml(t.id)}"${checked} />
+        <span class="dpm_memberCheckText">${escapeHtml(t.name)}</span>
+      </label>
+    `
+  }).join('')
+}
+
+function openImportModal() {
+  el.importError.hidden = true
+  el.importError.textContent = ''
+  el.inputImportDir.value = ''
+  openModal(el.modalImport, el.inputImportDir)
+}
+
+function openCreateGroupModal() {
+  el.createGroupError.hidden = true
+  el.createGroupError.textContent = ''
+  el.inputGroupName.value = ''
+  el.inputGroupMemberSearch.value = ''
+  selectedGroupMemberIds.clear()
+  renderGroupMemberPicker()
+  openModal(el.modalCreateGroup, el.inputGroupName)
+}
+
+// Event bindings
+el.btnRefreshAll.addEventListener('click', () => store.refreshEngineAndWorkspace())
+el.engineStatusPill.addEventListener('click', () => store.refreshEngineAndWorkspace())
+el.btnRetryEngine.addEventListener('click', () => store.refreshEngineAndWorkspace())
+
+el.btnSidebarPrimaryAction.addEventListener('click', () => {
+  if (store.state.navTab === 'groups') openCreateGroupModal()
+  else openImportModal()
+})
+
+el.modelSelect.addEventListener('change', async () => {
+  const value = el.modelSelect.value
+  if (!value) return
+  const [provider, ...rest] = value.split('::')
+  const model = rest.join('::')
+  const res = await store.selectModel(provider, model)
+  if (res?.ok) showToast(`已切换模型：${provider} / ${model}`)
+  else showToast(`切换模型失败：${res?.error?.message || '未知错误'}`)
+})
+
+el.mockScenarioSelect.addEventListener('change', async () => {
+  try {
+    await store.switchMockScenario(el.mockScenarioSelect.value)
+    showToast(`模拟场景已切换：${el.mockScenarioSelect.selectedOptions[0]?.textContent || el.mockScenarioSelect.value}`)
+  } catch (err) {
+    showToast(`切换场景失败：${err.message}`)
+  }
+})
+
+el.tabTwins.addEventListener('click', () => store.setNavTab('twins'))
+el.tabGroups.addEventListener('click', () => store.setNavTab('groups'))
+el.sidebarFilter.addEventListener('input', e => store.setFilterText(e.target.value))
+
+el.twinList.addEventListener('click', e => {
+  const btn = e.target.closest('[data-open-twin]')
+  if (btn) store.openTwin(btn.dataset.openTwin)
+})
+
+el.groupList.addEventListener('click', e => {
+  const btn = e.target.closest('[data-open-group]')
+  if (btn) store.openGroup(btn.dataset.openGroup)
+})
+
+for (const btn of [el.btnEmptyImport, el.btnWelcomeImport].filter(Boolean)) {
+  btn.addEventListener('click', openImportModal)
+}
+for (const btn of [el.btnEmptyCreateGroup, el.btnWelcomeGroup].filter(Boolean)) {
+  btn.addEventListener('click', openCreateGroupModal)
+}
+
+document.addEventListener('click', e => {
+  const closeBtn = e.target.closest('[data-close-modal]')
+  if (closeBtn) {
+    const target = document.getElementById(closeBtn.dataset.closeModal)
+    if (target) closeModal(target)
+    return
+  }
+  const fillBtn = e.target.closest('[data-fill-path]')
+  if (fillBtn) {
+    el.inputImportDir.value = fillBtn.dataset.fillPath
+    el.inputImportDir.focus()
+    return
+  }
+  const retryBtn = e.target.closest('[data-retry-twin-draft]')
+  if (retryBtn) {
+    const twinId = retryBtn.dataset.retryTwinDraft
+    const session = store.ensureTwinSession(twinId)
+    const text = session.failedDraft?.userText || el.twinInput.value
+    if (text.trim()) store.sendTwinMessage(twinId, text)
+    return
+  }
+  const dismissBtn = e.target.closest('[data-dismiss-twin-draft]')
+  if (dismissBtn) {
+    store.dismissFailedDraft(dismissBtn.dataset.dismissTwinDraft)
+    return
+  }
+  const mentionBtn = e.target.closest('[data-insert-mention]')
+  if (mentionBtn) {
+    const token = `@${mentionBtn.dataset.insertMention} `
+    const cur = el.groupInput.value
+    el.groupInput.value = cur && !cur.endsWith(' ') ? `${cur} ${token}` : `${cur}${token}`
+    syncComposerHeight(el.groupInput)
+    if (store.state.activeView.kind === 'group') {
+      store.setGroupDraft(store.state.activeView.id, el.groupInput.value)
+      el.btnGroupSend.disabled = !el.groupInput.value.trim()
+    }
+    el.groupInput.focus()
+  }
+})
+
+for (const backdrop of [el.modalImport, el.modalCreateGroup]) {
+  backdrop.addEventListener('click', e => {
+    if (e.target === backdrop) closeModal(backdrop)
+  })
+}
+
+el.formImport.addEventListener('submit', async e => {
+  e.preventDefault()
+  const directory = el.inputImportDir.value.trim()
+  if (!directory) {
+    el.importError.hidden = false
+    el.importError.textContent = '请输入本地角色目录路径。'
+    el.inputImportDir.focus()
+    return
+  }
+  el.importError.hidden = true
+  el.btnSubmitImport.disabled = true
+  try {
+    const imported = await store.importTwinDirectory(directory)
+    closeModal(el.modalImport)
+    showToast(`已导入并打开：${imported.name || imported.id}`)
+    el.twinInput.focus()
+  } catch (err) {
+    el.importError.hidden = false
+    el.importError.textContent = err.message || '导入失败，请核对路径。'
+  } finally {
+    el.btnSubmitImport.disabled = false
+  }
+})
+
+el.inputGroupMemberSearch.addEventListener('input', renderGroupMemberPicker)
+el.btnGroupSelectAll.addEventListener('click', () => {
+  for (const t of getFilteredPickerTwins()) selectedGroupMemberIds.add(t.id)
+  renderGroupMemberPicker()
+})
+el.btnGroupClearMembers.addEventListener('click', () => {
+  selectedGroupMemberIds.clear()
+  renderGroupMemberPicker()
+})
+el.groupMemberPicker.addEventListener('change', e => {
+  const input = e.target.closest('input[type="checkbox"]')
+  if (!input) return
+  if (input.checked) selectedGroupMemberIds.add(input.value)
+  else selectedGroupMemberIds.delete(input.value)
+  el.groupSelectedCount.textContent = `已选 ${selectedGroupMemberIds.size} 人`
+})
+
+el.formCreateGroup.addEventListener('submit', async e => {
+  e.preventDefault()
+  const name = el.inputGroupName.value.trim()
+  if (!name) {
+    el.createGroupError.hidden = false
+    el.createGroupError.textContent = '请输入群名称。'
+    el.inputGroupName.focus()
+    return
+  }
+  const mode = el.selectGroupMode.value === 'discuss' ? 'discuss' : 'mention'
+  const independentFirst = el.inputGroupIndependent.checked
+  const memberIds = Array.from(selectedGroupMemberIds)
+
+  el.createGroupError.hidden = true
+  el.btnSubmitGroup.disabled = true
+  try {
+    const created = await store.createAndOpenGroup({ name, memberIds, mode, independentFirst })
+    closeModal(el.modalCreateGroup)
+    showToast(`已创建群聊：${created.name}`)
+    el.groupInput.focus()
+  } catch (err) {
+    el.createGroupError.hidden = false
+    el.createGroupError.textContent = err.message || '创建群聊失败。'
+  } finally {
+    el.btnSubmitGroup.disabled = false
+  }
+})
+
+el.btnRefreshTwin.addEventListener('click', () => {
+  if (store.state.activeView.kind === 'twin') store.reloadTwinDetail(store.state.activeView.id)
+})
+el.twinInput.addEventListener('input', e => {
+  syncComposerHeight(e.target)
+  if (store.state.activeView.kind === 'twin') {
+    store.setTwinDraft(store.state.activeView.id, e.target.value)
+    const session = store.ensureTwinSession(store.state.activeView.id)
+    el.btnTwinSend.disabled = session.streaming
+      || !e.target.value.trim()
+      || store.state.engine.status === 'unavailable'
+      || store.state.engine.status === 'unconfigured'
+  }
+})
+el.btnTwinSend.addEventListener('click', () => {
+  if (store.state.activeView.kind !== 'twin') return
+  store.sendTwinMessage(store.state.activeView.id, el.twinInput.value)
+})
+el.btnTwinStop.addEventListener('click', () => {
+  if (store.state.activeView.kind !== 'twin') return
+  store.cancelTwinMessage(store.state.activeView.id)
+})
+el.twinInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault()
+    if (!el.btnTwinSend.disabled) store.sendTwinMessage(store.state.activeView.id, el.twinInput.value)
+  }
+})
+
+el.btnToggleMembers.addEventListener('click', () => store.toggleMembersDrawer())
+el.btnRefreshGroup.addEventListener('click', () => {
+  if (store.state.activeView.kind === 'group') store.reloadGroupDetail(store.state.activeView.id)
+})
+el.groupInput.addEventListener('input', e => {
+  syncComposerHeight(e.target)
+  if (store.state.activeView.kind === 'group') {
+    store.setGroupDraft(store.state.activeView.id, e.target.value)
+    const session = store.ensureGroupSession(store.state.activeView.id)
+    const detail = session.detail
+    el.btnGroupSend.disabled = detail?.state === 'running'
+      || session.sending
+      || !e.target.value.trim()
+      || (detail?.memberIds?.length ?? 0) === 0
+      || store.state.engine.status === 'unavailable'
+      || store.state.engine.status === 'unconfigured'
+  }
+})
+el.btnGroupSend.addEventListener('click', () => {
+  if (store.state.activeView.kind !== 'group') return
+  store.sendGroupMessage(store.state.activeView.id, el.groupInput.value)
+})
+el.btnGroupStop.addEventListener('click', () => {
+  if (store.state.activeView.kind !== 'group') return
+  store.cancelGroupMessage(store.state.activeView.id)
+})
+el.groupInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault()
+    if (!el.btnGroupSend.disabled) store.sendGroupMessage(store.state.activeView.id, el.groupInput.value)
+  }
+})
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return
+  if (!el.modalImport.hidden) { closeModal(el.modalImport); return }
+  if (!el.modalCreateGroup.hidden) { closeModal(el.modalCreateGroup); return }
+  if (store.state.activeView.kind === 'twin') {
+    const session = store.ensureTwinSession(store.state.activeView.id)
+    if (session.streaming) store.cancelTwinMessage(store.state.activeView.id)
+  } else if (store.state.activeView.kind === 'group') {
+    const session = store.ensureGroupSession(store.state.activeView.id)
+    if (session.detail?.state === 'running') store.cancelGroupMessage(store.state.activeView.id)
+  }
+})
+
+window.addEventListener('pagehide', () => store.dispose())
+window.addEventListener('beforeunload', () => store.dispose())
+
+store.refreshEngineAndWorkspace()

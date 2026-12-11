@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>群体智能 · Collective Intelligence</title>
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <div id="app" class="dpm_appFrame">
+    <div id="engine-banner" class="dpm_engineBanner" role="alert" hidden>
+      <div class="dpm_engineBannerBody">
+        <strong id="engine-banner-title">引擎状态异常</strong>
+        <span id="engine-banner-message"></span>
+        <code id="engine-banner-path" class="dpm_engineBannerPath" hidden></code>
+      </div>
+      <div class="dpm_engineBannerActions">
+        <button id="btn-retry-engine" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">重试连接</button>
+      </div>
+    </div>
+
+    <div class="dpm_studioInline">
+      <div class="dpm_studio">
+        <aside id="sidebar" class="dpm_studioSide" aria-label="角色与群聊导航">
+          <div class="dpm_studioBrand">
+            <div class="dpm_studioTitleRow">
+              <h1 class="dpm_studioTitle">
+                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <circle cx="7.2" cy="6.8" r="2.6" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M2.6 15.2c.6-2.5 2.3-3.9 4.6-3.9s4 1.4 4.6 3.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <circle cx="13.8" cy="7.6" r="2" stroke="currentColor" stroke-width="1.4"/>
+                  <path d="M12.8 11.4c1.9.3 3.4 1.4 4 3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+                <span>群体智能</span>
+              </h1>
+              <button id="btn-refresh-all" class="dpm_btn dpm_btnGhost dpm_btnSm" type="button" title="刷新引擎与列表">刷新</button>
+            </div>
+
+            <div class="dpm_sideSwitch" role="tablist" aria-label="视图切换">
+              <button id="tab-twins" class="dpm_sideSwitchBtn" type="button" role="tab" aria-selected="true" aria-pressed="true" aria-controls="panel-list-twins">
+                单人 (<span id="count-twins">0</span>)
+              </button>
+              <button id="tab-groups" class="dpm_sideSwitchBtn" type="button" role="tab" aria-selected="false" aria-pressed="false" aria-controls="panel-list-groups">
+                群聊 (<span id="count-groups">0</span>)
+              </button>
+            </div>
+
+            <button id="btn-sidebar-primary-action" class="dpm_btn dpm_btnOutline dpm_btnSm dpm_btnBlock" type="button">
+              + 导入角色目录
+            </button>
+
+            <input
+              id="sidebar-filter"
+              class="dpm_input"
+              type="search"
+              placeholder="搜索角色…"
+              aria-label="搜索角色或群聊"
+            />
+          </div>
+
+          <nav id="panel-list-twins" class="dpm_studioRoster" role="tabpanel" aria-labelledby="tab-twins">
+            <div id="twin-list" class="dpm_rosterInner" role="listbox" aria-label="可用角色列表"></div>
+            <div id="twin-list-empty" class="dpm_empty" hidden>
+              <p class="dpm_emptyText">尚未导入任何本地角色目录</p>
+              <button id="btn-empty-import" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">+ 导入角色目录</button>
+            </div>
+          </nav>
+
+          <nav id="panel-list-groups" class="dpm_studioRoster" role="tabpanel" aria-labelledby="tab-groups" hidden>
+            <div id="group-list" class="dpm_rosterInner" role="listbox" aria-label="群聊列表"></div>
+            <div id="group-list-empty" class="dpm_empty" hidden>
+              <p class="dpm_emptyText">点击上方「新建孪生群聊」，把已有角色拉进同一个群讨论。</p>
+              <button id="btn-empty-create-group" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">+ 新建孪生群聊</button>
+            </div>
+          </nav>
+        </aside>
+
+        <main id="main-stage" class="dpm_studioMain" tabindex="-1">
+          <header class="dpm_studioTop" role="banner">
+            <div class="dpm_studioTopLeft">
+              <span id="stage-top-title" class="dpm_studioTopName">群体智能</span>
+              <span id="stage-top-sub" class="dpm_hint" hidden></span>
+              <span id="stage-top-badge" class="dpm_tag" hidden></span>
+              <span class="dpm_studioTopSep" aria-hidden="true"></span>
+              <button id="engine-status-pill" class="dpm_statusPill status-starting" type="button" title="点击刷新引擎状态" aria-live="polite">
+                <span class="dpm_statusDot" aria-hidden="true"></span>
+                <span id="engine-status-label">连接中…</span>
+              </button>
+            </div>
+
+            <div class="dpm_toggleGroup">
+              <label class="dpm_toggleItem" for="model-select">
+                <span class="dpm_label">模型</span>
+                <select id="model-select" class="dpm_select" aria-label="选择推理模型" disabled>
+                  <option value="">加载中…</option>
+                </select>
+              </label>
+
+              <div id="mock-toolbar" class="dpm_toggleItem" hidden>
+                <label class="dpm_label" for="mock-scenario-select">场景</label>
+                <select id="mock-scenario-select" class="dpm_select" aria-label="切换模拟后端场景">
+                  <option value="normal">正常流式</option>
+                  <option value="slow">延迟响应</option>
+                  <option value="drop-no-done">断流缺 done</option>
+                  <option value="late-after-cancel">取消后迟到</option>
+                  <option value="unconfigured">引擎未配置</option>
+                  <option value="unavailable">服务不可用</option>
+                  <option value="starting">引擎启动中</option>
+                </select>
+              </div>
+            </div>
+          </header>
+
+          <!-- Empty / Welcome State -->
+          <section id="view-empty" class="dpm_studioBody">
+            <div class="dpm_card">
+              <p id="stage-empty-status" class="dpm_empty">点击左侧「+ 导入角色目录」导入本地角色，或切换到「群聊」创建多角色讨论群。</p>
+              <div class="dpm_actions">
+                <button id="btn-welcome-import" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="button">+ 导入角色目录</button>
+                <button id="btn-welcome-group" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">+ 新建孪生群聊</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Single Twin Chat View -->
+          <section id="view-twin" class="dpm_studioBody" hidden>
+            <div class="dpm_chatPane">
+              <div class="dpm_chatSubbar">
+                <span id="twin-subtitle" class="dpm_hint"></span>
+                <button id="btn-refresh-twin" class="dpm_btn dpm_btnGhost dpm_btnSm" type="button" title="重新拉取该角色最新历史">刷新历史</button>
+              </div>
+
+              <div id="twin-notice" class="dpm_notice" role="status" hidden></div>
+
+              <div id="twin-messages" class="dpm_chatLog" role="log" aria-live="polite" aria-label="单聊消息记录"></div>
+
+              <div class="dpm_chatComposer">
+                <div id="twin-status-bar" class="dpm_composerStatus" hidden>
+                  <span class="dpm_spinner" aria-hidden="true"></span>
+                  <span id="twin-status-text">等待响应…</span>
+                </div>
+                <div class="dpm_composerBar">
+                  <textarea
+                    id="twin-input"
+                    class="dpm_composerInput"
+                    rows="1"
+                    placeholder="向角色提问或追问（Enter 发送，Shift+Enter 换行）"
+                    aria-label="单聊消息输入框"
+                  ></textarea>
+                  <button id="btn-twin-stop" class="dpm_sendCircle dpm_sendCircleStop" type="button" title="停止生成 (Esc)" aria-label="停止生成" hidden>■</button>
+                  <button id="btn-twin-send" class="dpm_sendCircle" type="button" title="发送 (Enter)" aria-label="发送消息" disabled>↑</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Group Chat View -->
+          <section id="view-group" class="dpm_studioBody" hidden>
+            <div class="dpm_chatPane">
+              <div class="dpm_cardHeader">
+                <span id="group-meta" class="dpm_hint"></span>
+                <div class="dpm_actions">
+                  <button id="btn-toggle-members" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" aria-expanded="false">查看成员</button>
+                  <button id="btn-refresh-group" class="dpm_btn dpm_btnGhost dpm_btnSm" type="button" title="手动刷新群聊详情">刷新</button>
+                </div>
+              </div>
+
+              <div id="group-members-drawer" class="dpm_membersDrawer" hidden>
+                <div class="dpm_cardHeader">
+                  <span class="dpm_label">群成员</span>
+                  <span id="group-members-hint" class="dpm_hint"></span>
+                </div>
+                <div id="group-members-list" class="dpm_mentionBar"></div>
+              </div>
+
+              <div id="group-mention-bar" class="dpm_mentionBar" hidden></div>
+
+              <div id="group-notice" class="dpm_notice" role="status" hidden></div>
+
+              <div id="group-messages" class="dpm_chatLog" role="log" aria-live="polite" aria-label="群聊消息记录"></div>
+
+              <div class="dpm_chatComposer">
+                <div id="group-status-bar" class="dpm_composerStatus" hidden>
+                  <span class="dpm_spinner" aria-hidden="true"></span>
+                  <span id="group-status-text">成员讨论中，正在轮询已提交发言…</span>
+                </div>
+                <div class="dpm_composerBar">
+                  <textarea
+                    id="group-input"
+                    class="dpm_composerInput"
+                    rows="1"
+                    placeholder="抛出议题或 @成员 点名提问（Enter 发送，Shift+Enter 换行）"
+                    aria-label="群聊消息输入框"
+                  ></textarea>
+                  <button id="btn-group-stop" class="dpm_sendCircle dpm_sendCircleStop" type="button" title="停止本轮发言 (Esc)" aria-label="停止群聊" hidden>■</button>
+                  <button id="btn-group-send" class="dpm_sendCircle" type="button" title="发送到群聊 (Enter)" aria-label="发送群聊消息" disabled>↑</button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Twin Dialog (aligned with original DSH Modal) -->
+  <div id="modal-import" class="dpm_modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modal-import-title" hidden>
+    <div class="dpm_modalCard">
+      <div class="dpm_modalHeader">
+        <h2 id="modal-import-title" class="dpm_modalTitle">导入本地角色目录</h2>
+        <button class="dpm_modalClose" type="button" data-close-modal="modal-import" aria-label="关闭弹窗">×</button>
+      </div>
+      <form id="form-import" class="dpm_root" novalidate>
+        <div class="dpm_field">
+          <label class="dpm_label" for="input-import-dir">本地角色文件夹路径（网页无法直接读取本机绝对路径，请手动输入或粘贴）</label>
+          <input
+            id="input-import-dir"
+            class="dpm_input"
+            type="text"
+            autocomplete="off"
+            placeholder="例如：C:\path\to\persona-folder"
+            required
+          />
+        </div>
+        <div class="dpm_mentionBar">
+          <span class="dpm_hint">示例路径：</span>
+          <button type="button" class="dpm_mentionChip" data-fill-path="C:\demo\personas\zhou-security">C:\demo\personas\zhou-security</button>
+          <button type="button" class="dpm_mentionChip" data-fill-path="/Users/demo/personas/wu-researcher">/Users/demo/personas/wu-researcher</button>
+        </div>
+        <div id="import-error" class="dpm_error" role="alert" hidden></div>
+        <div class="dpm_actions">
+          <button id="btn-submit-import" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit">确认</button>
+          <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-close-modal="modal-import">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Group Dialog (aligned with original DSH Modal) -->
+  <div id="modal-create-group" class="dpm_modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modal-group-title" hidden>
+    <div class="dpm_modalCard dpm_modalWide">
+      <div class="dpm_modalHeader">
+        <h2 id="modal-group-title" class="dpm_modalTitle">新建孪生群聊</h2>
+        <button class="dpm_modalClose" type="button" data-close-modal="modal-create-group" aria-label="关闭弹窗">×</button>
+      </div>
+      <form id="form-create-group" class="dpm_root" novalidate>
+        <div class="dpm_field">
+          <label class="dpm_label" for="input-group-name">群名称</label>
+          <input
+            id="input-group-name"
+            class="dpm_input"
+            type="text"
+            maxlength="60"
+            placeholder="例如：架构与方案评审会"
+            required
+          />
+        </div>
+
+        <div class="dpm_field">
+          <div class="dpm_cardHeader">
+            <label class="dpm_label" for="input-group-member-search">选择群成员（<span id="group-selected-count">已选 0 人</span>）</label>
+            <div class="dpm_actions">
+              <button id="btn-group-select-all" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">全选当前</button>
+              <button id="btn-group-clear-members" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">清空</button>
+            </div>
+          </div>
+          <input
+            id="input-group-member-search"
+            class="dpm_input"
+            type="search"
+            placeholder="搜索要拉进群的角色…"
+            aria-label="搜索可选角色"
+          />
+          <div id="group-member-picker" class="dpm_memberGrid" role="group" aria-label="角色勾选列表"></div>
+        </div>
+
+        <div class="dpm_actions">
+          <span class="dpm_label">发言模式</span>
+          <select id="select-group-mode" class="dpm_select" aria-label="群聊发言模式">
+            <option value="mention">@点名 / 主持挑人 (mention)</option>
+            <option value="discuss">自由讨论（多轮互评 / discuss）</option>
+          </select>
+
+          <label class="dpm_toggleItem" for="input-group-independent">
+            <span class="dpm_label">先独立表态</span>
+            <input id="input-group-independent" class="dpm_switch" type="checkbox" role="switch" checked />
+          </label>
+        </div>
+
+        <div id="create-group-error" class="dpm_error" role="alert" hidden></div>
+
+        <div class="dpm_actions">
+          <button id="btn-submit-group" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit">确认</button>
+          <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-close-modal="modal-create-group">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="dpm_toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
