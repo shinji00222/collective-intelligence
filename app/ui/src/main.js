@@ -1081,6 +1081,7 @@ byId('application-exit-confirm').addEventListener('click', async event => {
     const stopped = byId('application-stopped')
     stopped.hidden = false
     stopped.focus()
+    window.chrome?.webview?.postMessage('ci:exit')
   } catch (ex) {
     error.textContent = ex.message
     error.hidden = false

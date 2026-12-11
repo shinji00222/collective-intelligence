@@ -2,6 +2,12 @@
 
 独立前端工作区，沿用原 `client.js` 深色 DSH「数字孪生」工作台视觉与交互结构，集中对接并行开发 API 基线。
 
+## Windows 桌面版
+
+在仓库根目录运行 `npm run build:desktop`，然后运行 `dist/windows-desktop/CollectiveIntelligence.exe`。整个目录是便携版，包含应用和本地后端。显示界面使用 Windows 的 WebView2 运行时。构建时可用 `--sdk` 指定已解压的 WebView2 SDK，用 `--output` 指定输出目录。
+
+默认直连模型 API，`--preview` 进入模拟验收。可通过 `--data-dir` 指定产品数据，`--cache-dir` 指定可写的界面缓存目录。关闭窗口时会停止该窗口启动的本地服务。
+
 ## 启动与构建命令
 
 在仓库根目录运行 `npm run start:app` 启动独立应用，在「设置 → 模型提供商」填写 API 地址、协议、密钥和模型目录，再到「默认模型」选择。默认直接请求提供商 API。支持 Anthropic Messages、OpenAI Chat Completions 和 OpenAI Responses。Windows 下的密钥使用当前用户的 DPAPI 保护。
