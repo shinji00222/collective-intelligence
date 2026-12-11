@@ -148,9 +148,12 @@
               <label id="twin-medical-switch" class="dpm_toggleItem" hidden>限医学文献<input class="dpm_switch" name="medicalSearchEnabled" type="checkbox" role="switch" disabled /></label>
               <div class="dpm_twinHelp">
                 <button id="twin-help-button" class="dpm_helpButton" type="button" aria-label="对话设置说明" aria-expanded="false" aria-controls="twin-help-text">?</button>
-                <div id="twin-help-text" class="dpm_helpPopover" hidden>
-                  翻译按角色语言处理对话，情景记忆会召回角色语料。两步推演先构思再生成回复。联网查资料按需检索公开信息。
-                </div>
+                <dl id="twin-help-text" class="dpm_helpPopover" hidden>
+                  <dt>翻译</dt><dd>按角色语言处理对话。</dd>
+                  <dt>情景记忆</dt><dd>召回角色的语料和经历。</dd>
+                  <dt>两步推演</dt><dd>先构思，再生成回复。</dd>
+                  <dt>联网查资料</dt><dd>按需检索公开信息。</dd>
+                </dl>
               </div>
             </div>
             <div id="twin-panel-chat" class="dpm_chatPane" role="tabpanel" aria-labelledby="twin-tab-chat">

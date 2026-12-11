@@ -7,10 +7,21 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
   const switches = byId('twin-switches')
   const helpButton = byId('twin-help-button')
   const helpText = byId('twin-help-text')
+  function positionHelp() {
+    if (helpText.hidden) return
+    const bounds = switches.getBoundingClientRect()
+    helpText.style.maxWidth = bounds.width + 'px'
+    helpText.style.removeProperty('--help-shift')
+    const box = helpText.getBoundingClientRect()
+    const shift = Math.max(bounds.left - box.left, Math.min(0, bounds.right - box.right))
+    if (shift) helpText.style.setProperty('--help-shift', shift + 'px')
+  }
   function showHelp(open) {
     helpText.hidden = !open
     helpButton.setAttribute('aria-expanded', String(open))
+    if (open) positionHelp()
   }
+  window.addEventListener('resize', positionHelp)
   helpButton.addEventListener('click', () => showHelp(helpText.hidden))
   document.addEventListener('click', event => {
     if (!helpText.hidden && !event.target.closest('.dpm_twinHelp')) showHelp(false)
