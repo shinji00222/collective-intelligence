@@ -19,6 +19,7 @@ const binaries = join(sdk, 'lib', 'net462')
 const files = ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll']
 const compiler = join(process.env.SystemRoot || 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe')
 const executable = join(output, 'CollectiveIntelligence.exe')
+const icon = join(root, 'app', 'desktop', 'collective-intelligence.ico')
 const runtime = join(output, 'application')
 
 function run(command, parameters, extra = {}) {
@@ -42,10 +43,12 @@ run(process.execPath, [join(root, 'app', 'ui', 'scripts', 'build.mjs')])
 
 mkdirSync(output, { recursive: true })
 run(compiler, ['/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/utf8output',
-  '/out:' + executable, '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll',
+  '/out:' + executable, '/win32icon:' + icon, '/resource:' + icon + ',CollectiveIntelligence.BrandIcon',
+  '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll',
   '/reference:System.Net.Http.dll', '/reference:System.Web.Extensions.dll',
   ...files.map(name => '/reference:' + join(binaries, name)),
   join(root, 'app', 'desktop', 'Program.cs'),
+  join(root, 'app', 'desktop', 'StartupView.cs'),
 ])
 for (const name of files) copyFileSync(join(binaries, name), join(output, name))
 copyFileSync(join(sdk, 'runtimes', 'win-x64', 'native', 'WebView2Loader.dll'), join(output, 'WebView2Loader.dll'))

@@ -33,9 +33,9 @@ export function createModelSettings({ api, showToast, refreshEngine }) {
     error.hidden = true
     list.replaceChildren()
     add.disabled = !data?.canAdd
-    openConfig.disabled = !data || data.simulated
+    openConfig.hidden = !data || data.simulated
     if (!data) return
-    status.textContent = data.simulated ? '模拟预览 · 可试填设置，真实密钥请在 API 直连模式添加。' : ''
+    status.textContent = data.simulated ? '模拟预览 · 真实密钥请在正式版配置。' : ''
     const account = document.createElement('div')
     account.className = 'ci_providerCard ci_providerRow'
     account.innerHTML = '<strong>DeepSeek 账户</strong>'
@@ -47,11 +47,12 @@ export function createModelSettings({ api, showToast, refreshEngine }) {
     for (const provider of data.providers) {
       const card = document.createElement('article')
       card.className = 'ci_providerCard'
+      const ready = provider.keyConfigured || provider.readyWithoutKey
       card.innerHTML = [
         '<div class="ci_providerRow"><div>',
         '<strong>' + escapeHtml(provider.displayName) + '</strong>',
         '<small>' + escapeHtml(provider.id) + '</small></div>',
-        '<span class="ci_providerBadge' + (provider.keyConfigured ? ' is-ready' : '') + '">',
+        '<span class="ci_providerBadge' + (ready ? ' is-ready' : '') + '">',
         provider.keyConfigured ? '密钥已配置' : provider.readyWithoutKey ? '本地接口可用' : '待配置',
         '</span><button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" aria-label="编辑 '
           + escapeHtml(provider.displayName) + '">编辑</button></div>',

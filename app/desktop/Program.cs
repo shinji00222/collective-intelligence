@@ -30,12 +30,15 @@ namespace CollectiveIntelligence
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             bool preview = Array.IndexOf(args, "--preview") >= 0;
-            string title = preview ? "群体智能 · 验收" : "群体智能";
+            bool acceptance = Array.IndexOf(args, "--acceptance") >= 0;
+            string title = preview ? "群体智能 · 模拟预览" : acceptance ? "群体智能 · 验收" : "群体智能";
+            string profile = preview ? ".collective-intelligence-preview" :
+                acceptance ? ".collective-intelligence-acceptance" : ".collective-intelligence";
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string dataDirectory = Option(args, "--data-dir") ??
-                Path.Combine(home, preview ? ".collective-intelligence-preview" : ".collective-intelligence");
+                Path.Combine(home, profile);
             int port;
-            if (!int.TryParse(Option(args, "--port") ?? (preview ? "46203" : "46205"), out port) || port < 1 || port > 65535)
+            if (!int.TryParse(Option(args, "--port") ?? (preview || acceptance ? "46203" : "46205"), out port) || port < 1 || port > 65535)
             {
                 MessageBox.Show("启动端口无效。", title, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
@@ -69,7 +72,8 @@ namespace CollectiveIntelligence
     sealed class DesktopWindow : Form
     {
         readonly WebView2 view = new WebView2();
-        readonly Label loading = new Label();
+        readonly StartupView loading = new StartupView();
+        readonly Icon windowIcon = DesktopTheme.LoadIcon(32);
         readonly HttpClient client = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false });
         readonly CancellationTokenSource stopping = new CancellationTokenSource();
         readonly string mode;
@@ -95,12 +99,8 @@ namespace CollectiveIntelligence
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(1260, 800);
             MinimumSize = new Size(520, 420);
-            BackColor = Color.FromArgb(21, 21, 23);
-            loading.Dock = DockStyle.Fill;
-            loading.TextAlign = ContentAlignment.MiddleCenter;
-            loading.ForeColor = Color.Gainsboro;
-            loading.Font = new Font("Microsoft YaHei UI", 10f);
-            loading.Text = "正在启动群体智能…";
+            BackColor = DesktopTheme.Background;
+            Icon = windowIcon;
             view.DefaultBackgroundColor = BackColor;
             view.Dock = DockStyle.Fill;
             Controls.Add(view);
@@ -110,11 +110,25 @@ namespace CollectiveIntelligence
             FormClosing += CloseApp;
         }
 
+        protected override void OnHandleCreated(EventArgs args)
+        {
+            base.OnHandleCreated(args);
+            DesktopTheme.ApplyCaption(Handle);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing) windowIcon.Dispose();
+        }
+
         async void StartApp(object sender, EventArgs args)
         {
             try
             {
                 await StartBackend();
+                if (closing) return;
+                loading.ShowStatus("正在准备应用界面…");
                 string viewData = cacheDirectory ?? Path.Combine(dataDirectory, "desktop-view");
                 try { Directory.CreateDirectory(viewData); }
                 catch (UnauthorizedAccessException)
@@ -151,18 +165,19 @@ namespace CollectiveIntelligence
                     if (closing) return;
                     if (!navigation.IsSuccess)
                     {
-                        loading.Text = "应用界面加载失败（" + navigation.WebErrorStatus + "）。请重新打开此窗口。";
+                        loading.ShowError("应用界面加载失败（" + navigation.WebErrorStatus + "）。请重新打开此窗口。");
                         return;
                     }
                     loading.Visible = false;
                     view.Focus();
                 };
+                loading.ShowStatus("正在加载工作台…");
                 webView.Navigate(origin + "/");
             }
             catch (Exception error)
             {
                 if (closing) return;
-                loading.Text = "启动失败\r\n" + error.Message;
+                loading.ShowError(error.Message);
             }
         }
 

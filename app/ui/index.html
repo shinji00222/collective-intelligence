@@ -445,7 +445,10 @@
     <div class="dpm_modalCard dpm_modalWide">
       <div class="dpm_modalHeader">
         <h2 id="application-title" class="dpm_modalTitle"></h2>
-        <button id="application-close" class="dpm_modalClose" type="button" data-close-modal="modal-application" aria-label="关闭弹窗">×</button>
+        <div class="ci_settingsHeaderActions">
+          <button id="open-dsh-config" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" hidden>打开配置文件</button>
+          <button id="application-close" class="dpm_modalClose" type="button" data-close-modal="modal-application" aria-label="关闭弹窗">×</button>
+        </div>
       </div>
       <section id="application-plugins" hidden>
         <div id="plugin-inventory"></div>
@@ -461,18 +464,13 @@
           <button id="settings-show-default" class="ci_settingsNav" type="button" aria-pressed="false">默认模型</button>
         </nav>
         <div class="ci_settingsContent">
+          <p id="provider-list-error" class="dpm_error" role="alert" hidden></p>
           <section id="settings-providers">
-            <div class="ci_settingsTitle">
-              <div>
-                <h3>模型提供商</h3>
-                <p class="dpm_hint">填写 API 密钥后，可在默认模型中选用对应模型。</p>
-              </div>
-              <button id="open-dsh-config" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" disabled>打开配置文件</button>
-            </div>
+            <h3>模型提供商</h3>
+            <p class="dpm_hint">配置提供商的 API 密钥，再选择默认模型。</p>
             <p id="provider-status" class="dpm_hint" role="status"></p>
             <div id="provider-list" class="ci_providerList"></div>
             <button id="add-model-provider" class="ci_addProvider" type="button" disabled>＋ 添加模型提供商</button>
-            <p id="provider-list-error" class="dpm_error" role="alert" hidden></p>
           </section>
           <section id="settings-default" class="dpm_root" hidden>
             <h3>默认推理模型</h3>
@@ -529,7 +527,7 @@
       <p class="dpm_error ci_editorError" role="alert" hidden></p>
       <div class="ci_providerActions">
         <button class="dpm_btn dpm_btnGhost dpm_btnSm ci_cancelProvider" type="button">取消</button>
-        <button class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit">保存提供商</button>
+        <button class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit">保存</button>
       </div>
     </form>
   </template>
