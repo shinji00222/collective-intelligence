@@ -37,8 +37,6 @@ const el = {
   mockToolbar: document.getElementById('mock-toolbar'),
   mockScenarioSelect: document.getElementById('mock-scenario-select'),
 
-  btnOpenImport: document.getElementById('btn-open-import'),
-  btnOpenCreateGroup: document.getElementById('btn-open-create-group'),
   btnEmptyImport: document.getElementById('btn-empty-import'),
   btnEmptyCreateGroup: document.getElementById('btn-empty-create-group'),
   btnWelcomeImport: document.getElementById('btn-welcome-import'),
@@ -422,7 +420,10 @@ function renderTwinView(state) {
   el.twinStatusText.textContent = session.statusText || '正在生成…'
   el.btnTwinStop.hidden = !session.streaming
   el.btnTwinSend.hidden = session.streaming
-  el.btnTwinSend.disabled = session.streaming || state.engine.status === 'unavailable' || state.engine.status === 'unconfigured'
+  el.btnTwinSend.disabled = session.streaming
+    || !el.twinInput.value.trim()
+    || state.engine.status === 'unavailable'
+    || state.engine.status === 'unconfigured'
 }
 
 function renderGroupView(state) {
@@ -543,6 +544,7 @@ function renderGroupView(state) {
   el.btnGroupSend.hidden = isRunning
   el.btnGroupSend.disabled = isRunning
     || session.sending
+    || !el.groupInput.value.trim()
     || detail.memberIds.length === 0
     || state.engine.status === 'unavailable'
     || state.engine.status === 'unconfigured'
@@ -667,10 +669,10 @@ el.groupList.addEventListener('click', e => {
   store.openGroup(btn.dataset.openGroup)
 })
 
-for (const btn of [el.btnOpenImport, el.btnEmptyImport, el.btnWelcomeImport]) {
+for (const btn of [el.btnEmptyImport, el.btnWelcomeImport].filter(Boolean)) {
   btn.addEventListener('click', openImportModal)
 }
-for (const btn of [el.btnOpenCreateGroup, el.btnEmptyCreateGroup, el.btnWelcomeGroup]) {
+for (const btn of [el.btnEmptyCreateGroup, el.btnWelcomeGroup].filter(Boolean)) {
   btn.addEventListener('click', openCreateGroupModal)
 }
 
@@ -783,8 +785,23 @@ el.formCreateGroup.addEventListener('submit', async e => {
 el.btnRefreshTwin.addEventListener('click', () => {
   if (store.state.activeView.kind === 'twin') store.reloadTwinDetail(store.state.activeView.id)
 })
+function syncComposerHeight(textarea) {
+  textarea.style.height = '24px'
+  const next = Math.min(textarea.scrollHeight, 140)
+  textarea.style.height = `${Math.max(24, next)}px`
+  textarea.style.overflowY = textarea.scrollHeight > 140 ? 'auto' : 'hidden'
+}
+
 el.twinInput.addEventListener('input', e => {
-  if (store.state.activeView.kind === 'twin') store.setTwinDraft(store.state.activeView.id, e.target.value)
+  syncComposerHeight(e.target)
+  if (store.state.activeView.kind === 'twin') {
+    store.setTwinDraft(store.state.activeView.id, e.target.value)
+    const session = store.ensureTwinSession(store.state.activeView.id)
+    el.btnTwinSend.disabled = session.streaming
+      || !e.target.value.trim()
+      || store.state.engine.status === 'unavailable'
+      || store.state.engine.status === 'unconfigured'
+  }
 })
 el.btnTwinSend.addEventListener('click', () => {
   if (store.state.activeView.kind !== 'twin') return
@@ -806,7 +823,18 @@ el.btnRefreshGroup.addEventListener('click', () => {
   if (store.state.activeView.kind === 'group') store.reloadGroupDetail(store.state.activeView.id)
 })
 el.groupInput.addEventListener('input', e => {
-  if (store.state.activeView.kind === 'group') store.setGroupDraft(store.state.activeView.id, e.target.value)
+  syncComposerHeight(e.target)
+  if (store.state.activeView.kind === 'group') {
+    store.setGroupDraft(store.state.activeView.id, e.target.value)
+    const session = store.ensureGroupSession(store.state.activeView.id)
+    const detail = session.detail
+    el.btnGroupSend.disabled = detail?.state === 'running'
+      || session.sending
+      || !e.target.value.trim()
+      || (detail?.memberIds?.length ?? 0) === 0
+      || store.state.engine.status === 'unavailable'
+      || store.state.engine.status === 'unconfigured'
+  }
 })
 el.btnGroupSend.addEventListener('click', () => {
   if (store.state.activeView.kind !== 'group') return

@@ -1,27 +1,27 @@
-/* Visual tokens aligned with the original DSH dark Digital Twin Studio (client.js) */
+/* Neutral dark charcoal tokens matched directly to the original DSH Digital Twin Studio */
 :root {
-  --dsw-alias-bg-base: #151619;
-  --dsw-alias-bg-layer-1: #1a1c20;
-  --dsw-alias-bg-layer-2: #202228;
-  --dsw-alias-bg-layer-3: #2a2d35;
+  --dsw-alias-bg-base: #161616;
+  --dsw-alias-bg-layer-1: #1c1c1c;
+  --dsw-alias-bg-layer-2: #222222;
+  --dsw-alias-bg-layer-3: #2e2e2e;
   --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.06);
 
-  --dsw-alias-border-l2: rgba(255, 255, 255, 0.09);
-  --dsw-alias-border-l3: rgba(255, 255, 255, 0.14);
-  --dsw-alias-border-l4: rgba(255, 255, 255, 0.24);
+  --dsw-alias-border-l2: rgba(255, 255, 255, 0.08);
+  --dsw-alias-border-l3: rgba(255, 255, 255, 0.13);
+  --dsw-alias-border-l4: rgba(255, 255, 255, 0.22);
 
-  --dsw-alias-label-primary: #eceef2;
-  --dsw-alias-label-secondary: #a1a7b3;
-  --dsw-alias-label-tertiary: #727885;
+  --dsw-alias-label-primary: #ececec;
+  --dsw-alias-label-secondary: #a0a0a0;
+  --dsw-alias-label-tertiary: #737373;
 
   --dsw-alias-state-business-primary: #4b83f2;
-  --dsw-alias-state-business-tertiary: rgba(75, 131, 242, 0.14);
+  --dsw-alias-state-business-tertiary: rgba(255, 255, 255, 0.06);
   --dsw-alias-state-success-primary: #34c77b;
-  --dsw-alias-state-success-tertiary: rgba(52, 199, 123, 0.14);
-  --dsw-alias-state-warn-label: #f0b44c;
-  --dsw-alias-state-warn-tertiary: rgba(240, 180, 76, 0.14);
-  --dsw-alias-state-error-primary: #f06a6a;
-  --dsw-alias-state-error-tertiary: rgba(240, 106, 106, 0.13);
+  --dsw-alias-state-success-tertiary: rgba(52, 199, 123, 0.12);
+  --dsw-alias-state-warn-label: #e5b55c;
+  --dsw-alias-state-warn-tertiary: rgba(229, 181, 92, 0.12);
+  --dsw-alias-state-error-primary: #e86b6b;
+  --dsw-alias-state-error-tertiary: rgba(232, 107, 107, 0.12);
 
   --dsw-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --dsw-font-mono: "Cascadia Code", "JetBrains Mono", Consolas, Menlo, monospace;
@@ -676,11 +676,12 @@ textarea {
   font-size: 12.5px;
   line-height: 18px;
   flex-shrink: 0;
+  border: 0.5px solid var(--dsw-alias-border-l2);
 }
 
 .tone-info {
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
 }
 .tone-warn {
   background: var(--dsw-alias-state-warn-tertiary);
@@ -969,9 +970,10 @@ textarea {
 .dpm_composerInput {
   flex: 1 1 auto;
   min-width: 0;
+  height: 24px;
   min-height: 24px;
   max-height: 140px;
-  padding: 4px 0;
+  padding: 1px 0;
   border: 0;
   background: transparent;
   color: var(--dsw-alias-label-primary);
@@ -979,7 +981,7 @@ textarea {
   line-height: 22px;
   resize: none;
   outline: none;
-  overflow-y: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
 }
 
@@ -1001,13 +1003,13 @@ textarea {
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: var(--dsw-alias-state-business-primary);
-  color: #ffffff;
+  background: #ececec;
+  color: #161616;
   font-size: 15px;
   font-weight: 600;
   line-height: 1;
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
 .dpm_sendCircle:hover:not(:disabled) {
@@ -1015,7 +1017,7 @@ textarea {
 }
 
 .dpm_sendCircle:disabled {
-  opacity: 0.32;
+  opacity: 1;
   cursor: not-allowed;
   background: var(--dsw-alias-bg-layer-3);
   color: var(--dsw-alias-label-tertiary);
