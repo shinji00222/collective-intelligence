@@ -4,7 +4,9 @@
 
 ## 启动与构建命令
 
-在仓库根目录运行 `npm run start:preview`，用模拟模型体验连接真实业务后端的独立应用。配置好 DSH 模型后运行 `npm run start:app`。浏览器打开终端打印的地址（默认 `http://127.0.0.1:4173`）。模拟预览默认使用独立的数据目录。
+在仓库根目录运行 `npm run start:app` 启动独立应用，在「设置 → 模型提供商」填写 API 地址、协议、密钥和模型目录，再到「默认模型」选择。默认直接请求提供商 API。支持 Anthropic Messages、OpenAI Chat Completions 和 OpenAI Responses。Windows 下的密钥使用当前用户的 DPAPI 保护。
+
+浏览器打开终端打印的地址（默认 `http://127.0.0.1:4173`）。`npm run start:preview` 使用独立的模拟数据目录。`npm run start:app -- --engine-mode dsh` 可选用现有的 DSH 后台。
 
 左下提供插件、全局搜索、设置和退出。插件页读取孪生引擎已注册的组件。搜索匹配本机角色、群聊和已保存消息，支持 Ctrl+K。设置页选择模型并刷新引擎状态。从仓库根目录启动的应用可以用退出按钮停止后台。DSH 的宿主工具和 Agent 扩展继续由 DSH 管理。
 

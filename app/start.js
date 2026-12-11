@@ -8,7 +8,7 @@ import { createUiServer } from './ui/server/dev-server.mjs'
 const args = parseCliArgs(process.argv.slice(2))
 const host = '127.0.0.1'
 const port = args.port ?? 4173
-const engineMode = args.engineMode || process.env.CI_ENGINE_MODE || 'dsh'
+const engineMode = args.engineMode || process.env.CI_ENGINE_MODE || 'direct'
 const previewData = join(homedir(), '.collective-intelligence-preview')
 const staticDir = fileURLToPath(new URL('./ui/dist', import.meta.url))
 if (!existsSync(join(staticDir, 'index.html'))) throw new Error('请先构建前端：npm --prefix app/ui run build')

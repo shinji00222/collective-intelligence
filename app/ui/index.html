@@ -146,10 +146,12 @@
               <label class="dpm_toggleItem">两步推演<input class="dpm_switch" name="twoStepGeneration" type="checkbox" role="switch" disabled /></label>
               <label class="dpm_toggleItem">联网查资料<input class="dpm_switch" name="webSearchEnabled" type="checkbox" role="switch" disabled /></label>
               <label id="twin-medical-switch" class="dpm_toggleItem" hidden>限医学文献<input class="dpm_switch" name="medicalSearchEnabled" type="checkbox" role="switch" disabled /></label>
-              <details class="dpm_twinHelp">
-                <summary aria-label="对话设置说明">?</summary>
-                <p>翻译按角色语言处理对话，情景记忆会召回角色语料。两步推演先构思再生成回复。联网查资料按需检索公开信息。</p>
-              </details>
+              <div class="dpm_twinHelp">
+                <button id="twin-help-button" class="dpm_helpButton" type="button" aria-label="对话设置说明" aria-expanded="false" aria-controls="twin-help-text">?</button>
+                <div id="twin-help-text" class="dpm_helpPopover" hidden>
+                  翻译按角色语言处理对话，情景记忆会召回角色语料。两步推演先构思再生成回复。联网查资料按需检索公开信息。
+                </div>
+              </div>
             </div>
             <div id="twin-panel-chat" class="dpm_chatPane" role="tabpanel" aria-labelledby="twin-tab-chat">
               <div class="dpm_chatSubbar">
@@ -400,22 +402,36 @@
           placeholder="搜索角色、群聊或消息" aria-label="搜索角色、群聊或消息" />
         <div id="application-search-results" class="dpm_searchResults"></div>
       </section>
-      <section id="application-settings" class="dpm_root" hidden>
-        <p id="application-engine-info" class="dpm_hint" role="status"></p>
-        <label class="dpm_field">推理模型
-          <select id="model-select" class="dpm_select" aria-label="选择推理模型" disabled>
-            <option value="">加载中…</option>
-          </select>
-        </label>
-        <button id="application-refresh" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">刷新引擎和模型</button>
-        <details id="model-api-settings" class="dpm_detailBox" open>
-          <summary>模型 API</summary>
-          <p id="model-api-mode" class="dpm_hint" role="status"></p>
-          <p id="model-api-path" class="dpm_hint"></p>
-          <p class="dpm_hint">使用 DSH 已配置的提供商，或在终端为真实模式设置 DeepSeek API Key。密钥由终端读取。</p>
-          <button id="copy-model-api-command" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">复制 PowerShell 配置命令</button>
-          <pre id="model-api-command" class="dpm_apiCommand"></pre>
-        </details>
+      <section id="application-settings" class="ci_settings" hidden>
+        <nav aria-label="设置页面">
+          <button id="settings-show-providers" class="ci_settingsNav" type="button" aria-pressed="true">模型提供商</button>
+          <button id="settings-show-default" class="ci_settingsNav" type="button" aria-pressed="false">默认模型</button>
+        </nav>
+        <div class="ci_settingsContent">
+          <section id="settings-providers">
+            <div class="ci_settingsTitle">
+              <div>
+                <h3>模型提供商</h3>
+                <p class="dpm_hint">填写 API 密钥后，可在默认模型中选用对应模型。</p>
+              </div>
+              <button id="open-dsh-config" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" disabled>打开配置文件</button>
+            </div>
+            <p id="provider-status" class="dpm_hint" role="status"></p>
+            <div id="provider-list" class="ci_providerList"></div>
+            <button id="add-model-provider" class="ci_addProvider" type="button" disabled>＋ 添加模型提供商</button>
+            <p id="provider-list-error" class="dpm_error" role="alert" hidden></p>
+          </section>
+          <section id="settings-default" class="dpm_root" hidden>
+            <h3>默认推理模型</h3>
+            <p id="application-engine-info" class="dpm_hint" role="status"></p>
+            <label class="dpm_field">推理模型
+              <select id="model-select" class="dpm_select" aria-label="选择推理模型" disabled>
+                <option value="">加载中…</option>
+              </select>
+            </label>
+            <button id="application-refresh" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">刷新引擎和模型</button>
+          </section>
+        </div>
       </section>
       <section id="application-exit" class="dpm_root" hidden>
         <p>退出后会停止应用后台，已保存的对话和设置会保留。</p>
@@ -431,6 +447,39 @@
     <h1>群体智能已退出</h1>
     <p>重新启动应用后可继续使用。</p>
   </main>
+
+  <template id="model-provider-form">
+    <form class="ci_providerEditor">
+      <div class="ci_providerFields ci_providerIdentity">
+        <label>提供商 ID<input class="dpm_input" name="id" maxlength="40" /></label>
+        <label>显示名称<input class="dpm_input" name="displayName" maxlength="80" /></label>
+      </div>
+      <label>API 密钥<input class="dpm_input" name="apiKey" maxlength="1024" type="password" autocomplete="new-password" spellcheck="false" /></label>
+      <p class="dpm_hint ci_keyHint"></p>
+      <details>
+        <summary>自定义设置</summary>
+        <div class="ci_providerFields">
+          <label class="ci_fullField">API 地址<input class="dpm_input" name="baseURL" type="url" maxlength="500" /></label>
+          <label class="ci_protocolField">API 协议<select class="dpm_select" name="protocol" aria-label="API 协议"><option value="">沿用提供商默认值</option></select></label>
+          <label>重试策略<select class="dpm_select" name="retryMode" aria-label="重试策略">
+            <option value="default">默认 · 仅临时错误</option>
+            <option value="never">不重试</option>
+            <option value="always">持续重试</option>
+          </select></label>
+        </div>
+        <section class="ci_modelDirectory">
+          <h4>模型目录</h4>
+          <div class="ci_modelRows"></div>
+          <button class="dpm_btn dpm_btnOutline dpm_btnSm ci_addModel" type="button">＋ 添加模型</button>
+        </section>
+      </details>
+      <p class="dpm_error ci_editorError" role="alert" hidden></p>
+      <div class="ci_providerActions">
+        <button class="dpm_btn dpm_btnGhost dpm_btnSm ci_cancelProvider" type="button">取消</button>
+        <button class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit">保存提供商</button>
+      </div>
+    </form>
+  </template>
 
   <div id="toast-container" class="dpm_toastContainer" aria-live="polite" aria-atomic="true"></div>
 

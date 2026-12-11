@@ -1,6 +1,7 @@
 import { createApiClient } from './api/client.js'
 import { createWorkspaceStore } from './state/store.js'
 import { createTwinTools } from './twin-tools.js'
+import { createModelSettings } from './model-settings.js'
 import { escapeHtml, renderSafeMessageHtml } from './ui/markdown.js'
 
 const ENGINE_LABELS = {
@@ -122,6 +123,7 @@ let searchController
 let searchTimer
 let searchResults = []
 const twinTools = createTwinTools({ api, store, showToast, renderPlugins })
+const modelSettings = createModelSettings({ api, showToast, refreshEngine: () => store.refreshEngineAndWorkspace() })
 
 function showToast(text) {
   const node = document.createElement('div')
@@ -140,6 +142,7 @@ function openModal(modalEl, focusEl) {
 function closeModal(modalEl) {
   if (modalEl.hidden) return
   modalEl.hidden = true
+  if (modalEl === appModal) modelSettings.reset()
   if (lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
     lastModalTrigger.focus()
   }
@@ -950,10 +953,12 @@ const appPages = {
 }
 
 function openAppPage(page) {
+  if (page !== 'settings') modelSettings.reset()
   clearTimeout(searchTimer)
   searchController?.abort()
   for (const key of Object.keys(appPages)) byId(`application-${key}`).hidden = key !== page
   byId('application-title').textContent = appPages[page]
+  appModal.querySelector('.dpm_modalCard').classList.toggle('ci_settingsModal', page === 'settings')
   openModal(appModal, page === 'search' ? appSearchInput : byId('application-close'))
 }
 
@@ -1051,37 +1056,9 @@ appSearchResults.addEventListener('click', async event => {
   }
 })
 
-const apiCommand = [
-  "$env:DEEPSEEK_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'DeepSeek API Key' -AsSecureString)).Password",
-  'npm.cmd run start:app',
-].join('\n')
-byId('model-api-command').textContent = apiCommand
-
-byId('app-settings').addEventListener('click', async () => {
+byId('app-settings').addEventListener('click', () => {
   openAppPage('settings')
-  const mode = byId('model-api-mode')
-  const path = byId('model-api-path')
-  mode.textContent = '正在读取引擎配置…'
-  path.textContent = ''
-  try {
-    const setup = await api.getEngineSetup()
-    mode.textContent = setup.mode === 'mock'
-      ? '当前是模拟验收。配置 API 后，请从项目目录启动真实 DSH 模式。'
-      : setup.environmentConfigured
-        ? '当前进程已提供 DeepSeek API Key。可用模型请看上方列表。'
-        : '当前进程未提供 DeepSeek API Key。DSH 已配置的其他提供商仍可使用。'
-    if (setup.mode !== 'mock' && setup.configPath) path.textContent = 'DSH 配置目录：' + setup.configPath
-  } catch (error) {
-    mode.textContent = error.message
-  }
-})
-byId('copy-model-api-command').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(apiCommand)
-    showToast('已复制配置命令')
-  } catch {
-    showToast('可直接选中下方命令复制')
-  }
+  void modelSettings.load()
 })
 byId('application-refresh').addEventListener('click', () => store.refreshEngineAndWorkspace())
 byId('app-exit').addEventListener('click', () => {

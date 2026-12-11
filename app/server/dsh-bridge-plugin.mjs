@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname } from 'node:path'
+import { createDshModelSettings } from './model-settings.mjs'
 
 export const name = 'ci-llm-bridge'
 export const inject = ['llm']
@@ -43,6 +44,7 @@ export function apply(ctx) {
   const readyFile = String(process.env.CI_BRIDGE_READY_FILE ?? '').trim()
   const expectedToken = String(process.env.CI_BRIDGE_TOKEN ?? '').trim()
   const activeStreams = new Map()
+  const modelSettings = createDshModelSettings(ctx)
 
   const server = createServer(async (req, res) => {
     try {
@@ -50,6 +52,31 @@ export function apply(ctx) {
       if (!expectedToken || !tokensEqual(token, expectedToken)) {
         res.writeHead(403, { 'content-type': 'application/json', 'cache-control': 'no-store' })
         res.end(JSON.stringify({ code: 'FORBIDDEN', message: 'Invalid bridge token' }))
+        return
+      }
+
+      if (req.url === '/model-settings' || req.url === '/model-settings/open') {
+        let result
+        try {
+          if (req.method === 'GET' && req.url === '/model-settings') {
+            result = await modelSettings.list()
+          } else if (req.method === 'POST' && req.url === '/model-settings') {
+            result = await modelSettings.save(await readJsonBody(req))
+          } else if (req.method === 'POST' && req.url === '/model-settings/open') {
+            result = await modelSettings.openConfigFile()
+          } else {
+            throw Object.assign(new Error('未找到该操作。'), { status: 404, code: 'NOT_FOUND' })
+          }
+          res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+          res.end(JSON.stringify(result))
+        } catch (error) {
+          const known = Number.isInteger(error.status)
+          res.writeHead(known ? error.status : 503, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+          res.end(JSON.stringify({
+            code: known ? error.code || 'MODEL_SETTINGS_FAILED' : 'MODEL_SETTINGS_UNAVAILABLE',
+            message: known ? error.message : '无法读取或更新 DSH 模型设置。',
+          }))
+        }
         return
       }
 

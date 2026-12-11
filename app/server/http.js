@@ -133,6 +133,19 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
       }
 
       // ---- Engine routes ----
+      if (method === 'GET' && pathname === '/api/engine/providers') {
+        sendJson(res, 200, await service.getModelSettings(), origin)
+        return
+      }
+      if (method === 'POST' && ['/api/engine/providers', '/api/engine/providers/open'].includes(pathname)) {
+        if (origin !== `http://${req.headers.host}`) {
+          throw new ApiError(403, 'FORBIDDEN', '模型配置仅允许从同源工作区修改。')
+        }
+        const result = pathname.endsWith('/open') ? await service.openModelConfig()
+          : await service.saveModelSettings(await readJsonBody(req, maxBodyBytes))
+        sendJson(res, 200, result, origin)
+        return
+      }
       if (method === 'GET' && pathname === '/api/engine/setup') {
         sendJson(res, 200, service.getEngineSetup(), origin)
         return

@@ -192,4 +192,6 @@ data: {"code":"CANCELLED","message":"已取消本轮生成"}
 - 孪生详情返回 `settings` 和 `language`。`POST /api/twins/:id/settings` 只更新请求所带的对话开关。
 - `GET /api/twins/:id/evaluation` 返回题量、最近报告摘要和任务状态。`POST /api/twins/:id/evaluation/dataset` 接收 `{ split, content }`，题集格式与插件相同。
 - `POST /api/twins/:id/evaluation/start` 接收 `{ kind, split?, pureBde? }`，支持 `eval`、`ablation`、`calibration`。`POST /api/twins/:id/evaluation/cancel` 取消任务并保留已完成的报告。
-- `GET /api/engine/setup` 返回当前模式、DSH 配置目录和 DeepSeek 环境变量是否已提供。API Key 由 DSH 或启动进程的环境提供，浏览器不接收密钥。
+- `GET /api/engine/setup` 返回 `direct | mock | dsh` 模式和相应配置路径。
+- `GET /api/engine/providers` 列出提供商、协议、模型目录和密钥配置状态。`POST /api/engine/providers` 从同源设置页面接收提供商、API 地址、协议、重试策略、模型目录、可选新密钥和配置修订号。读接口只返回密钥是否已配置。
+- 独立模式用本地加密存储和供应商 API。DSH 模式使用其设置和凭据服务。模拟预览不接受真实密钥。`POST /api/engine/providers/open` 可在当前机器打开所选模式的配置文件。

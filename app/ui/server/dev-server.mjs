@@ -48,7 +48,7 @@ function proxyRequest(req, res, targetBase) {
       method: req.method,
       headers: {
         ...req.headers,
-        host: targetUrl.host,
+        host: targetUrl.pathname.startsWith('/api/engine/providers') ? req.headers.host : targetUrl.host,
       },
     },
     upstreamRes => {

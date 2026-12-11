@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createDshRuntime, createMockRuntime } from './dsh-runtime.js'
+import { createDirectRuntime } from './direct-runtime.js'
 import { createProductService } from './service.js'
 import { createApiServer } from './http.js'
 
@@ -27,7 +28,7 @@ export async function startBackend({
   dataDir = process.env.CI_DATA_DIR || join(homedir(), '.collective-intelligence'),
   dshHome = process.env.CI_DSH_HOME || '',
   dshBin = process.env.DSH_BIN || '',
-  engineMode = process.env.CI_ENGINE_MODE || 'dsh',
+  engineMode = process.env.CI_ENGINE_MODE || 'direct',
   runtime: customRuntime = null,
   waitForEngine = false,
   logger = console,
@@ -44,7 +45,9 @@ export async function startBackend({
   const runtime = customRuntime || (
     engineMode === 'mock'
       ? createMockRuntime({ dataRoot })
-      : createDshRuntime({ dataRoot, dshHome, dshBin, logger })
+      : engineMode === 'dsh'
+        ? createDshRuntime({ dataRoot, dshHome, dshBin, logger })
+        : createDirectRuntime({ dataRoot })
   )
 
   const service = createProductService({ dataRoot, runtime, logger })
@@ -97,7 +100,7 @@ const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLTo
 if (isMain) {
   const args = parseCliArgs(process.argv.slice(2))
   const app = await startBackend(args)
-  console.log(`[ci-backend] listening on ${app.baseUrl} (dataRoot=${app.dataRoot}, mode=${args.engineMode || process.env.CI_ENGINE_MODE || 'dsh'})`)
+  console.log(`[ci-backend] listening on ${app.baseUrl} (dataRoot=${app.dataRoot}, mode=${args.engineMode || process.env.CI_ENGINE_MODE || 'direct'})`)
 
   const shutdown = async () => {
     try {

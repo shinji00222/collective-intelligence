@@ -5,6 +5,23 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
   const byId = id => document.getElementById(id)
   const tabs = byId('twin-tabs')
   const switches = byId('twin-switches')
+  const helpButton = byId('twin-help-button')
+  const helpText = byId('twin-help-text')
+  function showHelp(open) {
+    helpText.hidden = !open
+    helpButton.setAttribute('aria-expanded', String(open))
+  }
+  helpButton.addEventListener('click', () => showHelp(helpText.hidden))
+  document.addEventListener('click', event => {
+    if (!helpText.hidden && !event.target.closest('.dpm_twinHelp')) showHelp(false)
+  })
+  switches.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !helpText.hidden) {
+      event.stopPropagation()
+      showHelp(false)
+      helpButton.focus()
+    }
+  })
   const profileForm = byId('form-twin-profile')
   const profileBde = byId('input-profile-bde')
   const profileError = byId('profile-error')
@@ -29,6 +46,7 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
     tabs.hidden = !nextId
     if (nextId !== twinId) {
       twinId = nextId
+      showHelp(false)
       selectTab('chat')
     }
     if (!twinId) return

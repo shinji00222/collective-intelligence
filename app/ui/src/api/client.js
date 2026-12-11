@@ -143,6 +143,20 @@ export function createApiClient(overrides = {}) {
       return requestJson('/api/engine/setup')
     },
 
+    getModelProviders() {
+      return requestJson('/api/engine/providers')
+    },
+
+    saveModelProvider(provider) {
+      return requestJson('/api/engine/providers', {
+        method: 'POST', body: JSON.stringify(provider),
+      })
+    },
+
+    openModelConfig() {
+      return requestJson('/api/engine/providers/open', { method: 'POST' })
+    },
+
     async getEngineModels() {
       const data = await requestJson('/api/engine/models')
       const models = Array.isArray(data?.models)

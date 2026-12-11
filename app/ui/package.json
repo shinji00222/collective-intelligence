@@ -12,7 +12,7 @@
     "dev:real": "node server/dev-server.mjs --proxy http://127.0.0.1:4177 --port 4173",
     "build": "node scripts/build.mjs",
     "preview": "node server/dev-server.mjs --dist --mock --port 4175",
-    "check": "node --check src/api/config.js && node --check src/api/sse.js && node --check src/api/client.js && node --check src/state/store.js && node --check src/ui/markdown.js && node --check src/main.js && node --check src/twin-tools.js && node --check server/mock-api.mjs && node --check server/dev-server.mjs && node --check scripts/build.mjs",
+    "check": "node --check src/api/config.js && node --check src/api/sse.js && node --check src/api/client.js && node --check src/state/store.js && node --check src/ui/markdown.js && node --check src/main.js && node --check src/twin-tools.js && node --check src/model-settings.js && node --check server/mock-api.mjs && node --check server/dev-server.mjs && node --check scripts/build.mjs",
     "test": "node --test test/*.test.js"
   }
 }

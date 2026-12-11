@@ -373,10 +373,23 @@ export function createProductService({
 
     getEngineSetup() {
       return {
-        mode: runtime.entryDescription === 'mock-runtime' ? 'mock' : 'dsh',
+        mode: runtime.mode || (runtime.entryDescription === 'mock-runtime' ? 'mock' : 'dsh'),
         environmentConfigured: Boolean(process.env.DEEPSEEK_API_KEY?.trim()),
-        configPath: runtime.dshHome,
+        configPath: runtime.configPath || runtime.dshHome,
       }
+    },
+
+    async getModelSettings() {
+      return runtime.getModelSettings()
+    },
+
+    async saveModelSettings(body) {
+      return runtime.saveModelSettings(body)
+    },
+
+    async openModelConfig() {
+      if (!runtime.openModelConfig) throw new ApiError(400, 'MODEL_CONFIG_UNAVAILABLE', '模拟预览没有模型配置文件。')
+      return runtime.openModelConfig()
     },
 
     async getEngineModels() {

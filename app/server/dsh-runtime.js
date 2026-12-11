@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PATCH_FILE = join(__dirname, 'dsh-bridge.patch.yml')
 
+import { validateProviderDraft } from './model-settings.mjs'
+
 const UNCONFIGURED_HINT = 'DSH 后台已就绪，但尚未检测到可用模型。请在当前隔离的 DSH_HOME 下运行 `dsh web` 完成登录或模型配置，或设置受支持的模型环境变量（如 DEEPSEEK_API_KEY）后刷新。'
 
 function atomicWriteJson(filePath, data) {
@@ -375,6 +377,20 @@ export function createDshRuntime({
     return getStatus()
   }
 
+  async function requestModelSettings(path, body) {
+    const response = await bridgeFetch(path, {
+      ...(body !== undefined ? {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      } : {}),
+      signal: AbortSignal.timeout(10000),
+    })
+    const result = await response.json()
+    if (!response.ok) {
+      throw Object.assign(new Error(result.message), { status: response.status, code: result.code })
+    }
+    return result
+  }
+
   function resolveModel() {
     if (state !== 'ready' || !selectedModel) return null
     return { provider: selectedModel.provider, model: selectedModel.model }
@@ -453,6 +469,17 @@ export function createDshRuntime({
     getStatus,
     listModels,
     selectModel,
+    async getModelSettings() {
+      const result = await requestModelSettings('/model-settings')
+      await refreshModelsFromBridge()
+      return { ...result, accountAvailable: availableModels.some(model => model.provider === 'deepseek-account') }
+    },
+    async saveModelSettings(body) {
+      const result = await requestModelSettings('/model-settings', body)
+      await refreshModelsFromBridge()
+      return { ...result, accountAvailable: availableModels.some(model => model.provider === 'deepseek-account') }
+    },
+    openModelConfig: () => requestModelSettings('/model-settings/open', {}),
     resolveModel,
     llm,
     get dshHome() { return isolatedDshHome },
@@ -472,6 +499,15 @@ export function createMockRuntime({
   let state = models.length ? initialState : 'unconfigured'
   let statusMessage = message || (state === 'unconfigured' ? UNCONFIGURED_HINT : '')
   let current = state === 'ready' ? (normalizeModelChoice(readJsonSafe(configFile)) || pickDefaultModel(models)) : null
+
+  const previewProviders = [{
+    id: 'deepseek-official', displayName: 'DeepSeek', keyConfigured: false,
+    baseURL: '', protocol: '', retryMode: 'default', custom: false, revision: 1,
+    models: [{ id: 'deepseek-flash', name: 'DeepSeek Flash' }, { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro' }],
+  }]
+  const previewSettings = () => ({
+    providers: previewProviders, accountAvailable: false, canAdd: true, simulated: true,
+  })
 
   const defaultLlm = {
     async *stream({ messages, sessionId, signal }) {
@@ -498,6 +534,27 @@ export function createMockRuntime({
 
   return {
     async start() { return this.getStatus() },
+    getModelSettings: previewSettings,
+    saveModelSettings(body) {
+      const draft = validateProviderDraft(body)
+      if (draft.key) throw Object.assign(new Error('模拟预览不接收真实 API 密钥。'), { status: 400 })
+      const index = previewProviders.findIndex(provider => provider.id === draft.id)
+      const prior = previewProviders[index]
+      if ((draft.create && prior) || (!draft.create && (!prior || prior.revision !== draft.revision))) {
+        throw Object.assign(new Error('提供商已变化，请刷新后重新编辑。'), { status: 409 })
+      }
+      if (draft.create && (!draft.baseURL || !draft.protocol || !draft.models.length)) {
+        throw Object.assign(new Error('自定义提供商需要 API 地址、协议和至少一个模型。'), { status: 400 })
+      }
+      const provider = {
+        id: draft.id, displayName: draft.name || prior?.displayName || draft.id,
+        keyConfigured: false, baseURL: draft.baseURL, protocol: draft.protocol, retryMode: draft.retryMode,
+        models: draft.models, custom: draft.id !== 'deepseek-official', revision: (prior?.revision || 0) + 1,
+      }
+      if (prior) previewProviders[index] = provider
+      else previewProviders.push(provider)
+      return previewSettings()
+    },
     async stop() { state = 'unavailable'; statusMessage = '模拟引擎已停止' },
     getStatus() {
       const out = { state }
