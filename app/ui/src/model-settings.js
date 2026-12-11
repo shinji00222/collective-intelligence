@@ -161,7 +161,6 @@ export function createModelSettings({ api, showToast, refreshEngine }) {
         })),
         revision: provider?.revision, create,
       }
-      fields.apiKey.value = ''
       submit.disabled = true
       editorError.hidden = true
       try {
@@ -173,7 +172,9 @@ export function createModelSettings({ api, showToast, refreshEngine }) {
         await refreshEngine()
       } catch (exception) {
         if (ticket !== visit || !form.isConnected) return
-        editorError.textContent = exception.message
+        editorError.textContent = exception.code === 'NETWORK_ERROR'
+          ? '本地后台暂时不可用，请稍后重试。已保留当前输入。'
+          : exception.message
         editorError.hidden = false
       } finally {
         submit.disabled = false

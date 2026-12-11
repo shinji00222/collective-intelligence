@@ -76,6 +76,7 @@ namespace CollectiveIntelligence
         readonly Icon windowIcon = DesktopTheme.LoadIcon(32);
         readonly HttpClient client = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false });
         readonly CancellationTokenSource stopping = new CancellationTokenSource();
+        readonly System.Windows.Forms.Timer backendMonitor = new System.Windows.Forms.Timer { Interval = 4000 };
         readonly string mode;
         readonly string origin;
         readonly string dataDirectory;
@@ -106,6 +107,7 @@ namespace CollectiveIntelligence
             Controls.Add(view);
             Controls.Add(loading);
             loading.BringToFront();
+            backendMonitor.Tick += RecoverBackend;
             Shown += StartApp;
             FormClosing += CloseApp;
         }
@@ -119,7 +121,11 @@ namespace CollectiveIntelligence
         protected override void Dispose(bool disposing)
         {
             base.Dispose(disposing);
-            if (disposing) windowIcon.Dispose();
+            if (disposing)
+            {
+                backendMonitor.Dispose();
+                windowIcon.Dispose();
+            }
         }
 
         async void StartApp(object sender, EventArgs args)
@@ -128,6 +134,7 @@ namespace CollectiveIntelligence
             {
                 await StartBackend();
                 if (closing) return;
+                backendMonitor.Start();
                 loading.ShowStatus("正在准备应用界面…");
                 string viewData = cacheDirectory ?? Path.Combine(dataDirectory, "desktop-view");
                 try { Directory.CreateDirectory(viewData); }
@@ -219,8 +226,32 @@ namespace CollectiveIntelligence
             catch (InvalidCastException) { return false; }
         }
 
+        async void RecoverBackend(object sender, EventArgs args)
+        {
+            if (closing || (backend != null && !backend.HasExited)) return;
+            backendMonitor.Stop();
+            try
+            {
+                await StartBackend();
+                backendMonitor.Interval = 4000;
+            }
+            catch (Exception)
+            {
+                if (!closing) backendMonitor.Interval = 15000;
+            }
+            finally
+            {
+                if (!closing) backendMonitor.Start();
+            }
+        }
+
         async Task StartBackend()
         {
+            if (backend != null && backend.HasExited)
+            {
+                backend.Dispose();
+                backend = null;
+            }
             if (await IsReady()) return;
             stopping.Token.ThrowIfCancellationRequested();
             string app = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "application");
@@ -228,6 +259,7 @@ namespace CollectiveIntelligence
             string node = Path.Combine(app, "node.exe");
             if (!File.Exists(node) || !File.Exists(entry))
                 throw new InvalidOperationException("应用组件缺失，请保留整个便携版文件夹。");
+            backendError = null;
             backend = Process.Start(new ProcessStartInfo(node,
                 Quote(entry) + " --engine-mode " + mode + " --port " + port + " --data-dir " + Quote(dataDirectory))
             {
@@ -274,6 +306,7 @@ namespace CollectiveIntelligence
             args.Cancel = true;
             if (closing) return;
             closing = true;
+            backendMonitor.Stop();
             stopping.Cancel();
             await Task.Yield();
             var owned = backend;
