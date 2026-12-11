@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>群体智能 — DeepSeek Harness 本地数字孪生与跨会话人格插件</title>
-  <meta name="description" content="在 DeepSeek Harness 里构建基于 BDES 决策内核与本地 Markdown 记忆的数字孪生：单人推演、逐字原话溯源、离线盲测校准与先独立表态的群聊协作。" />
+  <title>群体智能 — 开源数字孪生工作台</title>
+  <meta name="description" content="群体智能提供 Windows 独立版和 DeepSeek Harness 插件，支持数字孪生对话、情景记忆溯源和多人格群聊。" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
   <link rel="canonical" href="https://shinji00222.github.io/collective-intelligence/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Collective Intelligence" />
-  <meta property="og:title" content="群体智能 — DeepSeek Harness 本地数字孪生与跨会话人格插件" />
+  <meta property="og:title" content="群体智能 — 开源数字孪生工作台" />
   <meta property="og:description" content="BDES 决策内核、本地 Markdown 记忆、逐字原话溯源、离线盲测校准与多人格群聊协作。" />
   <meta property="og:url" content="https://shinji00222.github.io/collective-intelligence/" />
   <meta property="og:image" content="https://shinji00222.github.io/collective-intelligence/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Collective Intelligence — Local Persona Twins for DeepSeek Harness" />
+  <meta name="twitter:title" content="Collective Intelligence — Open-source Digital Twin Workspace" />
   <meta name="twitter:description" content="BDES decision cores, local Markdown memory, verbatim evidence traceability, holdout calibration, and blind-first multi-twin groups." />
   <meta name="twitter:image" content="https://shinji00222.github.io/collective-intelligence/og-card.png" />
   <link rel="stylesheet" href="./style.css" />
@@ -37,7 +37,7 @@
         <a href="#scenarios" data-i18n="nav.scenarios">场景</a>
         <a href="#architecture" data-i18n="nav.architecture">机制</a>
         <a href="#showcase" data-i18n="nav.showcase">实机界面</a>
-        <a href="#install" data-i18n="nav.install">安装</a>
+        <a href="#install" data-i18n="nav.install">使用</a>
         <a href="#faq" data-i18n="nav.faq">常见问题</a>
       </nav>
       <div class="header-actions">
@@ -46,7 +46,7 @@
           <button class="lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
         </div>
         <a class="btn btn-ghost" href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener">GitHub</a>
-        <a class="btn btn-primary" href="#install" data-i18n="cta.installNow">安装插件</a>
+        <a class="btn btn-primary" href="#windows-desktop" data-i18n="cta.installNow">Windows 独立版</a>
       </div>
     </div>
   </header>
@@ -58,10 +58,10 @@
         <div class="hero-header" data-reveal>
           <h1 data-i18n="hero.title">让 AI 按真实逻辑思考、记忆与协作</h1>
           <p class="hero-lead" data-i18n="hero.lead">
-            运行在 DeepSeek Harness 里的开源数字孪生与本地记忆插件。把一个人的决策准则、历史原话与工作记忆存成纯本地 Markdown，既能单人高保真对话，也能拉进群聊先盲测表态再展开讨论。
+            开源数字孪生工作台，提供 Windows 独立版和 DeepSeek Harness 插件。把决策准则、历史原话与工作记忆存成 Markdown，用于单人对话和先独立表态的多人格群聊。
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary btn-lg" href="#install" data-i18n="hero.primary">安装插件</a>
+            <a class="btn btn-primary btn-lg" href="#windows-desktop" data-i18n="hero.primary">Windows 独立版</a>
             <a class="btn btn-outline btn-lg" href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener" data-i18n="hero.secondary">查看源码</a>
             <p class="hero-note" data-i18n="hero.note">MIT 开源，全本地存储，无需 Git</p>
           </div>
@@ -353,6 +353,16 @@
     </section>
 
     <!-- Install -->
+    <section class="section" id="windows-desktop">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <h2 data-i18n="desktop.heading">Windows 独立版</h2>
+          <p data-i18n="desktop.body">在独立桌面窗口中导入角色、开启对话或群聊。在设置里填写模型 API 密钥即可直连。</p>
+          <a class="btn btn-outline" href="https://github.com/shinji00222/collective-intelligence#windows-desktop" data-i18n="desktop.source">查看源码构建步骤</a>
+        </div>
+      </div>
+    </section>
+
     <section class="section" id="install">
       <div class="container-reading" data-reveal>
         <div class="section-head">
@@ -464,7 +474,7 @@ npm run pack:tobs   # 可用 TOBS_DIST=&lt;目录&gt; 指定桌面产物位置</
             <span data-i18n="brand">群体智能</span>
           </a>
           <p class="footer-desc" data-i18n="footer.desc">
-            面向 DeepSeek Harness 的本地数字孪生与跨会话人格记忆插件，MIT 协议开源。
+            开源数字孪生工作台，提供 Windows 独立版和 DeepSeek Harness 插件。
           </p>
         </div>
 
@@ -474,7 +484,7 @@ npm run pack:tobs   # 可用 TOBS_DIST=&lt;目录&gt; 指定桌面产物位置</
             <li><a href="#scenarios" data-i18n="nav.scenarios">场景</a></li>
             <li><a href="#architecture" data-i18n="nav.architecture">机制</a></li>
             <li><a href="#showcase" data-i18n="nav.showcase">实机界面</a></li>
-            <li><a href="#install" data-i18n="nav.install">安装</a></li>
+            <li><a href="#install" data-i18n="nav.install">使用</a></li>
           </ul>
         </div>
 
@@ -503,7 +513,7 @@ npm run pack:tobs   # 可用 TOBS_DIST=&lt;目录&gt; 指定桌面产物位置</
     <div class="footer-band">
       <div class="container">
         <p class="footer-wordmark">Collective Intelligence</p>
-        <p class="footer-footnote" data-i18n="footer.footnote">MIT 开源，纯本地 Markdown，专为 DeepSeek Harness 构建。</p>
+        <p class="footer-footnote" data-i18n="footer.footnote">MIT 开源，角色和记忆文件在本地保存。</p>
       </div>
     </div>
   </footer>

@@ -169,6 +169,15 @@ function scrollToBottom(container) {
   container.scrollTop = container.scrollHeight
 }
 
+function renderTwinTranslation(message) {
+  const companion = message.translation
+  if (!companion?.text) return ''
+  const language = escapeHtml(companion.language.toUpperCase())
+  const native = message.role === 'assistant'
+  const label = native ? (language ? `母语原声（${language}）` : '母语原声') : (language ? `→ ${language}` : '译文')
+  return `<div class="dpm_twinTranslation${native ? ' dpm_twinNative' : ''}">${label}：${renderSafeMessageHtml(companion.text)}</div>`
+}
+
 function renderSourcesHtml(sources) {
   if (!Array.isArray(sources) || sources.length === 0) return ''
   const chips = sources.map(src => {
@@ -367,7 +376,7 @@ function renderTwinView(state) {
   } else {
     for (const msg of session.messages) {
       if (msg.role === 'user') {
-        parts.push(`<div class="dpm_bubbleUser" data-msg-id="${escapeHtml(msg.id)}">${renderSafeMessageHtml(msg.text)}</div>`)
+        parts.push(`<div class="dpm_bubbleUser" data-msg-id="${escapeHtml(msg.id)}">${renderSafeMessageHtml(msg.text)}${renderTwinTranslation(msg)}</div>`)
       } else {
         const sourcesHtml = renderSourcesHtml(msg.sources)
         parts.push(`
@@ -377,6 +386,7 @@ function renderTwinView(state) {
               <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
               <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
                 <div>${renderSafeMessageHtml(msg.text)}</div>
+                ${renderTwinTranslation(msg)}
                 ${sourcesHtml}
               </div>
             </div>

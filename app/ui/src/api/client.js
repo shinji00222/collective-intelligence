@@ -40,6 +40,9 @@ export function normalizeTwinMessage(raw, fallbackIndex = 0) {
     text: String(raw.text ?? raw.content ?? ''),
     createdAt: raw.createdAt || raw.timestamp || '',
     sources: normalizeRecallSources(raw),
+    ...(typeof raw.translation?.text === 'string' && raw.translation.text.trim() ? {
+      translation: { text: raw.translation.text, language: String(raw.translation.language || '') },
+    } : {}),
     saved: true,
   }
 }

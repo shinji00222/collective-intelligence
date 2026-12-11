@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import http from 'node:http'
@@ -760,4 +760,42 @@ test('standalone product uses the backend contract for chat, profile and group t
   assert.deepEqual((await api.getTwinDetail(lin.id)).messages, [])
   assert.equal((await api.streamTwinChat(lin.id, { message: question, requestId: 'twin-first' })).receivedDone, true)
   assert.equal((await api.getTwinDetail(lin.id)).messages.length, 2)
+})
+
+test('standalone chat retains native translation in completion and reloaded history', async t => {
+  const root = createTempDir()
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dataDir = join(root, 'data')
+  const dir = createStandardTwinFixture(root, 'test-native', 'Test Native')
+  writeFileSync(join(dir, 'persona.json'), JSON.stringify({ id: 'test-native', autoTranslate: true, ragEnabled: false }))
+  appendFileSync(join(dir, 'core', 'bde.md'), '\nNative language: English\n')
+  const phases = []
+  const runtime = createMockRuntime({
+    dataRoot: dataDir,
+    llm: {
+      async *stream({ sessionId }) {
+        const phase = sessionId.startsWith('twin-translate-') ? 'translate' : 'reply'
+        phases.push(phase)
+        yield { type: 'text-delta', text: ['What are you working on?', 'A local prototype.', '我正在做一个本地原型。'][phases.length - 1] }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    },
+  })
+  const app = await startBackend({ host: '127.0.0.1', port: 0, dataDir, runtime, waitForEngine: true, logger: { info() {}, warn() {} } })
+  t.after(() => app.close())
+  const api = createApiClient({ apiBaseUrl: app.baseUrl })
+  await api.importTwin({ directory: dir })
+  assert.equal((await api.getTwinDetail('test-native')).language, 'en')
+  let completed
+  const result = await api.streamTwinChat('test-native', { message: '你最近在忙什么？', requestId: 'bilingual-1' }, {
+    onEvent(event) { if (event.event === 'done') completed = event.data },
+  })
+  assert.equal(result.receivedDone, true)
+  assert.deepEqual(phases, ['translate', 'reply', 'translate'])
+  const [question, reply] = (await api.getTwinDetail('test-native')).messages
+  assert.deepEqual(question.translation, { text: 'What are you working on?', language: 'en' })
+  assert.equal(reply.text, '我正在做一个本地原型。')
+  assert.deepEqual(reply.translation, { text: 'A local prototype.', language: 'en' })
+  assert.deepEqual(completed.userMessage.translation, question.translation)
+  assert.deepEqual(completed.message.translation, reply.translation)
 })

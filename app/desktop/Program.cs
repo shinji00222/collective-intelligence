@@ -18,8 +18,12 @@ namespace CollectiveIntelligence
 {
     static class Program
     {
+        delegate bool EnumWindow(IntPtr window, IntPtr state);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool EnumWindows(EnumWindow callback, IntPtr state);
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-        static extern IntPtr FindWindow(string className, string windowName);
+        static extern IntPtr GetProp(IntPtr window, string key);
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool SetForegroundWindow(IntPtr window);
         [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -34,7 +38,7 @@ namespace CollectiveIntelligence
             Application.SetCompatibleTextRenderingDefault(false);
             bool preview = Array.IndexOf(args, "--preview") >= 0;
             bool acceptance = Array.IndexOf(args, "--acceptance") >= 0;
-            string title = preview ? "群体智能 · 模拟预览" : acceptance ? "群体智能 · 验收" : "群体智能";
+            string title = preview ? "群体智能 · 模拟预览" : "群体智能";
             string profile = preview ? ".collective-intelligence-preview" :
                 acceptance ? ".collective-intelligence-acceptance" : ".collective-intelligence";
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -51,18 +55,25 @@ namespace CollectiveIntelligence
             {
                 if (!first)
                 {
-                    var window = FindWindow(null, title);
-                    if (window != IntPtr.Zero)
+                    string key = WindowProperty(port);
+                    EnumWindows((window, state) =>
                     {
+                        if (GetProp(window, key) == IntPtr.Zero) return true;
                         if (IsIconic(window)) ShowWindowAsync(window, 9);
                         SetForegroundWindow(window);
-                    }
+                        return false;
+                    }, IntPtr.Zero);
                     return;
                 }
                 using (var form = new DesktopWindow(title, preview ? "mock" : "direct", port,
                     Path.GetFullPath(dataDirectory), Option(args, "--cache-dir")))
                     Application.Run(form);
             }
+        }
+
+        internal static string WindowProperty(int port)
+        {
+            return "CollectiveIntelligence.Workspace." + port;
         }
 
         static string Option(string[] args, string name)
@@ -74,6 +85,11 @@ namespace CollectiveIntelligence
 
     sealed class DesktopWindow : Form
     {
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern bool SetProp(IntPtr window, string key, IntPtr value);
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern IntPtr RemoveProp(IntPtr window, string key);
+
         readonly WebView2 view = new WebView2();
         readonly StartupView loading = new StartupView();
         readonly Icon windowIcon = DesktopTheme.LoadIcon(32);
@@ -120,6 +136,13 @@ namespace CollectiveIntelligence
         {
             base.OnHandleCreated(args);
             DesktopTheme.ApplyCaption(Handle);
+            SetProp(Handle, Program.WindowProperty(port), new IntPtr(1));
+        }
+
+        protected override void OnHandleDestroyed(EventArgs args)
+        {
+            RemoveProp(Handle, Program.WindowProperty(port));
+            base.OnHandleDestroyed(args);
         }
 
         protected override void Dispose(bool disposing)

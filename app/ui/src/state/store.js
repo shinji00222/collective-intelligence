@@ -3,6 +3,8 @@
  * leak-free group polling lifecycle management.
  */
 
+import { normalizeTwinMessage } from '../api/client.js'
+
 export function generateRequestId(prefix = 'req') {
   if (globalThis.crypto?.randomUUID) {
     return `${prefix}-${globalThis.crypto.randomUUID()}`
@@ -322,6 +324,7 @@ export function createWorkspaceStore({ api, onChange }) {
     emit()
 
     let streamError = null
+    let completedTurn = null
     let result = { receivedDone: false, receivedError: false, aborted: false, eventCount: 0 }
 
     try {
@@ -365,9 +368,7 @@ export function createWorkspaceStore({ api, onChange }) {
               return
             }
             if (evt.event === 'done') {
-              if (evt.data && typeof evt.data === 'object' && Array.isArray(evt.data.sources) && session.streamingReply) {
-                session.streamingReply.sources = evt.data.sources
-              }
+              completedTurn = evt.data
             }
           },
         },
@@ -404,8 +405,10 @@ export function createWorkspaceStore({ api, onChange }) {
         // Fallback if detail refresh temporarily failed after done
         session.messages = [
           ...session.messages,
-          { id: `u-${requestId}`, role: 'user', text, sources: [], saved: true },
-          { id: `a-${requestId}`, role: 'assistant', text: partialReply, sources: [], saved: true },
+          normalizeTwinMessage(completedTurn?.userMessage)
+            || { id: `u-${requestId}`, role: 'user', text, sources: [], saved: true },
+          normalizeTwinMessage(completedTurn?.message)
+            || { id: `a-${requestId}`, role: 'assistant', text: partialReply, sources: [], saved: true },
         ]
       }
       emit()

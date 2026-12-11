@@ -159,10 +159,13 @@ function publicEvalJob(job) {
 }
 
 export function mapTurnToMessages(turn) {
+  const companionText = (text) => typeof text === 'string' && text.trim()
+    ? { translation: { text, language: turn.personaLanguage || '' } } : {}
   const userMsg = {
     id: `${turn.id}:user`,
     role: 'user',
     text: String(turn.user ?? ''),
+    ...companionText(turn.userTranslated),
     createdAt: turn.at || null,
   }
   const sources = buildSourcesFromTurn(turn)
@@ -170,6 +173,7 @@ export function mapTurnToMessages(turn) {
     id: `${turn.id}:assistant`,
     role: 'assistant',
     text: String(turn.assistant ?? ''),
+    ...companionText(turn.assistantOriginal),
     createdAt: turn.at || null,
     ...(sources ? { sources } : {}),
   }
@@ -437,7 +441,7 @@ export function createProductService({
       return {
         id: entry.id,
         name: meta.displayName || entry.displayName || entry.id,
-        language: meta.nativeLanguage,
+        language: engine.getPersonaLanguage(entry.id, meta),
         settings: readTwinSwitches(meta),
         messages,
       }
@@ -667,10 +671,11 @@ export function createProductService({
               },
             })
             controller.signal.throwIfAborted()
-            const [, assistantMessage] = mapTurnToMessages(result.turn)
+            const [userMessage, assistantMessage] = mapTurnToMessages(result.turn)
             const donePayload = {
               requestId,
               turnId: result.turn.id,
+              userMessage,
               message: assistantMessage,
             }
             recordCompletedTwinRequest(entry.id, requestId, donePayload)

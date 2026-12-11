@@ -13,9 +13,9 @@
 
 [中文](README.md) | **English**
 
-**Local-first digital twins & persistent Markdown memory for DeepSeek Harness — BDES decision cores, verbatim RAG trace, holdout calibration, and blind-first group debates.**
+**An open-source digital twin workspace available as a standalone Windows app and a DeepSeek Harness plugin.**
 
-[Website](https://shinji00222.github.io/collective-intelligence/?lang=en) · [Features](#features) · [Comparison](#compare) · [Screenshots](#screenshots) · [Quick Start](#install) · [FAQ](#faq) · [Privacy](#privacy) · [Development](#dev)
+[Website](https://shinji00222.github.io/collective-intelligence/?lang=en) · [Windows App](#windows-desktop) · [Features](#features) · [Comparison](#compare) · [Screenshots](#screenshots) · [Quick Start](#install) · [FAQ](#faq) · [Privacy](#privacy) · [Development](#dev)
 
 <br />
 
@@ -24,6 +24,11 @@
 </div>
 
 <br />
+
+<a id="windows-desktop"></a>
+## Standalone Windows app
+
+On Windows 10 or 11 x64, clone this repository and run `npm run build:desktop` with Node.js 22.13 or later. Open `dist/windows-desktop/CollectiveIntelligence.exe`. The app uses WebView2 and connects directly to a model API configured in Settings. Keep the output folder together when moving the app. Windows may report an unknown publisher because the build is unsigned.
 
 Native sessions in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) reset when closed. **Collective Intelligence** gives you three local-first capabilities stored as plain Markdown / JSON (no Git required):
 
