@@ -446,13 +446,70 @@ export function createProductService({
     getTwinProfile(id) {
       const entry = assertTwinExists(id)
       const meta = engine.storage.readPersonaMeta(entry.dir)
+      const allCards = [...engine.storage.readEpisodicCards(id)].sort((a, b) => {
+        const da = String(a?.eventDate || '')
+        const db = String(b?.eventDate || '')
+        if (da !== db) return db.localeCompare(da)
+        return String(b?.file || b?.id || '').localeCompare(String(a?.file || a?.id || ''))
+      })
+      const emb = meta.embedding && typeof meta.embedding === 'object' ? meta.embedding : {}
       return {
+        dir: entry.dir,
         bde: engine.storage.readBde(id),
         revision: meta.revision,
         settings: readTwinSwitches(meta),
-        cards: engine.storage.readEpisodicCards(id).slice(0, 50).map(card => ({
-          id: card.id, topic: card.topic, event: card.event, eventDate: card.eventDate,
+        history: engine.storage.listBdeHistory(id),
+        embedding: {
+          endpoint: String(emb.endpoint || ''),
+          model: String(emb.model || ''),
+          apiKey: String(emb.apiKey || ''),
+        },
+        totalCards: allCards.length,
+        cards: allCards.slice(0, 60).map(card => ({
+          id: card.id,
+          file: card.file || '',
+          topic: card.topic || '',
+          event: card.event || '',
+          eventDate: card.eventDate || '',
+          memoryType: card.memoryType === 'episode' ? 'episode' : 'stance',
+          evidence: Array.isArray(card.evidence) ? card.evidence : [],
+          warnings: Array.isArray(card.warnings) ? card.warnings : [],
         })),
+      }
+    },
+
+    rollbackTwinProfile(id, body = {}) {
+      assertTwinExists(id)
+      const job = engine.jobStatus(id)
+      if (activeTwinChats.has(id) || (job && !job.finishedAt)) {
+        throw new ApiError(409, 'TWIN_BUSY', '请先等当前聊天或评测任务结束')
+      }
+      const file = typeof body.file === 'string' ? body.file.trim() : ''
+      if (!file) throw new ApiError(400, 'INVALID_INPUT', '请指定要恢复的历史版本文件')
+      try {
+        return engine.rollbackBde({ id, file })
+      } catch (error) {
+        throw new ApiError(400, 'ROLLBACK_FAILED', error?.message || '恢复历史版本失败')
+      }
+    },
+
+    async rebuildTwinIndex(id, body = {}) {
+      assertTwinExists(id)
+      const job = engine.jobStatus(id)
+      if (activeTwinChats.has(id) || (job && !job.finishedAt)) {
+        throw new ApiError(409, 'TWIN_BUSY', '请先等当前聊天或评测任务结束')
+      }
+      let embedding
+      if (body.embedding && typeof body.embedding === 'object') {
+        const endpoint = String(body.embedding.endpoint || '').trim()
+        const model = String(body.embedding.model || '').trim()
+        const apiKey = String(body.embedding.apiKey || '').trim()
+        embedding = endpoint ? { endpoint, model, apiKey } : null
+      }
+      try {
+        return await engine.rebuildIndex({ id, ...(embedding !== undefined ? { embedding } : {}) })
+      } catch (error) {
+        throw new ApiError(400, 'REBUILD_INDEX_FAILED', error?.message || '刷新检索索引失败')
       }
     },
 
@@ -483,18 +540,27 @@ export function createProductService({
       }
       const settings = Object.fromEntries(TWIN_SWITCHES.filter(key => typeof switches?.[key] === 'boolean')
         .map(key => [key, switches[key]]))
+      if (typeof switches?.judgeProvider === 'string') settings.judgeProvider = switches.judgeProvider.trim()
+      if (typeof switches?.judgeModel === 'string') settings.judgeModel = switches.judgeModel.trim()
       const meta = Object.keys(settings).length
         ? engine.updateSettings({ id, ...settings })
         : engine.storage.readPersonaMeta(entry.dir)
-      return { settings: readTwinSwitches(meta) }
+      return {
+        settings: readTwinSwitches(meta),
+        judgeProvider: String(meta.judgeProvider || ''),
+        judgeModel: String(meta.judgeModel || ''),
+      }
     },
 
     getTwinEvaluation(id) {
-      assertTwinExists(id)
+      const entry = assertTwinExists(id)
+      const meta = engine.storage.readPersonaMeta(entry.dir)
       return {
         simulated: runtime.entryDescription === 'mock-runtime',
         trainCount: engine.storage.readEvalDataset(id, 'train').length,
         holdoutCount: engine.storage.readEvalDataset(id, 'holdout').length,
+        judgeProvider: String(meta.judgeProvider || ''),
+        judgeModel: String(meta.judgeModel || ''),
         runs: engine.storage.listEvalRuns(id, 10).map(summarizeEvalRun),
         job: publicEvalJob(engine.jobStatus(id)),
       }

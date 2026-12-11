@@ -250,6 +250,14 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
           return
         }
       }
+      if (method === 'POST' && (params = matchPath(pathname, /^\/api\/twins\/([^/]+)\/profile\/rollback$/))) {
+        sendJson(res, 200, service.rollbackTwinProfile(params[0], await readJsonBody(req, maxBodyBytes)), origin)
+        return
+      }
+      if (method === 'POST' && (params = matchPath(pathname, /^\/api\/twins\/([^/]+)\/index\/rebuild$/))) {
+        sendJson(res, 200, await service.rebuildTwinIndex(params[0], await readJsonBody(req, maxBodyBytes)), origin)
+        return
+      }
       if (method === 'POST' && (params = matchPath(pathname, /^\/api\/twins\/([^/]+)\/chat\/clear$/))) {
         sendJson(res, 200, service.clearTwinChat(params[0]), origin)
         return

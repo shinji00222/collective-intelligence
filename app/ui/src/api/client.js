@@ -228,6 +228,18 @@ export function createApiClient(overrides = {}) {
       })
     },
 
+    rollbackTwinProfile(id, file) {
+      return requestJson(`/api/twins/${encodeURIComponent(id)}/profile/rollback`, {
+        method: 'POST', body: JSON.stringify({ file }),
+      })
+    },
+
+    rebuildTwinIndex(id, embedding) {
+      return requestJson(`/api/twins/${encodeURIComponent(id)}/index/rebuild`, {
+        method: 'POST', body: JSON.stringify({ embedding }),
+      })
+    },
+
     saveTwinSettings(id, settings) {
       return requestJson(`/api/twins/${encodeURIComponent(id)}/settings`, {
         method: 'POST', body: JSON.stringify(settings),

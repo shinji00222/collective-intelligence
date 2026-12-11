@@ -100,7 +100,6 @@
                 <button id="twin-tab-chat" type="button" role="tab" aria-selected="true" aria-controls="twin-panel-chat" data-twin-tab="chat">单人对话</button>
                 <button id="twin-tab-profile" type="button" role="tab" aria-selected="false" aria-controls="twin-panel-profile" data-twin-tab="profile" tabindex="-1">人设与记忆</button>
                 <button id="twin-tab-evaluation" type="button" role="tab" aria-selected="false" aria-controls="twin-panel-evaluation" data-twin-tab="evaluation" tabindex="-1">测试与打磨</button>
-                <button id="twin-tab-plugins" type="button" role="tab" aria-selected="false" aria-controls="twin-panel-plugins" data-twin-tab="plugins" tabindex="-1">插件扩展</button>
               </div>
               <span class="dpm_studioTopSep" aria-hidden="true"></span>
               <button id="engine-status-pill" class="dpm_statusPill status-starting" type="button" title="点击刷新引擎状态" aria-live="polite">
@@ -188,45 +187,96 @@
               </div>
             </div>
             <section id="twin-panel-profile" class="dpm_twinPanel" role="tabpanel" aria-labelledby="twin-tab-profile" hidden>
-              <form id="form-twin-profile" class="dpm_root">
-                <label class="dpm_field">性格、原则与说话方式
-                  <textarea id="input-profile-bde" class="dpm_input" rows="12" maxlength="64000" required></textarea>
-                </label>
-                <details>
-                  <summary>过往经历与记忆卡</summary>
-                  <ul id="profile-memory-list"></ul>
-                </details>
-                <p id="profile-error" class="dpm_error" role="status" hidden></p>
-                <button id="save-twin-profile" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit" disabled>保存人设</button>
-              </form>
+              <div class="dpm_memSplit">
+                <form id="form-twin-profile" class="dpm_card">
+                  <div class="dpm_cardHeader">
+                    <h2 id="profile-bde-title" class="dpm_cardTitle">性格、原则与说话方式</h2>
+                  </div>
+                  <span id="profile-dir" class="dpm_mono" hidden></span>
+                  <textarea id="input-profile-bde" class="dpm_textarea" rows="16" maxlength="64000" aria-label="性格、原则与说话方式" required></textarea>
+                  <p id="profile-error" class="dpm_error" role="status" hidden></p>
+                  <div class="dpm_actions">
+                    <button id="save-twin-profile" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit" disabled>保存新版人设（自动保留旧版）</button>
+                  </div>
+                  <div id="profile-history-wrap" class="dpm_list" hidden>
+                    <span class="dpm_label">历史版本恢复（core/history/）</span>
+                    <div id="profile-history-list" class="dpm_list"></div>
+                  </div>
+                </form>
+
+                <div class="dpm_card">
+                  <div class="dpm_cardHeader">
+                    <h2 id="profile-cards-title" class="dpm_cardTitle">过往经历与原话记忆</h2>
+                    <button id="btn-rebuild-index" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" disabled>刷新检索索引</button>
+                  </div>
+                  <div class="dpm_scoreGrid">
+                    <input id="input-emb-endpoint" class="dpm_input" type="text" placeholder="可选：语义检索接口地址" aria-label="语义检索接口地址" />
+                    <input id="input-emb-model" class="dpm_input" type="text" placeholder="可选：向量模型名" aria-label="向量模型名" />
+                    <input id="input-emb-key" class="dpm_input" type="password" placeholder="可选：API Key" aria-label="向量检索 API Key" autocomplete="off" />
+                  </div>
+                  <p id="profile-cards-hint" class="dpm_hint" hidden></p>
+                  <div id="profile-card-filters" class="dpm_toolbar">
+                    <button type="button" class="dpm_btn dpm_btnSm dpm_btnPrimary" data-card-filter="all">全部 (0)</button>
+                    <button type="button" class="dpm_btn dpm_btnSm dpm_btnOutline" data-card-filter="episode">亲身经历 (0)</button>
+                    <button type="button" class="dpm_btn dpm_btnSm dpm_btnOutline" data-card-filter="stance">观点表态 (0)</button>
+                  </div>
+                  <div id="profile-memory-list" class="dpm_list"></div>
+                </div>
+              </div>
             </section>
             <section id="twin-panel-evaluation" class="dpm_twinPanel" role="tabpanel" aria-labelledby="twin-tab-evaluation" hidden>
-              <form id="twin-eval-import" class="dpm_root">
-                <p id="twin-eval-counts" class="dpm_hint"></p>
-                <div class="dpm_actions">
-                  <label>题集<select id="twin-eval-split" class="dpm_select">
-                    <option value="train">练习题</option>
-                    <option value="holdout">正式考题</option>
-                  </select></label>
-                  <label>选择 JSONL <input id="twin-eval-file" type="file" accept=".jsonl,.ndjson,text/plain" /></label>
+              <div class="dpm_root">
+                <form id="twin-eval-import" class="dpm_card">
+                  <h2 class="dpm_cardTitle">上传测试集</h2>
+                  <p id="twin-eval-counts" class="dpm_meta"></p>
+                  <div class="dpm_actions">
+                    <select id="twin-eval-split" class="dpm_select" aria-label="选择题集类型">
+                      <option value="train">练习题（找毛病、改规则用）</option>
+                      <option value="holdout">正式考题（测有多像真人）</option>
+                    </select>
+                    <input id="twin-eval-file" type="file" accept=".jsonl,.ndjson,.json,.txt" hidden />
+                    <button id="twin-eval-choose-file" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">选择本地文件</button>
+                    <button id="twin-eval-upload" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit" disabled>导入并覆盖</button>
+                  </div>
+                  <textarea id="twin-eval-text" class="dpm_textarea dpm_textareaSm" rows="5" placeholder="选本地 .jsonl 考题文件，或直接把题目粘贴到这里…" aria-label="JSONL 题集"></textarea>
+                </form>
+
+                <div class="dpm_card">
+                  <h2 class="dpm_cardTitle">相似度测试</h2>
+                  <p class="dpm_hint">只打分、不改任何人设规则。测完可查看每轮的得分和评估结果。</p>
+                  <div id="twin-eval-actions" class="dpm_actions">
+                    <label class="dpm_toggleItem">
+                      <span class="dpm_label">只测性格和说话规则（不翻记忆库）</span>
+                      <input id="twin-eval-pure-bde" class="dpm_switch" type="checkbox" role="switch" />
+                    </label>
+                    <button class="dpm_btn dpm_btnPrimary dpm_btnSm" type="button" data-eval-kind="eval" data-split="holdout">测一测有多像（正式考题）</button>
+                    <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-eval-kind="eval" data-split="train">测一下练习题</button>
+                    <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-eval-kind="ablation" data-split="holdout">对比 4 种答法差别</button>
+                    <button id="twin-eval-stop" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" hidden>取消任务</button>
+                  </div>
                 </div>
-                <textarea id="twin-eval-text" class="dpm_input" rows="4" placeholder="或粘贴 JSONL 题集" aria-label="JSONL 题集"></textarea>
-                <button id="twin-eval-upload" class="dpm_btn dpm_btnOutline dpm_btnSm" type="submit">导入题集</button>
-              </form>
-              <div id="twin-eval-actions" class="dpm_actions">
-                <label><input id="twin-eval-pure-bde" type="checkbox" /> 纯 BDES（关 RAG）</label>
-                <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-eval-kind="eval" data-split="train">测试练习题</button>
-                <button class="dpm_btn dpm_btnPrimary dpm_btnSm" type="button" data-eval-kind="eval" data-split="holdout">测试正式考题</button>
-                <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-eval-kind="ablation" data-split="holdout">对比 4 种答法</button>
-                <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-eval-kind="calibration">自动打磨</button>
-                <button id="twin-eval-stop" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" hidden>取消任务</button>
+
+                <div class="dpm_card">
+                  <h2 class="dpm_cardTitle">自动打磨</h2>
+                  <p class="dpm_hint">先让 AI 做练习题挑刺，再自动微调性格和说话方式；只有通过正式考题把关后才会保存修改。</p>
+                  <div class="dpm_actions">
+                    <button id="twin-eval-calibrate" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="button" data-eval-kind="calibration">开始自动打磨（最多 3 轮）</button>
+                    <button id="twin-eval-stop-cal" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" hidden>取消任务</button>
+                  </div>
+                  <div class="dpm_actions">
+                    <span class="dpm_label">指定裁判模型（可选，留空用当前聊天模型打分）</span>
+                    <input id="twin-judge-provider" class="dpm_input dpm_inputInline" type="text" placeholder="服务商（可选）" aria-label="裁判服务商" />
+                    <input id="twin-judge-model" class="dpm_input dpm_inputInlineLg" type="text" placeholder="裁判模型名（可选）" aria-label="裁判模型名" />
+                    <button id="twin-save-judge" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">保存裁判</button>
+                  </div>
+                  <p id="twin-eval-status" class="dpm_hint" role="status"></p>
+                </div>
+
+                <div class="dpm_card">
+                  <h2 class="dpm_cardTitle">测试与打磨记录</h2>
+                  <div id="twin-eval-runs" class="dpm_list"></div>
+                </div>
               </div>
-              <p id="twin-eval-status" role="status"></p>
-              <h3>测试与打磨记录</h3>
-              <ul id="twin-eval-runs"></ul>
-            </section>
-            <section id="twin-panel-plugins" class="dpm_twinPanel" role="tabpanel" aria-labelledby="twin-tab-plugins" hidden>
-              <div id="twin-plugin-inventory"></div>
             </section>
           </section>
 

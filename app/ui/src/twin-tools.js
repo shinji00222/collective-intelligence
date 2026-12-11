@@ -1,7 +1,7 @@
-const TABS = ['chat', 'profile', 'evaluation', 'plugins']
+const TABS = ['chat', 'profile', 'evaluation']
 const JOB_LABELS = { eval: '相似度测试', ablation: '4 种答法对比', calibration: '自动打磨' }
 
-export function createTwinTools({ api, store, showToast, renderPlugins }) {
+export function createTwinTools({ api, store, showToast }) {
   const byId = id => document.getElementById(id)
   const tabs = byId('twin-tabs')
   const switches = byId('twin-switches')
@@ -33,21 +33,47 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
       helpButton.focus()
     }
   })
+
+  // Profile elements
   const profileForm = byId('form-twin-profile')
+  const profileBdeTitle = byId('profile-bde-title')
+  const profileDir = byId('profile-dir')
   const profileBde = byId('input-profile-bde')
   const profileError = byId('profile-error')
   const profileSave = byId('save-twin-profile')
+  const profileHistoryWrap = byId('profile-history-wrap')
+  const profileHistoryList = byId('profile-history-list')
+  const profileCardsTitle = byId('profile-cards-title')
+  const profileCardsHint = byId('profile-cards-hint')
+  const profileCardFilters = byId('profile-card-filters')
+  const profileMemoryList = byId('profile-memory-list')
+  const rebuildIndexBtn = byId('btn-rebuild-index')
+  const embEndpoint = byId('input-emb-endpoint')
+  const embModel = byId('input-emb-model')
+  const embKey = byId('input-emb-key')
+
+  // Evaluation elements
+  const evalPanel = byId('twin-panel-evaluation')
   const evalImport = byId('twin-eval-import')
   const evalStatus = byId('twin-eval-status')
-  const evalActions = byId('twin-eval-actions')
   const evalStop = byId('twin-eval-stop')
+  const evalStopCal = byId('twin-eval-stop-cal')
+  const evalChooseFile = byId('twin-eval-choose-file')
   const evalFile = byId('twin-eval-file')
   const evalText = byId('twin-eval-text')
+  const evalUpload = byId('twin-eval-upload')
+  const evalCalibrateBtn = byId('twin-eval-calibrate')
+  const judgeProvider = byId('twin-judge-provider')
+  const judgeModel = byId('twin-judge-model')
+  const saveJudgeBtn = byId('twin-save-judge')
+
   const updating = new Set()
   let twinId = ''
   let tab = 'chat'
   let visit = 0
   let draft = null
+  let cardFilter = 'all'
+  let busyProfile = false
   let evalOverview = null
   let evalTimer
   let busyEval = null
@@ -88,9 +114,18 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
     }
     if (key === 'profile') {
       draft = null
+      cardFilter = 'all'
+      profileBdeTitle.textContent = '性格、原则与说话方式'
+      profileDir.textContent = ''
+      profileDir.hidden = true
       profileBde.value = ''
-      byId('profile-memory-list').replaceChildren()
+      profileHistoryWrap.hidden = true
+      profileHistoryList.replaceChildren()
+      profileCardsTitle.textContent = '过往经历与原话记忆'
+      profileCardsHint.hidden = true
+      profileMemoryList.replaceChildren()
       profileSave.disabled = true
+      rebuildIndexBtn.disabled = true
       profileError.textContent = '正在加载画像…'
       profileError.hidden = false
       void loadProfile(id, ticket)
@@ -105,7 +140,6 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
       renderEvaluation(store.state)
       void loadEvaluation(id, ticket)
     }
-    if (key === 'plugins') void renderPlugins(byId('twin-plugin-inventory'))
   }
 
   tabs.addEventListener('click', event => {
@@ -145,40 +179,214 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
     }
   })
 
+  function renderProfileCards() {
+    const allCards = Array.isArray(draft?.cards) ? draft.cards : []
+    const totalCards = typeof draft?.totalCards === 'number' ? draft.totalCards : allCards.length
+    profileCardsTitle.textContent = '过往经历与原话记忆（共 ' + totalCards + ' 条）'
+    if (totalCards > allCards.length) {
+      profileCardsHint.textContent = '当前共 ' + totalCards + ' 张记忆卡片，下方仅预览前 ' + allCards.length + ' 条；聊天与测试时会全部参与检索。'
+      profileCardsHint.hidden = false
+    } else {
+      profileCardsHint.hidden = true
+    }
+
+    const epCount = allCards.filter(c => c.memoryType === 'episode').length
+    const stCount = allCards.length - epCount
+    const counts = { all: allCards.length, episode: epCount, stance: stCount }
+    const labels = { all: '全部', episode: '亲身经历', stance: '观点表态' }
+    for (const btn of profileCardFilters.querySelectorAll('[data-card-filter]')) {
+      const key = btn.dataset.cardFilter
+      btn.textContent = labels[key] + ' (' + counts[key] + ')'
+      const active = key === cardFilter
+      btn.classList.toggle('dpm_btnPrimary', active)
+      btn.classList.toggle('dpm_btnOutline', !active)
+    }
+
+    const shown = cardFilter === 'all'
+      ? allCards
+      : allCards.filter(c => (c.memoryType === 'episode' ? 'episode' : 'stance') === cardFilter)
+
+    if (!shown.length) {
+      const empty = document.createElement('p')
+      empty.className = 'dpm_empty'
+      empty.textContent = allCards.length
+        ? '当前分类下暂无记忆卡片。'
+        : '暂无记忆卡片，可把带年份和原话的 .md 文件放进 memories/ 目录后点刷新。'
+      profileMemoryList.replaceChildren(empty)
+      return
+    }
+
+    profileMemoryList.replaceChildren(...shown.map(card => {
+      const box = document.createElement('div')
+      box.className = 'dpm_detailBox'
+
+      const top = document.createElement('div')
+      top.className = 'dpm_itemTop'
+      const title = document.createElement('span')
+      title.className = 'dpm_itemTitle'
+      const label = [card.eventDate || '缺年份', card.topic || card.event || card.id].filter(Boolean).join(' · ')
+      title.textContent = card.file ? `${label} (${card.file})` : label
+      top.appendChild(title)
+
+      const tags = document.createElement('div')
+      tags.className = 'dpm_actions'
+      const typeTag = document.createElement('span')
+      typeTag.className = 'dpm_tag'
+      typeTag.textContent = card.memoryType === 'episode' ? '亲身经历' : '观点表态'
+      tags.appendChild(typeTag)
+      if (card.warnings?.length) {
+        const warnTag = document.createElement('span')
+        warnTag.className = 'dpm_tag'
+        warnTag.textContent = card.warnings.join('；')
+        tags.appendChild(warnTag)
+      }
+      top.appendChild(tags)
+      box.appendChild(top)
+
+      if (card.evidence?.length) {
+        const ev = document.createElement('p')
+        ev.className = 'dpm_hint'
+        ev.textContent = '原话：' + card.evidence.join(' / ')
+        box.appendChild(ev)
+      }
+      return box
+    }))
+  }
+
+  function renderProfileHistory(id, ticket) {
+    const history = Array.isArray(draft?.history) ? draft.history.slice(0, 6) : []
+    profileHistoryWrap.hidden = history.length === 0
+    if (!history.length) {
+      profileHistoryList.replaceChildren()
+      return
+    }
+    profileHistoryList.replaceChildren(...history.map(hist => {
+      const row = document.createElement('div')
+      row.className = 'dpm_sourceRow'
+      const name = document.createElement('span')
+      name.className = 'dpm_mono'
+      name.textContent = hist.file
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'dpm_btn dpm_btnOutline dpm_btnSm'
+      btn.textContent = '恢复到此版本'
+      btn.disabled = busyProfile
+      btn.addEventListener('click', async () => {
+        if (busyProfile) return
+        busyProfile = true
+        profileSave.disabled = true
+        rebuildIndexBtn.disabled = true
+        profileError.hidden = true
+        renderProfileHistory(id, ticket)
+        try {
+          await api.rollbackTwinProfile(id, hist.file)
+          if (ticket === visit) await loadProfile(id, ticket)
+          showToast('已恢复到历史版本 ' + hist.file)
+        } catch (error) {
+          if (ticket === visit) {
+            profileError.textContent = error.message
+            profileError.hidden = false
+          }
+        } finally {
+          busyProfile = false
+          if (ticket === visit && draft) {
+            profileSave.disabled = false
+            rebuildIndexBtn.disabled = false
+            renderProfileHistory(id, ticket)
+          }
+        }
+      })
+      row.append(name, btn)
+      return row
+    }))
+  }
+
   async function loadProfile(id, ticket) {
     try {
       const profile = await api.getTwinProfile(id)
       if (ticket !== visit) return
       draft = profile
-      profileBde.value = profile.bde
-      byId('profile-memory-list').replaceChildren(...profile.cards.map(card => {
-        const item = document.createElement('li')
-        item.textContent = [card.eventDate, card.event || card.topic || card.id].filter(Boolean).join(' · ')
-        return item
-      }))
+      profileBdeTitle.textContent = '性格、原则与说话方式（当前 v' + (profile.revision ?? 1) + '）'
+      if (profile.dir) {
+        profileDir.textContent = profile.dir
+        profileDir.hidden = false
+      } else {
+        profileDir.hidden = true
+      }
+      profileBde.value = profile.bde || ''
+      embEndpoint.value = profile.embedding?.endpoint || ''
+      embModel.value = profile.embedding?.model || ''
+      embKey.value = profile.embedding?.apiKey || ''
+      renderProfileHistory(id, ticket)
+      renderProfileCards()
       profileError.hidden = true
       profileSave.disabled = false
+      rebuildIndexBtn.disabled = false
     } catch (error) {
       if (ticket === visit) profileError.textContent = error.message
     }
   }
 
-  profileForm.addEventListener('submit', async event => {
-    event.preventDefault()
-    if (!draft) return
+  profileCardFilters.addEventListener('click', event => {
+    const key = event.target.closest('[data-card-filter]')?.dataset.cardFilter
+    if (!key || key === cardFilter) return
+    cardFilter = key
+    if (draft) renderProfileCards()
+  })
+
+  rebuildIndexBtn.addEventListener('click', async () => {
+    if (!draft || busyProfile) return
     const id = twinId
     const ticket = visit
+    busyProfile = true
+    rebuildIndexBtn.disabled = true
     profileSave.disabled = true
     profileError.hidden = true
     try {
-      await api.saveTwinProfile(id, { originalBde: draft.bde, revision: draft.revision, bde: profileBde.value })
+      await api.rebuildTwinIndex(id, {
+        endpoint: embEndpoint.value.trim(),
+        model: embModel.value.trim(),
+        apiKey: embKey.value.trim(),
+      })
       if (ticket === visit) await loadProfile(id, ticket)
-      showToast('人设已保存')
+      showToast('检索索引已刷新')
     } catch (error) {
       if (ticket === visit) {
         profileError.textContent = error.message
         profileError.hidden = false
+      }
+    } finally {
+      busyProfile = false
+      if (ticket === visit && draft) {
+        rebuildIndexBtn.disabled = false
         profileSave.disabled = false
+      }
+    }
+  })
+
+  profileForm.addEventListener('submit', async event => {
+    event.preventDefault()
+    if (!draft || busyProfile) return
+    const id = twinId
+    const ticket = visit
+    busyProfile = true
+    profileSave.disabled = true
+    rebuildIndexBtn.disabled = true
+    profileError.hidden = true
+    try {
+      await api.saveTwinProfile(id, { originalBde: draft.bde, revision: draft.revision, bde: profileBde.value })
+      if (ticket === visit) await loadProfile(id, ticket)
+      showToast('新版人设已保存')
+    } catch (error) {
+      if (ticket === visit) {
+        profileError.textContent = error.message
+        profileError.hidden = false
+      }
+    } finally {
+      busyProfile = false
+      if (ticket === visit && draft) {
+        profileSave.disabled = false
+        rebuildIndexBtn.disabled = false
       }
     }
   })
@@ -189,11 +397,16 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
     const ready = Boolean(evalOverview) && !working && busyEval !== twinId
     const train = evalOverview?.trainCount || 0
     const holdout = evalOverview?.holdoutCount || 0
-    byId('twin-eval-counts').textContent = '练习题 ' + train + ' 题 · 正式考题 ' + holdout + ' 题'
-      + (evalOverview?.simulated ? ' · 模拟评分' : '')
-    byId('twin-eval-upload').disabled = !ready
-    evalStop.hidden = job?.status !== 'running'
-    for (const button of evalActions.querySelectorAll('[data-eval-kind]')) {
+    byId('twin-eval-counts').textContent = '练习题：' + train + ' 题　正式考题：' + holdout + ' 题'
+      + (evalOverview?.simulated ? '　·　模拟评分' : '')
+    evalUpload.disabled = !ready || !evalText.value.trim()
+    evalChooseFile.disabled = !ready
+    saveJudgeBtn.disabled = !ready
+    const isRunning = job?.status === 'running'
+    evalStop.hidden = !isRunning
+    evalStopCal.hidden = !isRunning
+    evalCalibrateBtn.textContent = isRunning ? '正在测试 / 打磨中…' : '开始自动打磨（最多 3 轮）'
+    for (const button of evalPanel.querySelectorAll('[data-eval-kind]')) {
       const { evalKind, split } = button.dataset
       const hasData = evalKind === 'calibration' ? train && holdout : split === 'train' ? train : holdout
       button.disabled = !ready || !hasData || state.engine.status !== 'ready'
@@ -204,18 +417,42 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
     try {
       const data = await api.getTwinEvaluation(id)
       if (ticket !== visit) return
+      const firstLoad = !evalOverview
       evalOverview = data
+      if (firstLoad) {
+        judgeProvider.value = data.judgeProvider || ''
+        judgeModel.value = data.judgeModel || ''
+      }
       const job = data.job
       const progress = job?.total > 0 ? ' · ' + job.done + '/' + job.total : ''
       evalStatus.textContent = job ? (job.error || job.message || job.status) + progress : ''
-      byId('twin-eval-runs').replaceChildren(...data.runs.map(run => {
-        const item = document.createElement('li')
-        const label = JOB_LABELS[run.kind] || run.kind
-        const split = run.split === 'train' ? '练习题' : run.split === 'holdout' ? '正式考题' : ''
-        const score = typeof run.score === 'number' ? run.score + '/20' : ''
-        item.textContent = [label, split, score, run.savedAt && new Date(run.savedAt).toLocaleString()].filter(Boolean).join(' · ')
-        return item
-      }))
+
+      const runsEl = byId('twin-eval-runs')
+      if (!data.runs?.length) {
+        const empty = document.createElement('p')
+        empty.className = 'dpm_empty'
+        empty.textContent = '暂无测试或打磨记录'
+        runsEl.replaceChildren(empty)
+      } else {
+        runsEl.replaceChildren(...data.runs.map(run => {
+          const box = document.createElement('div')
+          box.className = 'dpm_detailBox'
+          const top = document.createElement('div')
+          top.className = 'dpm_itemTop'
+          const title = document.createElement('span')
+          title.className = 'dpm_itemTitle'
+          const label = JOB_LABELS[run.kind] || run.kind
+          const split = run.split === 'train' ? '练习题' : run.split === 'holdout' ? '正式考题' : ''
+          title.textContent = [label, split].filter(Boolean).join('（') + (split ? '）' : '')
+          const meta = document.createElement('span')
+          meta.className = 'dpm_hint'
+          const score = typeof run.score === 'number' ? run.score + '/20' : ''
+          meta.textContent = [score, run.savedAt && new Date(run.savedAt).toLocaleString()].filter(Boolean).join(' · ')
+          top.append(title, meta)
+          box.appendChild(top)
+          return box
+        }))
+      }
       renderEvaluation(store.state)
       if (job && !job.finishedAt) evalTimer = setTimeout(() => loadEvaluation(id, ticket), 900)
     } catch (error) {
@@ -244,18 +481,28 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
     }
   }
 
-  evalImport.addEventListener('submit', async event => {
-    event.preventDefault()
+  evalChooseFile.addEventListener('click', () => evalFile.click())
+  evalFile.addEventListener('change', async () => {
     const ticket = visit
-    const file = evalFile.files[0]
-    let content
+    const file = evalFile.files?.[0]
+    if (!file) return
     try {
-      content = file ? await file.text() : evalText.value
+      const text = await file.text()
+      if (ticket !== visit) return
+      evalText.value = text
+      evalStatus.textContent = '已读取本地文件 ' + file.name + '，点「导入并覆盖」即可生效。'
+      renderEvaluation(store.state)
     } catch {
       if (ticket === visit) evalStatus.textContent = '读取题集文件失败。'
-      return
+    } finally {
+      evalFile.value = ''
     }
-    if (ticket !== visit) return
+  })
+  evalText.addEventListener('input', () => renderEvaluation(store.state))
+
+  evalImport.addEventListener('submit', async event => {
+    event.preventDefault()
+    const content = evalText.value
     if (!content.trim()) {
       evalStatus.textContent = '请选择或粘贴 JSONL 题集。'
       return
@@ -268,15 +515,37 @@ export function createTwinTools({ api, store, showToast, renderPlugins }) {
       evalText.value = ''
       const overlap = result.overlapIds.length || result.overlapSources.length
       evalStatus.textContent = '已导入 ' + result.count + ' 题' + (overlap ? '。练习集与正式考题存在重复题目或语料来源。' : '。')
+      showToast('题集已导入（' + result.count + ' 题）')
     })
   })
-  evalActions.addEventListener('click', event => {
+
+  saveJudgeBtn.addEventListener('click', async () => {
+    const id = twinId
+    if (!id || busyEval === id) return
+    saveJudgeBtn.disabled = true
+    try {
+      const res = await api.saveTwinSettings(id, {
+        judgeProvider: judgeProvider.value.trim(),
+        judgeModel: judgeModel.value.trim(),
+      })
+      judgeProvider.value = res.judgeProvider || ''
+      judgeModel.value = res.judgeModel || ''
+      showToast('裁判模型已保存')
+    } catch (error) {
+      showToast(error.message)
+    } finally {
+      renderEvaluation(store.state)
+    }
+  })
+
+  evalPanel.addEventListener('click', event => {
     const button = event.target.closest('[data-eval-kind]')
     if (button) void runEvaluation('start', {
       kind: button.dataset.evalKind, split: button.dataset.split, pureBde: byId('twin-eval-pure-bde').checked,
     })
   })
   evalStop.addEventListener('click', () => runEvaluation('cancel'))
+  evalStopCal.addEventListener('click', () => runEvaluation('cancel'))
 
   return { render }
 }

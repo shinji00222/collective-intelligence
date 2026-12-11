@@ -122,7 +122,7 @@ const appSearchResults = byId('application-search-results')
 let searchController
 let searchTimer
 let searchResults = []
-const twinTools = createTwinTools({ api, store, showToast, renderPlugins })
+const twinTools = createTwinTools({ api, store, showToast })
 const modelSettings = createModelSettings({ api, showToast, refreshEngine: () => store.refreshEngineAndWorkspace() })
 
 function showToast(text) {
