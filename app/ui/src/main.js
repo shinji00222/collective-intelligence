@@ -17,13 +17,11 @@ const GROUP_STATE_LABELS = {
 }
 
 const el = {
-  btnToggleSidebar: document.getElementById('btn-toggle-sidebar'),
-  sidebar: document.getElementById('sidebar'),
-  sidebarBackdrop: document.getElementById('sidebar-backdrop'),
   btnRefreshAll: document.getElementById('btn-refresh-all'),
   btnSidebarPrimaryAction: document.getElementById('btn-sidebar-primary-action'),
 
   stageTopTitle: document.getElementById('stage-top-title'),
+  stageTopSub: document.getElementById('stage-top-sub'),
   stageTopBadge: document.getElementById('stage-top-badge'),
   engineStatusPill: document.getElementById('engine-status-pill'),
   engineStatusLabel: document.getElementById('engine-status-label'),
@@ -93,8 +91,11 @@ const el = {
   modalCreateGroup: document.getElementById('modal-create-group'),
   formCreateGroup: document.getElementById('form-create-group'),
   inputGroupName: document.getElementById('input-group-name'),
+  selectGroupMode: document.getElementById('select-group-mode'),
   inputGroupIndependent: document.getElementById('input-group-independent'),
   inputGroupMemberSearch: document.getElementById('input-group-member-search'),
+  btnGroupSelectAll: document.getElementById('btn-group-select-all'),
+  btnGroupClearMembers: document.getElementById('btn-group-clear-members'),
   groupSelectedCount: document.getElementById('group-selected-count'),
   groupMemberPicker: document.getElementById('group-member-picker'),
   createGroupError: document.getElementById('create-group-error'),
@@ -119,18 +120,10 @@ function showToast(text) {
   setTimeout(() => node.remove(), 2600)
 }
 
-function setSidebarOpen(open) {
-  el.sidebar.classList.toggle('is-open', open)
-  el.sidebarBackdrop.hidden = !open
-  el.btnToggleSidebar.setAttribute('aria-expanded', String(open))
-}
-
 function openModal(modalEl, focusEl) {
   lastModalTrigger = document.activeElement
   modalEl.hidden = false
-  if (focusEl) {
-    requestAnimationFrame(() => focusEl.focus())
-  }
+  if (focusEl) requestAnimationFrame(() => focusEl.focus())
 }
 
 function closeModal(modalEl) {
@@ -147,13 +140,15 @@ function getTwinNameById(id) {
   return found ? found.name : id
 }
 
-function getShortSpeakerName(name) {
-  return String(name || '').split('·')[0].trim() || name
+function getAvatarLabel(name) {
+  return String(name || '?').trim().slice(0, 2) || '?'
 }
 
-function getAvatarLabel(name) {
-  const short = getShortSpeakerName(name)
-  return short.slice(0, 2) || '?'
+function syncComposerHeight(textarea) {
+  textarea.style.height = '24px'
+  const next = Math.min(textarea.scrollHeight, 140)
+  textarea.style.height = `${Math.max(24, next)}px`
+  textarea.style.overflowY = textarea.scrollHeight > 140 ? 'auto' : 'hidden'
 }
 
 function scrollToBottom(container) {
@@ -214,9 +209,7 @@ function renderEngineBar(state) {
   } else if (models.length === 0) {
     optionsHtml.push('<option value="">暂无可用模型</option>')
   } else {
-    if (!currentKey) {
-      optionsHtml.push('<option value="">请选择模型…</option>')
-    }
+    if (!currentKey) optionsHtml.push('<option value="">请选择模型…</option>')
     for (const m of models) {
       const val = `${m.provider}::${m.model}`
       const selected = val === currentKey ? ' selected' : ''
@@ -248,10 +241,10 @@ function renderSidebar(state) {
   el.panelListTwins.hidden = !isTwinsTab
   el.panelListGroups.hidden = isTwinsTab
 
-  el.btnSidebarPrimaryAction.textContent = isTwinsTab ? '+ 导入角色目录' : '+ 新建群聊'
-  el.sidebarFilter.placeholder = isTwinsTab ? '搜索角色…' : '搜索群聊…'
+  el.btnSidebarPrimaryAction.textContent = isTwinsTab ? '+ 导入角色目录' : '+ 新建孪生群聊'
+  el.sidebarFilter.hidden = !isTwinsTab && state.groups.length <= 6
+  el.sidebarFilter.placeholder = isTwinsTab ? '搜索人格…' : '搜索群聊…'
 
-  // Render twins
   const filteredTwins = state.twins.filter(t =>
     !q || t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q)
   )
@@ -260,13 +253,14 @@ function renderSidebar(state) {
     const selected = state.activeView.kind === 'twin' && state.activeView.id === twin.id
     const session = state.twinSessions.get(twin.id)
     const streamingDot = session?.streaming ? '<span class="dpm_pulseDot" title="正在生成"></span>' : ''
-    const failedTag = session?.failedDraft ? '<span class="dpm_miniBadge dpm_miniBadgeError">未送达</span>' : ''
+    const failedTag = session?.failedDraft ? '<span class="dpm_tag state-failed">未送达</span>' : ''
     return `
       <button
         type="button"
         class="dpm_studioPerson"
         role="option"
         aria-selected="${selected}"
+        aria-pressed="${selected}"
         data-open-twin="${escapeHtml(twin.id)}"
       >
         <span class="dpm_studioPersonMain">
@@ -278,21 +272,20 @@ function renderSidebar(state) {
     `
   }).join('')
 
-  // Render groups
   const filteredGroups = state.groups.filter(g =>
     !q || g.name.toLowerCase().includes(q) || g.id.toLowerCase().includes(q)
   )
   el.groupListEmpty.hidden = filteredGroups.length > 0
   el.groupList.innerHTML = filteredGroups.map(group => {
     const selected = state.activeView.kind === 'group' && state.activeView.id === group.id
-    const modeText = group.mode === 'discuss' ? '自由讨论' : '点名'
+    const modeText = group.mode === 'discuss' ? '讨论模式' : '@点名/主持'
     const indepText = group.independentFirst ? ' · 先独立表态' : ''
     const stateTag = group.state === 'running'
       ? '<span class="dpm_pulseDot" title="讨论中"></span>'
       : group.state === 'interrupted'
-        ? '<span class="dpm_miniBadge dpm_miniBadgeWarn">已中断</span>'
+        ? '<span class="dpm_tag state-interrupted">已中断</span>'
         : group.state === 'failed'
-          ? '<span class="dpm_miniBadge dpm_miniBadgeError">失败</span>'
+          ? '<span class="dpm_tag state-failed">失败</span>'
           : ''
     return `
       <button
@@ -300,6 +293,7 @@ function renderSidebar(state) {
         class="dpm_studioPerson"
         role="option"
         aria-selected="${selected}"
+        aria-pressed="${selected}"
         data-open-group="${escapeHtml(group.id)}"
       >
         <span class="dpm_studioPersonMain">
@@ -318,24 +312,27 @@ function renderTwinView(state) {
   const session = store.ensureTwinSession(twinId)
 
   el.stageTopTitle.textContent = twin.name
+  el.stageTopSub.hidden = true
   el.stageTopBadge.hidden = true
   el.twinSubtitle.textContent = twin.subtitle || `角色 ID: ${twin.id}`
   el.twinInput.placeholder = `向「${twin.name}」提问或追问（Enter 发送，Shift+Enter 换行）`
 
   if (lastRenderedTwinKey !== twinId) {
     el.twinInput.value = session.draftInput
+    syncComposerHeight(el.twinInput)
     lastRenderedTwinKey = twinId
   } else if (el.twinInput.value !== session.draftInput && (session.draftInput === '' || session.failedDraft)) {
     el.twinInput.value = session.draftInput
+    syncComposerHeight(el.twinInput)
   }
 
   if (session.loadError) {
     el.twinNotice.hidden = false
-    el.twinNotice.className = 'dpm_inlineNotice tone-error'
+    el.twinNotice.className = 'dpm_notice tone-error'
     el.twinNotice.textContent = `加载角色历史失败：${session.loadError.message}`
   } else if (session.notice) {
     el.twinNotice.hidden = false
-    el.twinNotice.className = `dpm_inlineNotice tone-${session.notice.tone || 'info'}`
+    el.twinNotice.className = `dpm_notice tone-${session.notice.tone || 'info'}`
     el.twinNotice.textContent = session.notice.text
   } else {
     el.twinNotice.hidden = true
@@ -344,13 +341,9 @@ function renderTwinView(state) {
   const avatarText = getAvatarLabel(twin.name)
   const parts = []
   if (session.loading && !session.loaded) {
-    parts.push('<div class="dpm_empty">正在加载历史记录…</div>')
-  } else if (
-    session.messages.length === 0
-    && !session.pendingUserDraft
-    && !session.failedDraft
-  ) {
-    parts.push('<div class="dpm_empty">暂无对话记录，直接输入问题即可与该角色开始单聊。</div>')
+    parts.push('<p class="dpm_empty">正在加载历史记录…</p>')
+  } else if (session.messages.length === 0 && !session.pendingUserDraft && !session.failedDraft) {
+    parts.push(`<p class="dpm_empty">向「${escapeHtml(twin.name)}」发第一条消息。</p>`)
   } else {
     for (const msg of session.messages) {
       if (msg.role === 'user') {
@@ -359,9 +352,9 @@ function renderTwinView(state) {
         const sourcesHtml = renderSourcesHtml(msg.sources)
         parts.push(`
           <div class="dpm_msgRow" data-msg-id="${escapeHtml(msg.id)}">
-            <div class="dpm_avatar" aria-hidden="true">${escapeHtml(avatarText)}</div>
+            <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
             <div class="dpm_msgBody">
-              <div class="dpm_msgAuthor">${escapeHtml(twin.name)}</div>
+              <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
               <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
                 <div>${renderSafeMessageHtml(msg.text)}</div>
                 ${sourcesHtml}
@@ -379,13 +372,13 @@ function renderTwinView(state) {
     if (session.streaming && session.streamingReply) {
       const bodyHtml = session.streamingReply.text
         ? renderSafeMessageHtml(session.streamingReply.text)
-        : '<span class="dpm_hint">正在等待首字增量…</span>'
+        : `<span style="opacity:0.7">${escapeHtml(session.statusText || '正在生成回复…')}</span>`
       parts.push(`
         <div class="dpm_msgRow">
-          <div class="dpm_avatar" aria-hidden="true">${escapeHtml(avatarText)}</div>
+          <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
           <div class="dpm_msgBody">
-            <div class="dpm_msgAuthor">${escapeHtml(twin.name)} <span class="dpm_phaseTag">生成中</span></div>
-            <div class="dpm_bubbleTwin dpm_bubbleGroupTwin dpm_bubbleStreaming">
+            <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
+            <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
               <div>${bodyHtml}</div>
               ${renderSourcesHtml(session.streamingReply.sources)}
             </div>
@@ -417,7 +410,7 @@ function renderTwinView(state) {
   scrollToBottom(el.twinMessages)
 
   el.twinStatusBar.hidden = !session.streaming
-  el.twinStatusText.textContent = session.statusText || '正在生成…'
+  el.twinStatusText.textContent = session.statusText || '正在生成回复…'
   el.btnTwinStop.hidden = !session.streaming
   el.btnTwinSend.hidden = session.streaming
   el.btnTwinSend.disabled = session.streaming
@@ -441,59 +434,60 @@ function renderGroupView(state) {
     error: null,
   }
 
-  const modeLabel = detail.mode === 'discuss' ? '自由讨论 (discuss)' : '点名 (mention)'
+  const modeLabel = detail.mode === 'discuss' ? '自由讨论（多轮互评）' : '@点名 / 主持挑人'
   const indepLabel = detail.independentFirst ? '先独立表态：开' : '先独立表态：关'
 
   el.stageTopTitle.textContent = detail.name
-  el.stageTopBadge.hidden = false
-  el.stageTopBadge.className = `dpm_stateBadge state-${detail.state}`
+  el.stageTopSub.hidden = false
+  el.stageTopSub.textContent = `${detail.memberIds.length} 位成员`
+  el.stageTopBadge.hidden = detail.state === 'idle'
+  el.stageTopBadge.className = `dpm_tag state-${detail.state}`
   el.stageTopBadge.textContent = GROUP_STATE_LABELS[detail.state] || detail.state
-  el.groupMeta.textContent = `${detail.memberIds.length} 名成员 · ${modeLabel} · ${indepLabel}`
+  el.groupMeta.textContent = `${modeLabel} · ${indepLabel}`
 
   if (lastRenderedGroupKey !== groupId) {
     el.groupInput.value = session.draftInput
+    syncComposerHeight(el.groupInput)
     lastRenderedGroupKey = groupId
   } else if (el.groupInput.value !== session.draftInput && session.draftInput === '') {
     el.groupInput.value = ''
+    syncComposerHeight(el.groupInput)
   }
 
   el.btnToggleMembers.setAttribute('aria-expanded', String(state.membersDrawerOpen))
   el.groupMembersDrawer.hidden = !state.membersDrawerOpen
   el.groupMembersHint.textContent = `共 ${detail.memberIds.length} 位角色`
-  if (detail.memberIds.length === 0) {
-    el.groupMembersList.innerHTML = '<span class="dpm_hint">当前群聊暂无成员。</span>'
-  } else {
-    el.groupMembersList.innerHTML = detail.memberIds
-      .map(id => `<span class="dpm_memberChip">${escapeHtml(getTwinNameById(id))}</span>`)
-      .join('')
-  }
+  el.groupMembersList.innerHTML = detail.memberIds.length === 0
+    ? '<span class="dpm_hint">当前群聊暂无成员。</span>'
+    : detail.memberIds.map(id => `<span class="dpm_recallChip">${escapeHtml(getTwinNameById(id))}</span>`).join('')
 
   if (detail.memberIds.length > 0) {
     el.groupMentionBar.hidden = false
-    el.groupMentionBar.innerHTML = detail.memberIds.map(id => {
+    const allChip = '<button type="button" class="dpm_mentionChip" data-insert-mention="所有人">@所有人</button>'
+    const memberChips = detail.memberIds.map(id => {
       const fullName = getTwinNameById(id)
-      const shortName = getShortSpeakerName(fullName)
-      return `<button type="button" class="dpm_mentionChip" data-insert-mention="${escapeHtml(shortName)}">@${escapeHtml(shortName)}</button>`
+      return `<button type="button" class="dpm_mentionChip" data-insert-mention="${escapeHtml(fullName)}">@${escapeHtml(fullName)}</button>`
     }).join('')
+    el.groupMentionBar.innerHTML = allChip + memberChips
   } else {
     el.groupMentionBar.hidden = true
   }
 
   if (session.loadError) {
     el.groupNotice.hidden = false
-    el.groupNotice.className = 'dpm_inlineNotice tone-error'
+    el.groupNotice.className = 'dpm_notice tone-error'
     el.groupNotice.textContent = `加载群聊详情失败：${session.loadError.message}`
   } else if (session.notice) {
     el.groupNotice.hidden = false
-    el.groupNotice.className = `dpm_inlineNotice tone-${session.notice.tone || 'info'}`
+    el.groupNotice.className = `dpm_notice tone-${session.notice.tone || 'info'}`
     el.groupNotice.textContent = session.notice.text
   } else if (detail.state === 'interrupted') {
     el.groupNotice.hidden = false
-    el.groupNotice.className = 'dpm_inlineNotice tone-warn'
+    el.groupNotice.className = 'dpm_notice tone-warn'
     el.groupNotice.textContent = detail.error?.message || '上一轮讨论已中断（可能因引擎重启或手动停止），以下为已提交保存的发言。'
   } else if (detail.state === 'failed') {
     el.groupNotice.hidden = false
-    el.groupNotice.className = 'dpm_inlineNotice tone-error'
+    el.groupNotice.className = 'dpm_notice tone-error'
     el.groupNotice.textContent = detail.error?.message || '本轮群聊执行失败，请检查模型或成员配置后重试。'
   } else {
     el.groupNotice.hidden = true
@@ -502,11 +496,11 @@ function renderGroupView(state) {
   const messages = Array.isArray(detail.messages) ? detail.messages : []
   const parts = []
   if (session.loading && !session.loaded) {
-    parts.push('<div class="dpm_empty">正在加载群聊记录…</div>')
+    parts.push('<p class="dpm_empty">正在加载群聊记录…</p>')
   } else if (detail.memberIds.length === 0 && messages.length === 0) {
-    parts.push('<div class="dpm_empty">这是一个空群，暂无角色成员。请新建包含角色的群聊。</div>')
+    parts.push('<p class="dpm_empty">这是一个空群，暂无角色成员。请新建包含角色的群聊。</p>')
   } else if (messages.length === 0) {
-    parts.push('<div class="dpm_empty">暂无发言记录。输入议题即可发起讨论，后端已提交的发言会按顺序出现。</div>')
+    parts.push('<p class="dpm_empty">在下方发一条问题或议题，群里的角色会按设定依次作答，已提交的发言将自动更新。</p>')
   } else {
     for (const msg of messages) {
       if (msg.role === 'user') {
@@ -514,16 +508,16 @@ function renderGroupView(state) {
       } else {
         const speaker = msg.memberName || (msg.memberId ? getTwinNameById(msg.memberId) : '角色')
         const avatarText = getAvatarLabel(speaker)
-        const phaseBadge = msg.phase === 'independent'
-          ? '<span class="dpm_phaseTag">独立表态</span>'
+        const phaseTag = msg.phase === 'independent'
+          ? '<span class="dpm_tag">独立表态</span>'
           : msg.phase === 'discuss'
-            ? `<span class="dpm_phaseTag">第 ${msg.round || 2} 轮讨论</span>`
+            ? `<span class="dpm_tag">第 ${msg.round || 2} 轮讨论</span>`
             : ''
         parts.push(`
           <div class="dpm_msgRow" data-msg-id="${escapeHtml(msg.id)}">
-            <div class="dpm_avatar" aria-hidden="true">${escapeHtml(avatarText)}</div>
+            <div class="dpm_avatar" title="${escapeHtml(speaker)}">${escapeHtml(avatarText)}</div>
             <div class="dpm_msgBody">
-              <div class="dpm_msgAuthor">${escapeHtml(speaker)}${phaseBadge}</div>
+              <div class="dpm_msgAuthor"><span>${escapeHtml(speaker)}</span>${phaseTag}</div>
               <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">${renderSafeMessageHtml(msg.text)}</div>
             </div>
           </div>
@@ -535,6 +529,9 @@ function renderGroupView(state) {
   scrollToBottom(el.groupMessages)
 
   const isRunning = detail.state === 'running'
+  el.groupInput.placeholder = detail.mode === 'discuss'
+    ? '抛出议题，让群成员展开多轮讨论（Enter 发送，Shift+Enter 换行）'
+    : '输入消息，@名字 点名或直接发问（Enter 发送，Shift+Enter 换行）'
   el.groupStatusBar.hidden = !isRunning
   el.groupStatusText.textContent = session.stopping
     ? '正在停止本轮群聊…'
@@ -559,10 +556,11 @@ function render(state) {
   el.viewGroup.hidden = state.activeView.kind !== 'group'
 
   if (state.activeView.kind === 'empty') {
-    el.stageTopTitle.textContent = '群体智能工作区'
+    el.stageTopTitle.textContent = '群体智能'
+    el.stageTopSub.hidden = true
     el.stageTopBadge.hidden = true
     el.stageEmptyStatus.textContent = state.engine.status === 'ready'
-      ? '从左侧选择已有角色开始单聊，或创建群聊进行多角色讨论。'
+      ? '点击左侧「+ 导入角色目录」导入本地角色，或切换到「群聊」创建多角色讨论群。'
       : (state.engine.message || '请先检查引擎状态或导入角色。')
   } else if (state.activeView.kind === 'twin') {
     renderTwinView(state)
@@ -571,15 +569,19 @@ function render(state) {
   }
 }
 
-function renderGroupMemberPicker() {
+function getFilteredPickerTwins() {
   const q = el.inputGroupMemberSearch.value.trim().toLowerCase()
-  const twins = store.state.twins.filter(t =>
+  return store.state.twins.filter(t =>
     !q || t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q)
   )
+}
+
+function renderGroupMemberPicker() {
+  const twins = getFilteredPickerTwins()
   el.groupSelectedCount.textContent = `已选 ${selectedGroupMemberIds.size} 人`
 
   if (twins.length === 0) {
-    el.groupMemberPicker.innerHTML = '<div class="dpm_hint" style="padding:8px">没有匹配的角色</div>'
+    el.groupMemberPicker.innerHTML = '<p class="dpm_hint">没有可选的角色</p>'
     return
   }
 
@@ -588,10 +590,7 @@ function renderGroupMemberPicker() {
     return `
       <label class="dpm_memberCheck">
         <input type="checkbox" value="${escapeHtml(t.id)}"${checked} />
-        <span class="dpm_memberCheckMain">
-          <span class="dpm_memberCheckName">${escapeHtml(t.name)}</span>
-          <span class="dpm_memberCheckId">${escapeHtml(t.id)}</span>
-        </span>
+        <span class="dpm_memberCheckText">${escapeHtml(t.name)}</span>
       </label>
     `
   }).join('')
@@ -615,11 +614,6 @@ function openCreateGroupModal() {
 }
 
 // Event bindings
-el.btnToggleSidebar.addEventListener('click', () => {
-  setSidebarOpen(!el.sidebar.classList.contains('is-open'))
-})
-el.sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false))
-
 el.btnRefreshAll.addEventListener('click', () => store.refreshEngineAndWorkspace())
 el.engineStatusPill.addEventListener('click', () => store.refreshEngineAndWorkspace())
 el.btnRetryEngine.addEventListener('click', () => store.refreshEngineAndWorkspace())
@@ -635,11 +629,8 @@ el.modelSelect.addEventListener('change', async () => {
   const [provider, ...rest] = value.split('::')
   const model = rest.join('::')
   const res = await store.selectModel(provider, model)
-  if (res?.ok) {
-    showToast(`已切换模型：${provider} / ${model}`)
-  } else {
-    showToast(`切换模型失败：${res?.error?.message || '未知错误'}`)
-  }
+  if (res?.ok) showToast(`已切换模型：${provider} / ${model}`)
+  else showToast(`切换模型失败：${res?.error?.message || '未知错误'}`)
 })
 
 el.mockScenarioSelect.addEventListener('change', async () => {
@@ -657,16 +648,12 @@ el.sidebarFilter.addEventListener('input', e => store.setFilterText(e.target.val
 
 el.twinList.addEventListener('click', e => {
   const btn = e.target.closest('[data-open-twin]')
-  if (!btn) return
-  setSidebarOpen(false)
-  store.openTwin(btn.dataset.openTwin)
+  if (btn) store.openTwin(btn.dataset.openTwin)
 })
 
 el.groupList.addEventListener('click', e => {
   const btn = e.target.closest('[data-open-group]')
-  if (!btn) return
-  setSidebarOpen(false)
-  store.openGroup(btn.dataset.openGroup)
+  if (btn) store.openGroup(btn.dataset.openGroup)
 })
 
 for (const btn of [el.btnEmptyImport, el.btnWelcomeImport].filter(Boolean)) {
@@ -707,8 +694,10 @@ document.addEventListener('click', e => {
     const token = `@${mentionBtn.dataset.insertMention} `
     const cur = el.groupInput.value
     el.groupInput.value = cur && !cur.endsWith(' ') ? `${cur} ${token}` : `${cur}${token}`
+    syncComposerHeight(el.groupInput)
     if (store.state.activeView.kind === 'group') {
       store.setGroupDraft(store.state.activeView.id, el.groupInput.value)
+      el.btnGroupSend.disabled = !el.groupInput.value.trim()
     }
     el.groupInput.focus()
   }
@@ -745,6 +734,14 @@ el.formImport.addEventListener('submit', async e => {
 })
 
 el.inputGroupMemberSearch.addEventListener('input', renderGroupMemberPicker)
+el.btnGroupSelectAll.addEventListener('click', () => {
+  for (const t of getFilteredPickerTwins()) selectedGroupMemberIds.add(t.id)
+  renderGroupMemberPicker()
+})
+el.btnGroupClearMembers.addEventListener('click', () => {
+  selectedGroupMemberIds.clear()
+  renderGroupMemberPicker()
+})
 el.groupMemberPicker.addEventListener('change', e => {
   const input = e.target.closest('input[type="checkbox"]')
   if (!input) return
@@ -762,8 +759,7 @@ el.formCreateGroup.addEventListener('submit', async e => {
     el.inputGroupName.focus()
     return
   }
-  const modeRadio = el.formCreateGroup.querySelector('input[name="group-mode"]:checked')
-  const mode = modeRadio?.value === 'discuss' ? 'discuss' : 'mention'
+  const mode = el.selectGroupMode.value === 'discuss' ? 'discuss' : 'mention'
   const independentFirst = el.inputGroupIndependent.checked
   const memberIds = Array.from(selectedGroupMemberIds)
 
@@ -785,13 +781,6 @@ el.formCreateGroup.addEventListener('submit', async e => {
 el.btnRefreshTwin.addEventListener('click', () => {
   if (store.state.activeView.kind === 'twin') store.reloadTwinDetail(store.state.activeView.id)
 })
-function syncComposerHeight(textarea) {
-  textarea.style.height = '24px'
-  const next = Math.min(textarea.scrollHeight, 140)
-  textarea.style.height = `${Math.max(24, next)}px`
-  textarea.style.overflowY = textarea.scrollHeight > 140 ? 'auto' : 'hidden'
-}
-
 el.twinInput.addEventListener('input', e => {
   syncComposerHeight(e.target)
   if (store.state.activeView.kind === 'twin') {
@@ -855,7 +844,6 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return
   if (!el.modalImport.hidden) { closeModal(el.modalImport); return }
   if (!el.modalCreateGroup.hidden) { closeModal(el.modalCreateGroup); return }
-  if (el.sidebar.classList.contains('is-open')) { setSidebarOpen(false); return }
   if (store.state.activeView.kind === 'twin') {
     const session = store.ensureTwinSession(store.state.activeView.id)
     if (session.streaming) store.cancelTwinMessage(store.state.activeView.id)
