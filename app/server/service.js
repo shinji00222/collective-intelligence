@@ -138,6 +138,26 @@ function buildSourcesFromTurn(turn) {
   }
 }
 
+const TWIN_SWITCHES = ['ragEnabled', 'autoTranslate', 'twoStepGeneration', 'webSearchEnabled', 'medicalSearchEnabled']
+
+function readTwinSwitches(meta) {
+  return Object.fromEntries(TWIN_SWITCHES.map(key => [key, Boolean(meta[key])]))
+}
+
+function summarizeEvalRun(run) {
+  return {
+    id: run.id, kind: run.kind || 'eval', split: run.split, savedAt: run.savedAt,
+    count: run.summary?.count ?? run.finalHoldoutSummary?.count,
+    score: run.summary?.avgTotal ?? run.finalHoldoutSummary?.avgTotal ?? run.report?.bestAvgTotal,
+  }
+}
+
+function publicEvalJob(job) {
+  if (!job) return null
+  const { id, kind, status, message, error, done, total, finishedAt } = job
+  return { id, kind, status, message, error, done, total, finishedAt }
+}
+
 export function mapTurnToMessages(turn) {
   const userMsg = {
     id: `${turn.id}:user`,
@@ -351,6 +371,14 @@ export function createProductService({
       return runtime.getStatus()
     },
 
+    getEngineSetup() {
+      return {
+        mode: runtime.entryDescription === 'mock-runtime' ? 'mock' : 'dsh',
+        environmentConfigured: Boolean(process.env.DEEPSEEK_API_KEY?.trim()),
+        configPath: runtime.dshHome,
+      }
+    },
+
     async getEngineModels() {
       return runtime.listModels()
     },
@@ -396,6 +424,8 @@ export function createProductService({
       return {
         id: entry.id,
         name: meta.displayName || entry.displayName || entry.id,
+        language: meta.nativeLanguage,
+        settings: readTwinSwitches(meta),
         messages,
       }
     },
@@ -406,10 +436,7 @@ export function createProductService({
       return {
         bde: engine.storage.readBde(id),
         revision: meta.revision,
-        settings: Object.fromEntries(
-          ['ragEnabled', 'autoTranslate', 'twoStepGeneration', 'webSearchEnabled', 'medicalSearchEnabled']
-            .map(key => [key, Boolean(meta[key])]),
-        ),
+        settings: readTwinSwitches(meta),
         cards: engine.storage.readEpisodicCards(id).slice(0, 50).map(card => ({
           id: card.id, topic: card.topic, event: card.event, eventDate: card.eventDate,
         })),
@@ -418,7 +445,10 @@ export function createProductService({
 
     saveTwinProfile(id, body = {}) {
       const entry = assertTwinExists(id)
-      if (activeTwinChats.has(id)) throw new ApiError(409, 'TWIN_BUSY', '请先等本轮单聊结束')
+      const job = engine.jobStatus(id)
+      if (activeTwinChats.has(id) || (job && !job.finishedAt)) {
+        throw new ApiError(409, 'TWIN_BUSY', '请先等当前聊天或评测任务结束')
+      }
       const meta = engine.storage.readPersonaMeta(entry.dir)
       const currentBde = engine.storage.readBde(id)
       if (meta.revision !== body.revision || currentBde !== body.originalBde) {
@@ -428,11 +458,65 @@ export function createProductService({
         throw new ApiError(400, 'INVALID_INPUT', '画像须为非空文本，长度最多 64000 字符')
       }
       if (body.bde.trim() !== currentBde.trim()) engine.saveBde({ id, bde: body.bde })
-      const keys = ['ragEnabled', 'autoTranslate', 'twoStepGeneration', 'webSearchEnabled', 'medicalSearchEnabled']
-      const settings = Object.fromEntries(keys.filter(key => typeof body.settings?.[key] === 'boolean')
-        .map(key => [key, body.settings[key]]))
-      if (Object.keys(settings).length) engine.updateSettings({ id, ...settings })
+      this.saveTwinSettings(id, body.settings)
       return { saved: true }
+    },
+
+    saveTwinSettings(id, switches = {}) {
+      const entry = assertTwinExists(id)
+      const job = engine.jobStatus(id)
+      if (activeTwinChats.has(id) || (job && !job.finishedAt)) {
+        throw new ApiError(409, 'TWIN_BUSY', '请先等当前聊天或评测任务结束')
+      }
+      const settings = Object.fromEntries(TWIN_SWITCHES.filter(key => typeof switches?.[key] === 'boolean')
+        .map(key => [key, switches[key]]))
+      const meta = Object.keys(settings).length
+        ? engine.updateSettings({ id, ...settings })
+        : engine.storage.readPersonaMeta(entry.dir)
+      return { settings: readTwinSwitches(meta) }
+    },
+
+    getTwinEvaluation(id) {
+      assertTwinExists(id)
+      return {
+        simulated: runtime.entryDescription === 'mock-runtime',
+        trainCount: engine.storage.readEvalDataset(id, 'train').length,
+        holdoutCount: engine.storage.readEvalDataset(id, 'holdout').length,
+        runs: engine.storage.listEvalRuns(id, 10).map(summarizeEvalRun),
+        job: publicEvalJob(engine.jobStatus(id)),
+      }
+    },
+
+    uploadTwinEvaluation(id, body = {}) {
+      assertTwinExists(id)
+      const job = engine.jobStatus(id)
+      if (job && !job.finishedAt) throw new ApiError(409, 'TWIN_BUSY', '请先等评测任务结束')
+      if (typeof body.content !== 'string') throw new ApiError(400, 'INVALID_INPUT', '请选择或粘贴 JSONL 题集')
+      try {
+        return engine.uploadEval({ id, split: body.split, content: body.content })
+      } catch (error) {
+        throw new ApiError(400, 'INVALID_DATASET', error.message)
+      }
+    },
+
+    startTwinEvaluation(id, body = {}) {
+      assertTwinExists(id)
+      const target = classifyEngineError(runtime)
+      try {
+        const result = engine.startJob({
+          id, kind: body.kind, split: body.split, ...target,
+          ...(body.pureBde === true ? { ragEnabled: false } : {}),
+        })
+        return { ...result, job: publicEvalJob(result.job) }
+      } catch (error) {
+        throw new ApiError(400, 'EVALUATION_ERROR', error.message)
+      }
+    },
+
+    cancelTwinEvaluation(id) {
+      assertTwinExists(id)
+      const result = engine.cancelJob(id)
+      return { ...result, job: publicEvalJob(result.job) }
     },
 
     clearTwinChat(id) {

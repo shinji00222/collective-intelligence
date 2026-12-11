@@ -282,6 +282,8 @@ export function createWorkspaceStore({ api, onChange }) {
       const detail = await api.getTwinDetail(twinId)
       // Update only the target twin's session, regardless of current activeView
       session.messages = detail.messages
+      session.settings = detail.settings
+      session.language = detail.language
       session.loaded = true
       session.loadError = null
       const idx = state.twins.findIndex(t => t.id === twinId)

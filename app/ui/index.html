@@ -96,6 +96,12 @@
               <span id="stage-top-title" class="dpm_studioTopName">群体智能</span>
               <span id="stage-top-sub" class="dpm_hint" hidden></span>
               <span id="stage-top-badge" class="dpm_tag" hidden></span>
+              <div id="twin-tabs" class="dpm_twinTabs" role="tablist" aria-label="孪生工作台" hidden>
+                <button id="twin-tab-chat" type="button" role="tab" aria-selected="true" aria-controls="twin-panel-chat" data-twin-tab="chat">单人对话</button>
+                <button id="twin-tab-profile" type="button" role="tab" aria-selected="false" aria-controls="twin-panel-profile" data-twin-tab="profile" tabindex="-1">人设与记忆</button>
+                <button id="twin-tab-evaluation" type="button" role="tab" aria-selected="false" aria-controls="twin-panel-evaluation" data-twin-tab="evaluation" tabindex="-1">测试与打磨</button>
+                <button id="twin-tab-plugins" type="button" role="tab" aria-selected="false" aria-controls="twin-panel-plugins" data-twin-tab="plugins" tabindex="-1">插件扩展</button>
+              </div>
               <span class="dpm_studioTopSep" aria-hidden="true"></span>
               <button id="engine-status-pill" class="dpm_statusPill status-starting" type="button" title="点击刷新引擎状态" aria-live="polite">
                 <span class="dpm_statusDot" aria-hidden="true"></span>
@@ -134,11 +140,21 @@
 
           <!-- Single Twin Chat View -->
           <section id="view-twin" class="dpm_studioBody" hidden>
-            <div class="dpm_chatPane">
+            <div id="twin-switches" class="dpm_actions dpm_twinSwitches" aria-label="孪生对话设置">
+              <label class="dpm_toggleItem"><span id="twin-translation-label">翻译</span><input class="dpm_switch" name="autoTranslate" type="checkbox" role="switch" disabled /></label>
+              <label class="dpm_toggleItem">情景记忆<input class="dpm_switch" name="ragEnabled" type="checkbox" role="switch" disabled /></label>
+              <label class="dpm_toggleItem">两步推演<input class="dpm_switch" name="twoStepGeneration" type="checkbox" role="switch" disabled /></label>
+              <label class="dpm_toggleItem">联网查资料<input class="dpm_switch" name="webSearchEnabled" type="checkbox" role="switch" disabled /></label>
+              <label id="twin-medical-switch" class="dpm_toggleItem" hidden>限医学文献<input class="dpm_switch" name="medicalSearchEnabled" type="checkbox" role="switch" disabled /></label>
+              <details class="dpm_twinHelp">
+                <summary aria-label="对话设置说明">?</summary>
+                <p>翻译按角色语言处理对话，情景记忆会召回角色语料。两步推演先构思再生成回复。联网查资料按需检索公开信息。</p>
+              </details>
+            </div>
+            <div id="twin-panel-chat" class="dpm_chatPane" role="tabpanel" aria-labelledby="twin-tab-chat">
               <div class="dpm_chatSubbar">
                 <span id="twin-subtitle" class="dpm_hint"></span>
                 <div class="dpm_actions">
-                <button id="btn-twin-profile" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">人设与记忆</button>
                 <button id="btn-clear-twin" class="dpm_btn dpm_btnGhost dpm_btnSm" type="button">清空对话</button>
                 <button id="btn-refresh-twin" class="dpm_btn dpm_btnGhost dpm_btnSm" type="button" title="重新拉取该角色最新历史">刷新历史</button>
                 </div>
@@ -166,6 +182,47 @@
                 </div>
               </div>
             </div>
+            <section id="twin-panel-profile" class="dpm_twinPanel" role="tabpanel" aria-labelledby="twin-tab-profile" hidden>
+              <form id="form-twin-profile" class="dpm_root">
+                <label class="dpm_field">性格、原则与说话方式
+                  <textarea id="input-profile-bde" class="dpm_input" rows="12" maxlength="64000" required></textarea>
+                </label>
+                <details>
+                  <summary>过往经历与记忆卡</summary>
+                  <ul id="profile-memory-list"></ul>
+                </details>
+                <p id="profile-error" class="dpm_error" role="status" hidden></p>
+                <button id="save-twin-profile" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit" disabled>保存人设</button>
+              </form>
+            </section>
+            <section id="twin-panel-evaluation" class="dpm_twinPanel" role="tabpanel" aria-labelledby="twin-tab-evaluation" hidden>
+              <form id="twin-eval-import" class="dpm_root">
+                <p id="twin-eval-counts" class="dpm_hint"></p>
+                <div class="dpm_actions">
+                  <label>题集<select id="twin-eval-split" class="dpm_select">
+                    <option value="train">练习题</option>
+                    <option value="holdout">正式考题</option>
+                  </select></label>
+                  <label>选择 JSONL <input id="twin-eval-file" type="file" accept=".jsonl,.ndjson,text/plain" /></label>
+                </div>
+                <textarea id="twin-eval-text" class="dpm_input" rows="4" placeholder="或粘贴 JSONL 题集" aria-label="JSONL 题集"></textarea>
+                <button id="twin-eval-upload" class="dpm_btn dpm_btnOutline dpm_btnSm" type="submit">导入题集</button>
+              </form>
+              <div id="twin-eval-actions" class="dpm_actions">
+                <label><input id="twin-eval-pure-bde" type="checkbox" /> 纯 BDES（关 RAG）</label>
+                <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-eval-kind="eval" data-split="train">测试练习题</button>
+                <button class="dpm_btn dpm_btnPrimary dpm_btnSm" type="button" data-eval-kind="eval" data-split="holdout">测试正式考题</button>
+                <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-eval-kind="ablation" data-split="holdout">对比 4 种答法</button>
+                <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-eval-kind="calibration">自动打磨</button>
+                <button id="twin-eval-stop" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" hidden>取消任务</button>
+              </div>
+              <p id="twin-eval-status" role="status"></p>
+              <h3>测试与打磨记录</h3>
+              <ul id="twin-eval-runs"></ul>
+            </section>
+            <section id="twin-panel-plugins" class="dpm_twinPanel" role="tabpanel" aria-labelledby="twin-tab-plugins" hidden>
+              <div id="twin-plugin-inventory"></div>
+            </section>
           </section>
 
           <!-- Group Chat View -->
@@ -351,6 +408,14 @@
           </select>
         </label>
         <button id="application-refresh" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">刷新引擎和模型</button>
+        <details id="model-api-settings" class="dpm_detailBox" open>
+          <summary>模型 API</summary>
+          <p id="model-api-mode" class="dpm_hint" role="status"></p>
+          <p id="model-api-path" class="dpm_hint"></p>
+          <p class="dpm_hint">使用 DSH 已配置的提供商，或在终端为真实模式设置 DeepSeek API Key。密钥由终端读取。</p>
+          <button id="copy-model-api-command" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">复制 PowerShell 配置命令</button>
+          <pre id="model-api-command" class="dpm_apiCommand"></pre>
+        </details>
       </section>
       <section id="application-exit" class="dpm_root" hidden>
         <p>退出后会停止应用后台，已保存的对话和设置会保留。</p>
@@ -366,33 +431,6 @@
     <h1>群体智能已退出</h1>
     <p>重新启动应用后可继续使用。</p>
   </main>
-
-  <div id="modal-twin-profile" class="dpm_modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="profile-title" hidden>
-    <div class="dpm_modalCard dpm_modalWide">
-      <div class="dpm_modalHeader">
-        <h2 id="profile-title" class="dpm_modalTitle">人设与记忆</h2>
-        <button class="dpm_modalClose" type="button" data-close-modal="modal-twin-profile" aria-label="关闭弹窗">×</button>
-      </div>
-      <form id="form-twin-profile" class="dpm_root">
-        <label class="dpm_field">性格、原则与说话方式
-          <textarea id="input-profile-bde" class="dpm_input" rows="10" maxlength="64000" required></textarea>
-        </label>
-        <div class="dpm_actions">
-          <label><input type="checkbox" name="autoTranslate" /> 翻译</label>
-          <label><input type="checkbox" name="ragEnabled" /> 情景记忆</label>
-          <label><input type="checkbox" name="twoStepGeneration" /> 两步推演</label>
-          <label><input type="checkbox" name="webSearchEnabled" /> 联网查资料</label>
-          <label><input type="checkbox" name="medicalSearchEnabled" /> 限医学文献</label>
-        </div>
-        <details>
-          <summary>过往经历与记忆卡</summary>
-          <ul id="profile-memory-list"></ul>
-        </details>
-        <p id="profile-error" class="dpm_error" role="alert" hidden></p>
-        <button class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit">保存人设</button>
-      </form>
-    </div>
-  </div>
 
   <div id="toast-container" class="dpm_toastContainer" aria-live="polite" aria-atomic="true"></div>
 

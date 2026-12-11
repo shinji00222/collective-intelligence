@@ -133,6 +133,10 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
       }
 
       // ---- Engine routes ----
+      if (method === 'GET' && pathname === '/api/engine/setup') {
+        sendJson(res, 200, service.getEngineSetup(), origin)
+        return
+      }
       if (method === 'GET' && pathname === '/api/engine/status') {
         sendJson(res, 200, service.getEngineStatus(), origin)
         return
@@ -235,6 +239,23 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
       }
       if (method === 'POST' && (params = matchPath(pathname, /^\/api\/twins\/([^/]+)\/chat\/clear$/))) {
         sendJson(res, 200, service.clearTwinChat(params[0]), origin)
+        return
+      }
+
+      if (method === 'POST' && (params = matchPath(pathname, /^\/api\/twins\/([^/]+)\/settings$/))) {
+        sendJson(res, 200, service.saveTwinSettings(params[0], await readJsonBody(req, maxBodyBytes)), origin)
+        return
+      }
+      if (method === 'GET' && (params = matchPath(pathname, /^\/api\/twins\/([^/]+)\/evaluation$/))) {
+        sendJson(res, 200, service.getTwinEvaluation(params[0]), origin)
+        return
+      }
+      if (method === 'POST' && (params = matchPath(pathname, /^\/api\/twins\/([^/]+)\/evaluation\/(dataset|start|cancel)$/))) {
+        const [id, action] = params
+        const result = action === 'cancel' ? service.cancelTwinEvaluation(id)
+          : action === 'dataset' ? service.uploadTwinEvaluation(id, await readJsonBody(req, 4 * 1024 * 1024))
+          : service.startTwinEvaluation(id, await readJsonBody(req, maxBodyBytes))
+        sendJson(res, action === 'start' ? 202 : 200, result, origin)
         return
       }
 

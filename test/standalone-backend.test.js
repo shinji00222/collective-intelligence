@@ -687,6 +687,11 @@ test('standalone product uses the backend contract for chat, profile and group t
   assert.equal(twin.messages[1].sources[0].id, 'card-local-first')
   assert.match(twin.messages[1].sources[0].excerpt, /留在本地磁盘/)
 
+  assert.equal((await api.getEngineSetup()).mode, 'mock')
+  const switches = await api.saveTwinSettings(lin.id, { autoTranslate: true, ragEnabled: false })
+  assert.equal(switches.settings.autoTranslate, true)
+  assert.equal((await api.getTwinDetail(lin.id)).settings.ragEnabled, false)
+
   const profile = await api.getTwinProfile(lin.id)
   assert.equal(profile.cards[0].id, 'card-local-first')
   const update = {
@@ -698,6 +703,39 @@ test('standalone product uses the backend contract for chat, profile and group t
   const saved = await api.getTwinProfile(lin.id)
   assert.match(saved.bde, /新增虚构记录/)
   assert.equal(saved.settings.twoStepGeneration, true)
+
+  const evalData = JSON.stringify({
+    id: 'demo-train', question: '你会怎样选择本地存储？', referenceAnswer: '先验证可靠性。',
+  })
+  const imported = await api.updateTwinEvaluation(lin.id, 'dataset', { split: 'train', content: evalData })
+  assert.equal(imported.count, 1)
+  async function runEvaluation(kind, split) {
+    await api.updateTwinEvaluation(lin.id, 'start', { kind, split, pureBde: true })
+    for (let i = 0; i < 50; i++) {
+      const result = await api.getTwinEvaluation(lin.id)
+      if (result.job?.finishedAt) {
+        assert.equal(result.job.status, 'done', result.job.error)
+        return result
+      }
+      await new Promise(resolve => setTimeout(resolve, 30))
+    }
+    assert.fail('Timed out waiting for evaluation')
+  }
+  const evaluation = await runEvaluation('eval', 'train')
+  assert.equal(evaluation.trainCount, 1)
+  assert.equal(evaluation.holdoutCount, 0)
+  assert.equal(evaluation.job?.status, 'done', evaluation.job?.error)
+  assert.equal(evaluation.runs[0].split, 'train')
+  assert.ok(!JSON.stringify(evaluation).includes('先验证可靠性。'))
+  const holdout = JSON.stringify({
+    id: 'demo-holdout', question: '如何验证离线恢复？', referenceAnswer: '先做断电测试。',
+  })
+  await api.updateTwinEvaluation(lin.id, 'dataset', { split: 'holdout', content: holdout })
+  const ablation = await runEvaluation('ablation', 'holdout')
+  assert.ok(ablation.runs.some(run => run.kind === 'ablation'))
+  const calibration = await runEvaluation('calibration')
+  assert.ok(calibration.runs.some(run => run.kind === 'calibration'))
+  assert.ok(!JSON.stringify(calibration).includes('先做断电测试。'))
 
   const group = await api.createGroup({ name: '验收群', memberIds: [lin.id, sam.id], mode: 'mention' })
   await api.updateGroup(group.id, {

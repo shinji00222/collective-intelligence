@@ -186,3 +186,10 @@ data: {"code":"CANCELLED","message":"已取消本轮生成"}
 - `POST /api/groups/:id/summarize` 使用当前模型生成纪要并保存到当前群聊，返回 `{ message }`。
 - `POST /api/groups/:id/clear` 清空当前群聊历史。群设置与成员继续保存在原群。
 - 单聊或群聊正在执行时，影响同一对话的写操作可返回 HTTP 409。清空操作由前端要求确认。
+
+## 6. 对话开关、测试与 API 配置
+
+- 孪生详情返回 `settings` 和 `language`。`POST /api/twins/:id/settings` 只更新请求所带的对话开关。
+- `GET /api/twins/:id/evaluation` 返回题量、最近报告摘要和任务状态。`POST /api/twins/:id/evaluation/dataset` 接收 `{ split, content }`，题集格式与插件相同。
+- `POST /api/twins/:id/evaluation/start` 接收 `{ kind, split?, pureBde? }`，支持 `eval`、`ablation`、`calibration`。`POST /api/twins/:id/evaluation/cancel` 取消任务并保留已完成的报告。
+- `GET /api/engine/setup` 返回当前模式、DSH 配置目录和 DeepSeek 环境变量是否已提供。API Key 由 DSH 或启动进程的环境提供，浏览器不接收密钥。

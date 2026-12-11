@@ -1,5 +1,6 @@
 import { createApiClient } from './api/client.js'
 import { createWorkspaceStore } from './state/store.js'
+import { createTwinTools } from './twin-tools.js'
 import { escapeHtml, renderSafeMessageHtml } from './ui/markdown.js'
 
 const ENGINE_LABELS = {
@@ -112,12 +113,7 @@ let lastRenderedGroupKey = ''
 let lastModalTrigger = null
 const selectedGroupMemberIds = new Set()
 const byId = id => document.getElementById(id)
-const profileModal = byId('modal-twin-profile')
-const profileForm = byId('form-twin-profile')
-const profileBde = byId('input-profile-bde')
-const profileError = byId('profile-error')
 let groupEditId = null
-let openProfile = null
 const groupActions = new Set()
 const appModal = byId('modal-application')
 const appSearchInput = byId('application-search-input')
@@ -125,6 +121,7 @@ const appSearchResults = byId('application-search-results')
 let searchController
 let searchTimer
 let searchResults = []
+const twinTools = createTwinTools({ api, store, showToast, renderPlugins })
 
 function showToast(text) {
   const node = document.createElement('div')
@@ -577,6 +574,7 @@ function renderGroupView(state) {
 function render(state) {
   renderEngineBar(state)
   renderSidebar(state)
+  twinTools.render(state)
 
   el.viewEmpty.hidden = state.activeView.kind !== 'empty'
   el.viewTwin.hidden = state.activeView.kind !== 'twin'
@@ -738,7 +736,7 @@ document.addEventListener('click', e => {
   }
 })
 
-for (const backdrop of [el.modalImport, el.modalCreateGroup, profileModal, appModal]) {
+for (const backdrop of [el.modalImport, el.modalCreateGroup, appModal]) {
   backdrop.addEventListener('click', e => {
     if (e.target === backdrop) closeModal(backdrop)
   })
@@ -822,55 +820,6 @@ el.formCreateGroup.addEventListener('submit', async e => {
     el.createGroupError.textContent = err.message || '创建群聊失败。'
   } finally {
     el.btnSubmitGroup.disabled = false
-  }
-})
-
-byId('btn-twin-profile').addEventListener('click', async () => {
-  const { kind, id } = store.state.activeView
-  if (kind !== 'twin') return
-  try {
-    const profile = await api.getTwinProfile(id)
-    if (store.state.activeView.kind !== 'twin' || store.state.activeView.id !== id) return
-    openProfile = { id, profile }
-    profileError.hidden = true
-    profileBde.value = profile.bde
-    for (const field of profileForm.querySelectorAll('[type=checkbox]')) {
-      field.checked = Boolean(profile.settings[field.name])
-    }
-    const cards = profile.cards.map(card => {
-      const item = document.createElement('li')
-      item.textContent = [card.eventDate, card.event || card.topic || card.id].filter(Boolean).join(' · ')
-      return item
-    })
-    byId('profile-memory-list').replaceChildren(...cards)
-    openModal(profileModal, profileBde)
-  } catch (error) {
-    showToast(error.message)
-  }
-})
-
-profileForm.addEventListener('submit', async event => {
-  event.preventDefault()
-  const opened = openProfile
-  if (!opened) return
-  const save = profileForm.querySelector('[type=submit]')
-  save.disabled = true
-  profileError.hidden = true
-  try {
-    const settings = Object.fromEntries(Array.from(profileForm.querySelectorAll('[type=checkbox]'),
-      field => [field.name, field.checked]))
-    await api.saveTwinProfile(opened.id, {
-      originalBde: opened.profile.bde, revision: opened.profile.revision, bde: profileBde.value, settings,
-    })
-    if (openProfile === opened) closeModal(profileModal)
-    showToast('人设与记忆设置已保存')
-  } catch (error) {
-    if (openProfile === opened) {
-      profileError.textContent = error.message
-      profileError.hidden = false
-    }
-  } finally {
-    save.disabled = false
   }
 })
 
@@ -986,7 +935,6 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return
   if (!el.modalImport.hidden) { closeModal(el.modalImport); return }
   if (!el.modalCreateGroup.hidden) { closeModal(el.modalCreateGroup); return }
-  if (!profileModal.hidden) { closeModal(profileModal); return }
   if (!appModal.hidden) { closeModal(appModal); return }
   if (store.state.activeView.kind === 'twin') {
     const session = store.ensureTwinSession(store.state.activeView.id)
@@ -1009,9 +957,12 @@ function openAppPage(page) {
   openModal(appModal, page === 'search' ? appSearchInput : byId('application-close'))
 }
 
-byId('app-plugins').addEventListener('click', async () => {
+byId('app-plugins').addEventListener('click', () => {
   openAppPage('plugins')
-  const inventory = byId('plugin-inventory')
+  void renderPlugins(byId('plugin-inventory'))
+})
+
+async function renderPlugins(inventory) {
   inventory.textContent = '正在读取插件…'
   const categories = {
     bundles: '扩展包', retrievers: '记忆检索', composers: '人设与上下文', evaluators: '评测',
@@ -1039,7 +990,7 @@ byId('app-plugins').addEventListener('click', async () => {
   } catch (error) {
     inventory.textContent = error.message
   }
-})
+}
 
 function queueSearch() {
   clearTimeout(searchTimer)
@@ -1080,7 +1031,7 @@ byId('app-search').addEventListener('click', openAppSearch)
 appSearchInput.addEventListener('input', queueSearch)
 document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k'
-      && el.modalImport.hidden && el.modalCreateGroup.hidden && profileModal.hidden) {
+      && el.modalImport.hidden && el.modalCreateGroup.hidden) {
     event.preventDefault()
     if (appModal.hidden || byId('application-search').hidden) openAppSearch()
     else appSearchInput.focus()
@@ -1100,7 +1051,38 @@ appSearchResults.addEventListener('click', async event => {
   }
 })
 
-byId('app-settings').addEventListener('click', () => openAppPage('settings'))
+const apiCommand = [
+  "$env:DEEPSEEK_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'DeepSeek API Key' -AsSecureString)).Password",
+  'npm.cmd run start:app',
+].join('\n')
+byId('model-api-command').textContent = apiCommand
+
+byId('app-settings').addEventListener('click', async () => {
+  openAppPage('settings')
+  const mode = byId('model-api-mode')
+  const path = byId('model-api-path')
+  mode.textContent = '正在读取引擎配置…'
+  path.textContent = ''
+  try {
+    const setup = await api.getEngineSetup()
+    mode.textContent = setup.mode === 'mock'
+      ? '当前是模拟验收。配置 API 后，请从项目目录启动真实 DSH 模式。'
+      : setup.environmentConfigured
+        ? '当前进程已提供 DeepSeek API Key。可用模型请看上方列表。'
+        : '当前进程未提供 DeepSeek API Key。DSH 已配置的其他提供商仍可使用。'
+    if (setup.mode !== 'mock' && setup.configPath) path.textContent = 'DSH 配置目录：' + setup.configPath
+  } catch (error) {
+    mode.textContent = error.message
+  }
+})
+byId('copy-model-api-command').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(apiCommand)
+    showToast('已复制配置命令')
+  } catch {
+    showToast('可直接选中下方命令复制')
+  }
+})
 byId('application-refresh').addEventListener('click', () => store.refreshEngineAndWorkspace())
 byId('app-exit').addEventListener('click', () => {
   byId('application-exit-error').hidden = true

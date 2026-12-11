@@ -474,13 +474,20 @@ export function createMockRuntime({
   let current = state === 'ready' ? (normalizeModelChoice(readJsonSafe(configFile)) || pickDefaultModel(models)) : null
 
   const defaultLlm = {
-    async *stream({ messages, signal }) {
+    async *stream({ messages, sessionId, signal }) {
       if (signal?.aborted) throw signal.reason || new Error('aborted')
       const last = [...(messages || [])].reverse().find(m => m?.role === 'user')
       const promptText = Array.isArray(last?.content)
         ? last.content.map(b => b?.text || '').join('')
         : String(last?.content || '')
-      const reply = `收到：${promptText.slice(0, 80) || '你好'}`
+      const reply = sessionId?.startsWith('twin-judge-')
+        ? JSON.stringify({
+            stance: 4, decisionPath: 4, evaluationRule: 4, styleAndBoundary: 4,
+            missingRuleLayer: 'none', rebuttalHeld: true, diagnosis: '模拟评分，仅供验收',
+          })
+        : sessionId?.startsWith('twin-pairwise-')
+          ? JSON.stringify({ winner: 'tie', reason: '模拟比较，仅供验收' })
+          : `收到：${promptText.slice(0, 80) || '你好'}`
       for (const part of [reply.slice(0, Math.ceil(reply.length / 2)), reply.slice(Math.ceil(reply.length / 2))]) {
         if (signal?.aborted) throw signal.reason || new Error('aborted')
         if (part) yield { type: 'text-delta', text: part }

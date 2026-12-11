@@ -139,6 +139,10 @@ export function createApiClient(overrides = {}) {
       }
     },
 
+    getEngineSetup() {
+      return requestJson('/api/engine/setup')
+    },
+
     async getEngineModels() {
       const data = await requestJson('/api/engine/models')
       const models = Array.isArray(data?.models)
@@ -194,6 +198,8 @@ export function createApiClient(overrides = {}) {
         id: String(data?.id || id),
         name: String(data?.name || id),
         subtitle: String(data?.subtitle || ''),
+        settings: data?.settings || null,
+        language: String(data?.language || ''),
         messages,
       }
     },
@@ -205,6 +211,22 @@ export function createApiClient(overrides = {}) {
     saveTwinProfile(id, profile) {
       return requestJson(`/api/twins/${encodeURIComponent(id)}/profile`, {
         method: 'POST', body: JSON.stringify(profile),
+      })
+    },
+
+    saveTwinSettings(id, settings) {
+      return requestJson(`/api/twins/${encodeURIComponent(id)}/settings`, {
+        method: 'POST', body: JSON.stringify(settings),
+      })
+    },
+
+    getTwinEvaluation(id) {
+      return requestJson(`/api/twins/${encodeURIComponent(id)}/evaluation`)
+    },
+
+    updateTwinEvaluation(id, action, payload) {
+      return requestJson(`/api/twins/${encodeURIComponent(id)}/evaluation/${action}`, {
+        method: 'POST', ...(payload ? { body: JSON.stringify(payload) } : {}),
       })
     },
 
