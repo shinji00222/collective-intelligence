@@ -19,7 +19,22 @@
       </div>
     </div>
 
-    <div class="dpm_studioInline">
+    <div class="dpm_workspace">
+      <nav class="dpm_appRail" aria-label="应用工具栏">
+        <button id="app-plugins" class="dpm_railButton" type="button" title="插件" aria-label="插件">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7V5a2 2 0 1 1 4 0v2h3v3h2a2 2 0 1 1 0 4h-2v3h-3v2a2 2 0 1 1-4 0v-2H7v-3H5a2 2 0 1 1 0-4h2V7Z"/></svg>
+        </button>
+        <button id="app-search" class="dpm_railButton" type="button" title="搜索（Ctrl+K）" aria-label="搜索">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.4 15.4 4.1 4.1"/></svg>
+        </button>
+        <button id="app-settings" class="dpm_railButton" type="button" title="设置" aria-label="设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 4-.6 2.3-1.5.9L5.7 6.5l-2 3.5 1.7 1.6v1L3.7 14l2 3.5 2.2-.7 1.5.9L10 20h4l.6-2.3 1.5-.9 2.2.7 2-3.5-1.7-1.4v-1l1.7-1.6-2-3.5-2.2.7-1.5-.9L14 4z"/><circle cx="12" cy="12" r="2.6"/></svg>
+        </button>
+        <button id="app-exit" class="dpm_railButton dpm_railExit" type="button" title="退出应用" aria-label="退出应用">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h5m0-7h10m-4-4 4 4-4 4"/></svg>
+        </button>
+      </nav>
+      <div class="dpm_studioInline">
       <div class="dpm_studio">
         <aside id="sidebar" class="dpm_studioSide" aria-label="角色与群聊导航">
           <div class="dpm_studioBrand">
@@ -89,12 +104,7 @@
             </div>
 
             <div class="dpm_toggleGroup">
-              <label class="dpm_toggleItem" for="model-select">
-                <span class="dpm_label">模型</span>
-                <select id="model-select" class="dpm_select" aria-label="选择推理模型" disabled>
-                  <option value="">加载中…</option>
-                </select>
-              </label>
+              <span id="current-model-label" class="dpm_hint"></span>
 
               <div id="mock-toolbar" class="dpm_toggleItem" hidden>
                 <label class="dpm_label" for="mock-scenario-select">场景</label>
@@ -127,7 +137,11 @@
             <div class="dpm_chatPane">
               <div class="dpm_chatSubbar">
                 <span id="twin-subtitle" class="dpm_hint"></span>
+                <div class="dpm_actions">
+                <button id="btn-twin-profile" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">人设与记忆</button>
+                <button id="btn-clear-twin" class="dpm_btn dpm_btnGhost dpm_btnSm" type="button">清空对话</button>
                 <button id="btn-refresh-twin" class="dpm_btn dpm_btnGhost dpm_btnSm" type="button" title="重新拉取该角色最新历史">刷新历史</button>
+                </div>
               </div>
 
               <div id="twin-notice" class="dpm_notice" role="status" hidden></div>
@@ -160,6 +174,9 @@
               <div class="dpm_cardHeader">
                 <span id="group-meta" class="dpm_hint"></span>
                 <div class="dpm_actions">
+                  <button id="btn-edit-group" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">成员与设置</button>
+                  <button id="btn-summarize-group" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">讨论纪要</button>
+                  <button id="btn-clear-group" class="dpm_btn dpm_btnGhost dpm_btnSm" type="button">清空</button>
                   <button id="btn-toggle-members" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" aria-expanded="false">查看成员</button>
                   <button id="btn-refresh-group" class="dpm_btn dpm_btnGhost dpm_btnSm" type="button" title="手动刷新群聊详情">刷新</button>
                 </div>
@@ -199,6 +216,7 @@
             </div>
           </section>
         </main>
+      </div>
       </div>
     </div>
   </div>
@@ -256,6 +274,10 @@
           />
         </div>
 
+        <label class="dpm_field">群议题
+          <input id="input-group-topic" class="dpm_input" type="text" maxlength="400" />
+        </label>
+
         <div class="dpm_field">
           <div class="dpm_cardHeader">
             <label class="dpm_label" for="input-group-member-search">选择群成员（<span id="group-selected-count">已选 0 人</span>）</label>
@@ -281,6 +303,16 @@
             <option value="discuss">自由讨论（多轮互评 / discuss）</option>
           </select>
 
+          <label class="dpm_toggleItem">
+            <span class="dpm_label">讨论轮数</span>
+            <select id="input-group-rounds" class="dpm_select">
+              <option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option>
+            </select>
+          </label>
+          <label class="dpm_toggleItem">
+            <span class="dpm_label">智能选人</span>
+            <input id="input-group-smart-pick" class="dpm_switch" type="checkbox" role="switch" />
+          </label>
           <label class="dpm_toggleItem" for="input-group-independent">
             <span class="dpm_label">先独立表态</span>
             <input id="input-group-independent" class="dpm_switch" type="checkbox" role="switch" checked />
@@ -293,6 +325,71 @@
           <button id="btn-submit-group" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit">确认</button>
           <button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" data-close-modal="modal-create-group">取消</button>
         </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-application" class="dpm_modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="application-title" hidden>
+    <div class="dpm_modalCard dpm_modalWide">
+      <div class="dpm_modalHeader">
+        <h2 id="application-title" class="dpm_modalTitle"></h2>
+        <button id="application-close" class="dpm_modalClose" type="button" data-close-modal="modal-application" aria-label="关闭弹窗">×</button>
+      </div>
+      <section id="application-plugins" hidden>
+        <div id="plugin-inventory"></div>
+      </section>
+      <section id="application-search" hidden>
+        <input id="application-search-input" class="dpm_input" type="search" maxlength="120"
+          placeholder="搜索角色、群聊或消息" aria-label="搜索角色、群聊或消息" />
+        <div id="application-search-results" class="dpm_searchResults"></div>
+      </section>
+      <section id="application-settings" class="dpm_root" hidden>
+        <p id="application-engine-info" class="dpm_hint" role="status"></p>
+        <label class="dpm_field">推理模型
+          <select id="model-select" class="dpm_select" aria-label="选择推理模型" disabled>
+            <option value="">加载中…</option>
+          </select>
+        </label>
+        <button id="application-refresh" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">刷新引擎和模型</button>
+      </section>
+      <section id="application-exit" class="dpm_root" hidden>
+        <p>退出后会停止应用后台，已保存的对话和设置会保留。</p>
+        <p id="application-exit-error" class="dpm_error" role="alert" hidden></p>
+        <div class="dpm_actions">
+          <button id="application-exit-confirm" class="dpm_btn dpm_btnOutline dpm_btnSm dpm_railExit" type="button">退出应用</button>
+          <button class="dpm_btn dpm_btnGhost dpm_btnSm" type="button" data-close-modal="modal-application">取消</button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <main id="application-stopped" class="dpm_appStopped" hidden tabindex="-1">
+    <h1>群体智能已退出</h1>
+    <p>重新启动应用后可继续使用。</p>
+  </main>
+
+  <div id="modal-twin-profile" class="dpm_modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="profile-title" hidden>
+    <div class="dpm_modalCard dpm_modalWide">
+      <div class="dpm_modalHeader">
+        <h2 id="profile-title" class="dpm_modalTitle">人设与记忆</h2>
+        <button class="dpm_modalClose" type="button" data-close-modal="modal-twin-profile" aria-label="关闭弹窗">×</button>
+      </div>
+      <form id="form-twin-profile" class="dpm_root">
+        <label class="dpm_field">性格、原则与说话方式
+          <textarea id="input-profile-bde" class="dpm_input" rows="10" maxlength="64000" required></textarea>
+        </label>
+        <div class="dpm_actions">
+          <label><input type="checkbox" name="autoTranslate" /> 翻译</label>
+          <label><input type="checkbox" name="ragEnabled" /> 情景记忆</label>
+          <label><input type="checkbox" name="twoStepGeneration" /> 两步推演</label>
+          <label><input type="checkbox" name="webSearchEnabled" /> 联网查资料</label>
+          <label><input type="checkbox" name="medicalSearchEnabled" /> 限医学文献</label>
+        </div>
+        <details>
+          <summary>过往经历与记忆卡</summary>
+          <ul id="profile-memory-list"></ul>
+        </details>
+        <p id="profile-error" class="dpm_error" role="alert" hidden></p>
+        <button class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit">保存人设</button>
       </form>
     </div>
   </div>

@@ -263,6 +263,7 @@ export function createProductService({
   const activeTwinChats = new Map() // twinId -> { requestId, controller }
   const twinCompletedRequests = new Map() // `${twinId}:${requestId}` -> { message, turnId }
   const activeGroupRequests = new Map() // groupId -> { requestId }
+  const summarizingGroups = new Set()
 
   function recordCompletedTwinRequest(twinId, requestId, record) {
     const key = `${twinId}:${requestId}`
@@ -295,10 +296,11 @@ export function createProductService({
 
   function deriveGroupState(groupId, liveRun) {
     if (liveRun?.status === 'running') return 'running'
+    const saved = persistedGroupRuns.groups[groupId]
+    if (saved?.state === 'idle' && saved.requestId === null) return 'idle'
     if (liveRun?.status === 'cancelled') return 'interrupted'
     if (liveRun?.status === 'error') return 'failed'
     if (liveRun?.status === 'done') return 'idle'
-    const saved = persistedGroupRuns.groups[groupId]
     if (saved?.state === 'interrupted' || saved?.state === 'failed') return saved.state
     return 'idle'
   }
@@ -306,6 +308,44 @@ export function createProductService({
   return {
     dataRoot: root,
     engine,
+
+    getPlugins() {
+      return engine.registry.describe()
+    },
+
+    search(query) {
+      const term = String(query ?? '').trim().toLocaleLowerCase()
+      if (!term) return { results: [] }
+      if (term.length > 120) throw new ApiError(400, 'INVALID_INPUT', '搜索词最长 120 字符')
+      const results = []
+      function match(kind, id, name, text, messageId) {
+        const index = text.toLocaleLowerCase().indexOf(term)
+        if (index < 0 || results.length >= 50) return
+        const start = Math.max(0, index - 30)
+        const end = Math.min(text.length, index + term.length + 55)
+        results.push({
+          kind, id, name, messageId,
+          excerpt: (start ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : ''),
+        })
+      }
+      const twins = engine.storage.listTwins().filter(twin => twin.valid)
+      const groups = engine.groups.list().groups
+      for (const twin of twins) match('twin', twin.id, twin.displayName, twin.displayName || twin.id)
+      for (const group of groups) match('group', group.id, group.name, [group.name, group.topic].filter(Boolean).join(' · '))
+      for (const twin of twins) {
+        if (results.length >= 50) break
+        for (const turn of engine.storage.readChatHistory(twin.id).slice().reverse()) {
+          for (const msg of mapTurnToMessages(turn)) match('twin', twin.id, twin.displayName, msg.text, msg.id)
+        }
+      }
+      for (const group of groups) {
+        if (results.length >= 50) break
+        for (const msg of engine.groups.detail(group.id).group.messages.slice().reverse()) {
+          match('group', group.id, group.name, String(msg.text || ''), msg.id)
+        }
+      }
+      return { results }
+    },
 
     getEngineStatus() {
       return runtime.getStatus()
@@ -358,6 +398,51 @@ export function createProductService({
         name: meta.displayName || entry.displayName || entry.id,
         messages,
       }
+    },
+
+    getTwinProfile(id) {
+      const entry = assertTwinExists(id)
+      const meta = engine.storage.readPersonaMeta(entry.dir)
+      return {
+        bde: engine.storage.readBde(id),
+        revision: meta.revision,
+        settings: Object.fromEntries(
+          ['ragEnabled', 'autoTranslate', 'twoStepGeneration', 'webSearchEnabled', 'medicalSearchEnabled']
+            .map(key => [key, Boolean(meta[key])]),
+        ),
+        cards: engine.storage.readEpisodicCards(id).slice(0, 50).map(card => ({
+          id: card.id, topic: card.topic, event: card.event, eventDate: card.eventDate,
+        })),
+      }
+    },
+
+    saveTwinProfile(id, body = {}) {
+      const entry = assertTwinExists(id)
+      if (activeTwinChats.has(id)) throw new ApiError(409, 'TWIN_BUSY', '请先等本轮单聊结束')
+      const meta = engine.storage.readPersonaMeta(entry.dir)
+      const currentBde = engine.storage.readBde(id)
+      if (meta.revision !== body.revision || currentBde !== body.originalBde) {
+        throw new ApiError(409, 'PROFILE_CHANGED', '画像已更新，重新打开人设与记忆后再保存')
+      }
+      if (typeof body.bde !== 'string' || !body.bde.trim() || body.bde.length > 64000) {
+        throw new ApiError(400, 'INVALID_INPUT', '画像须为非空文本，长度最多 64000 字符')
+      }
+      if (body.bde.trim() !== currentBde.trim()) engine.saveBde({ id, bde: body.bde })
+      const keys = ['ragEnabled', 'autoTranslate', 'twoStepGeneration', 'webSearchEnabled', 'medicalSearchEnabled']
+      const settings = Object.fromEntries(keys.filter(key => typeof body.settings?.[key] === 'boolean')
+        .map(key => [key, body.settings[key]]))
+      if (Object.keys(settings).length) engine.updateSettings({ id, ...settings })
+      return { saved: true }
+    },
+
+    clearTwinChat(id) {
+      assertTwinExists(id)
+      if (activeTwinChats.has(id)) throw new ApiError(409, 'TWIN_BUSY', '请先停止当前对话')
+      const result = engine.clearChat(id)
+      for (const key of twinCompletedRequests.keys()) {
+        if (key.startsWith(`${id}:`)) twinCompletedRequests.delete(key)
+      }
+      return result
     },
 
     prepareTwinChat(twinId, body = {}) {
@@ -483,6 +568,7 @@ export function createProductService({
           settings: {
             mode,
             independentFirst,
+            smartPick: body.smartPick,
             ...(body.rounds !== undefined ? { rounds: body.rounds } : {}),
             ...(body.maxResponders !== undefined ? { maxResponders: body.maxResponders } : {}),
           },
@@ -504,6 +590,9 @@ export function createProductService({
         id: detail.group.id,
         name: detail.group.name,
         memberIds: detail.group.members,
+        topic: detail.group.topic,
+        rounds: detail.group.settings?.rounds,
+        smartPick: Boolean(detail.group.settings?.smartPick),
         mode: detail.group.settings?.mode || 'mention',
         independentFirst: Boolean(detail.group.settings?.independentFirst),
         state,
@@ -512,9 +601,61 @@ export function createProductService({
       }
     },
 
+    updateGroup(id, body = {}) {
+      const detail = assertGroupExists(id)
+      if (detail.run?.status === 'running' || summarizingGroups.has(id)) {
+        throw new ApiError(409, 'GROUP_BUSY', '请先等本轮讨论结束')
+      }
+      const name = typeof body.name === 'string' ? body.name.trim() : ''
+      if (!name || !Array.isArray(body.memberIds) || !body.memberIds.length) {
+        throw new ApiError(400, 'INVALID_INPUT', '请输入群名称并选择群成员')
+      }
+      if (body.mode !== 'mention' && body.mode !== 'discuss') {
+        throw new ApiError(400, 'INVALID_INPUT', '群聊模式无效')
+      }
+      try {
+        const group = engine.groups.update({
+          id, name, topic: body.topic, members: body.memberIds,
+          settings: { mode: body.mode, rounds: body.rounds, smartPick: body.smartPick, independentFirst: body.independentFirst },
+        })
+        return { id: group.id, name: group.name }
+      } catch (error) {
+        throw new ApiError(400, 'INVALID_INPUT', error.message)
+      }
+    },
+
+    async summarizeGroup(id) {
+      const detail = assertGroupExists(id)
+      if (detail.run?.status === 'running' || summarizingGroups.has(id)) {
+        throw new ApiError(409, 'GROUP_BUSY', '请先等本轮讨论结束')
+      }
+      if (!detail.group.messages.some(msg => msg.role === 'twin' && !msg.error && msg.text?.trim())) {
+        throw new ApiError(400, 'INVALID_INPUT', '请先完成一轮群聊')
+      }
+      const target = classifyEngineError(runtime)
+      summarizingGroups.add(id)
+      try {
+        const { message } = await engine.groups.summarize({ id, ...target })
+        return { message: mapGroupMessage(message) }
+      } finally {
+        summarizingGroups.delete(id)
+      }
+    },
+
+    clearGroup(id) {
+      const detail = assertGroupExists(id)
+      if (detail.run?.status === 'running' || summarizingGroups.has(id)) {
+        throw new ApiError(409, 'GROUP_BUSY', '请先停止当前讨论')
+      }
+      const result = engine.groups.clear(id)
+      saveGroupRunState(id, { state: 'idle', requestId: null, completedRequests: [] })
+      return result
+    },
+
     sendGroupMessage(groupId, body = {}) {
       const detail = assertGroupExists(groupId)
       const id = detail.group.id
+      if (summarizingGroups.has(id)) throw new ApiError(409, 'GROUP_BUSY', '正在生成讨论纪要')
       const message = typeof body.message === 'string' ? body.message.trim() : ''
       if (!message) throw new ApiError(400, 'INVALID_INPUT', 'message 不能为空')
       const requestId = normalizeRequestId(body.requestId, { required: true })

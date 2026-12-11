@@ -13,21 +13,18 @@ export class ApiError extends Error {
 }
 
 function normalizeRecallSources(raw) {
-  const list = Array.isArray(raw?.sources)
-    ? raw.sources
-    : Array.isArray(raw?.recalled)
-      ? raw.recalled
-      : Array.isArray(raw?.citations)
-        ? raw.citations
-        : []
+  const legacy = [raw?.sources, raw?.recalled, raw?.citations].find(Array.isArray) || []
+  const recalled = Array.isArray(raw?.sources?.recalled) ? raw.sources.recalled : legacy
+  const webSources = Array.isArray(raw?.sources?.webSources) ? raw.sources.webSources : []
+  const list = [...recalled, ...webSources]
 
   return list
     .filter(item => item && typeof item === 'object')
     .map((item, idx) => ({
       id: String(item.id || item.cardId || item.pmid || `src-${idx}`),
-      title: String(item.title || item.topic || item.label || item.source || item.id || '').trim(),
+      title: String(item.title || item.event || item.topic || item.label || item.source || item.id || '').trim(),
       date: String(item.date || item.eventDate || item.year || '').trim(),
-      excerpt: String(item.excerpt || item.evidence || item.quote || item.snippet || item.text || '').trim(),
+      excerpt: String(item.excerpt || (Array.isArray(item.evidence) ? item.evidence.join('\n') : item.evidence) || item.quote || item.snippet || item.text || '').trim(),
       url: typeof item.url === 'string' && /^https?:\/\//i.test(item.url) ? item.url : '',
     }))
     .filter(item => item.title || item.excerpt)
@@ -55,6 +52,7 @@ export function normalizeGroupMessage(raw, fallbackIndex = 0) {
     text: String(raw.text ?? raw.content ?? ''),
     memberId: raw.memberId || raw.speakerId || '',
     memberName: raw.memberName || raw.speakerName || '',
+    sources: normalizeRecallSources(raw),
     phase: raw.phase || '',
     round: typeof raw.round === 'number' ? raw.round : null,
     createdAt: raw.createdAt || raw.timestamp || '',
@@ -119,10 +117,19 @@ export function createApiClient(overrides = {}) {
   return {
     config: cfg,
 
+    getPlugins() {
+      return requestJson('/api/plugins')
+    },
+
+    search(query, signal) {
+      return requestJson(`/api/search?${new URLSearchParams({ q: query })}`, { signal })
+    },
+
     async getEngineStatus() {
       const data = await requestJson('/api/engine/status')
       const allowed = new Set(['starting', 'ready', 'unconfigured', 'unavailable'])
-      const status = allowed.has(data?.status) ? data.status : 'unavailable'
+      const reported = data?.state ?? data?.status
+      const status = allowed.has(reported) ? reported : 'unavailable'
       return {
         status,
         message: String(data?.message || ''),
@@ -191,6 +198,20 @@ export function createApiClient(overrides = {}) {
       }
     },
 
+    getTwinProfile(id) {
+      return requestJson(`/api/twins/${encodeURIComponent(id)}/profile`)
+    },
+
+    saveTwinProfile(id, profile) {
+      return requestJson(`/api/twins/${encodeURIComponent(id)}/profile`, {
+        method: 'POST', body: JSON.stringify(profile),
+      })
+    },
+
+    clearTwinChat(id) {
+      return requestJson(`/api/twins/${encodeURIComponent(id)}/chat/clear`, { method: 'POST' })
+    },
+
     async streamTwinChat(id, { message, requestId }, { signal, onEvent } = {}) {
       const url = buildApiUrl(cfg.apiBaseUrl, `/api/twins/${encodeURIComponent(id)}/chat`)
       let response
@@ -246,18 +267,18 @@ export function createApiClient(overrides = {}) {
       return { groups }
     },
 
-    async createGroup({ name, memberIds, mode, independentFirst }) {
+    async createGroup(settings) {
       const data = await requestJson('/api/groups', {
         method: 'POST',
-        body: JSON.stringify({ name, memberIds, mode, independentFirst }),
+        body: JSON.stringify(settings),
       })
       const g = data?.group && data.group.id ? data.group : data
       return {
         id: String(g?.id || ''),
-        name: String(g?.name || name),
-        memberIds: Array.isArray(g?.memberIds) ? g.memberIds.map(String) : memberIds,
+        name: String(g?.name || settings.name),
+        memberIds: Array.isArray(g?.memberIds) ? g.memberIds.map(String) : settings.memberIds,
         mode: g?.mode === 'discuss' ? 'discuss' : 'mention',
-        independentFirst: typeof g?.independentFirst === 'boolean' ? g.independentFirst : Boolean(independentFirst),
+        independentFirst: typeof g?.independentFirst === 'boolean' ? g.independentFirst : Boolean(settings.independentFirst),
         state: ['idle', 'running', 'interrupted', 'failed'].includes(g?.state) ? g.state : 'idle',
       }
     },
@@ -270,6 +291,9 @@ export function createApiClient(overrides = {}) {
       return {
         id: String(data?.id || id),
         name: String(data?.name || id),
+        topic: String(data?.topic || ''),
+        rounds: Number(data?.rounds) || 2,
+        smartPick: Boolean(data?.smartPick),
         memberIds: Array.isArray(data?.memberIds) ? data.memberIds.map(String) : [],
         mode: data?.mode === 'discuss' ? 'discuss' : 'mention',
         independentFirst: Boolean(data?.independentFirst),
@@ -280,6 +304,20 @@ export function createApiClient(overrides = {}) {
           : null,
         activeRequestId: data?.activeRequestId ? String(data.activeRequestId) : '',
       }
+    },
+
+    updateGroup(id, group) {
+      return requestJson(`/api/groups/${encodeURIComponent(id)}`, {
+        method: 'POST', body: JSON.stringify(group),
+      })
+    },
+
+    summarizeGroup(id) {
+      return requestJson(`/api/groups/${encodeURIComponent(id)}/summarize`, { method: 'POST' })
+    },
+
+    clearGroup(id) {
+      return requestJson(`/api/groups/${encodeURIComponent(id)}/clear`, { method: 'POST' })
     },
 
     async sendGroupMessage(id, { message, requestId }) {

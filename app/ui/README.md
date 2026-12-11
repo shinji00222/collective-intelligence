@@ -4,6 +4,10 @@
 
 ## 启动与构建命令
 
+在仓库根目录运行 `npm run start:preview`，用模拟模型体验连接真实业务后端的独立应用。配置好 DSH 模型后运行 `npm run start:app`。浏览器打开终端打印的地址（默认 `http://127.0.0.1:4173`）。模拟预览默认使用独立的数据目录。
+
+左下提供插件、全局搜索、设置和退出。插件页读取孪生引擎已注册的组件。搜索匹配本机角色、群聊和已保存消息，支持 Ctrl+K。设置页选择模型并刷新引擎状态。从仓库根目录启动的应用可以用退出按钮停止后台。DSH 的宿主工具和 Agent 扩展继续由 DSH 管理。
+
 在 `app/ui/` 目录下执行（要求 Node.js `>= 22.13`，零外部 npm 依赖）：
 
 ```bash
@@ -53,7 +57,7 @@ npm test
 
 | 接口 | 方法 | 请求体 / 参数 | 前端已消费字段 |
 | --- | --- | --- | --- |
-| `/api/engine/status` | `GET` | — | `status` (`starting\|ready\|unconfigured\|unavailable`), 可选 `message`, `configPath`, `detail`, `version` |
+| `/api/engine/status` | `GET` | — | `state` (`starting\|ready\|unconfigured\|unavailable`), 可选 `message`, `configPath`, `detail`, `version` |
 | `/api/engine/models` | `GET` | — | `models: [{ provider, model }]`, `current: { provider, model } \| null` |
 | `/api/engine/model` | `POST` | `{ provider, model }` | 成功 2xx 即可，错误读取 `{ code, message }` |
 | `/api/twins` | `GET` | — | `twins: [{ id, name, subtitle? }]` |

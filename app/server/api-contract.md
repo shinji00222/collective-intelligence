@@ -170,3 +170,19 @@ data: {"code":"CANCELLED","message":"已取消本轮生成"}
 ```json
 { "cancelled": true, "requestId": "grp-req-001" }
 ```
+
+## 4. 应用工具栏
+
+- `GET /api/plugins` 返回当前孪生引擎注册的扩展包、检索器、组装器、评测器、优化器和翻译器。
+- `GET /api/search?q=...` 搜索本地角色、群聊、单聊和群聊消息，最多返回 50 个带来源会话 ID 的结果。
+- `POST /api/application/exit` 由根目录应用入口提供，要求同源并带 `X-CI-Action: exit`，返回 204 后停止应用和应用启动的后台。
+
+## 5. 人设、群设置与讨论记录
+
+- `GET /api/twins/:id/profile` 读取 `bde`、`revision`、对话设置及最多 50 条记忆卡的日期和标题。
+- `POST /api/twins/:id/profile` 提交 `{ originalBde, revision, bde, settings }`。画像已修改时返回 `PROFILE_CHANGED`，回到页面重新打开后再编辑。
+- `POST /api/twins/:id/chat/clear` 清空单聊历史。已经生成的群聊记录独立保存。
+- `POST /api/groups/:id` 编辑 `{ name, topic, memberIds, mode, independentFirst, rounds, smartPick }`。群详情返回对应设置。
+- `POST /api/groups/:id/summarize` 使用当前模型生成纪要并保存到当前群聊，返回 `{ message }`。
+- `POST /api/groups/:id/clear` 清空当前群聊历史。群设置与成员继续保存在原群。
+- 单聊或群聊正在执行时，影响同一对话的写操作可返回 HTTP 409。清空操作由前端要求确认。

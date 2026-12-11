@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import http from 'node:http'
 import { createMockRuntime } from '../app/server/dsh-runtime.js'
 import { startBackend } from '../app/server/index.js'
+import { createApiClient } from '../app/ui/src/api/client.js'
 
 function createTempDir(prefix = 'ci-backend-test-') {
   return mkdtempSync(join(tmpdir(), prefix))
@@ -657,4 +658,68 @@ test('standalone backend: loopback security boundaries (origin, host, body limit
   })
   assert.equal(oversized.status, 413)
   assert.equal((await oversized.json()).code, 'PAYLOAD_TOO_LARGE')
+})
+
+test('standalone product uses the backend contract for chat, profile and group tools', async t => {
+  const tmp = createTempDir()
+  const app = await startBackend({
+    port: 0, engineMode: 'mock', dataDir: join(tmp, 'data'), waitForEngine: true,
+    logger: { info() {}, warn() {} },
+  })
+  t.after(async () => {
+    await app.close()
+    rmSync(tmp, { recursive: true, force: true })
+  })
+
+  const api = createApiClient({ apiBaseUrl: app.baseUrl })
+  assert.equal((await api.getEngineStatus()).status, 'ready')
+  const lin = await api.importTwin({ directory: createStandardTwinFixture(tmp) })
+  const sam = await api.importTwin({ directory: createForgeTwinFixture(tmp) })
+  const question = '请回忆 2025 年 6 月 12 日的本地优先存储评审，你当时的原话是什么？'
+  const reply = await api.streamTwinChat(lin.id, { message: question, requestId: 'twin-first' })
+  assert.equal(reply.receivedDone, true)
+  const twin = await api.getTwinDetail(lin.id)
+  assert.equal(twin.messages.length, 2)
+  assert.ok((await api.getPlugins()).retrievers.length)
+  assert.ok((await api.search('本地优先存储评审')).results.some(
+    result => result.kind === 'twin' && result.id === lin.id && result.messageId === twin.messages[0].id,
+  ))
+  assert.equal(twin.messages[1].sources[0].id, 'card-local-first')
+  assert.match(twin.messages[1].sources[0].excerpt, /留在本地磁盘/)
+
+  const profile = await api.getTwinProfile(lin.id)
+  assert.equal(profile.cards[0].id, 'card-local-first')
+  const update = {
+    revision: profile.revision, originalBde: profile.bde, bde: profile.bde + '\n- 新增虚构记录',
+    settings: { autoTranslate: false, twoStepGeneration: true },
+  }
+  await api.saveTwinProfile(lin.id, update)
+  await assert.rejects(api.saveTwinProfile(lin.id, update), { code: 'PROFILE_CHANGED' })
+  const saved = await api.getTwinProfile(lin.id)
+  assert.match(saved.bde, /新增虚构记录/)
+  assert.equal(saved.settings.twoStepGeneration, true)
+
+  const group = await api.createGroup({ name: '验收群', memberIds: [lin.id, sam.id], mode: 'mention' })
+  await api.updateGroup(group.id, {
+    name: '应用评审群', topic: '本地存储', mode: 'discuss', rounds: 2, smartPick: true,
+    memberIds: [lin.id, sam.id], independentFirst: true,
+  })
+  const changed = await api.getGroupDetail(group.id)
+  assert.equal(changed.topic, '本地存储')
+  assert.equal(changed.rounds, 2)
+  assert.equal(changed.smartPick, true)
+  await api.sendGroupMessage(group.id, { message: question, requestId: 'group-first' })
+  const finished = await waitForGroupState(app.baseUrl, group.id, state => state.state === 'idle')
+  assert.deepEqual(finished.messages.filter(m => m.phase === 'independent').map(m => m.memberId).sort(),
+    [lin.id, sam.id].sort())
+  await api.summarizeGroup(group.id)
+  assert.equal((await api.getGroupDetail(group.id)).messages.at(-1).memberName, '讨论纪要')
+  assert.ok((await api.search('本地存储')).results.some(result => result.kind === 'group' && result.id === group.id))
+  await api.clearGroup(group.id)
+  assert.deepEqual((await api.getGroupDetail(group.id)).messages, [])
+  assert.equal((await api.getTwinDetail(lin.id)).messages.length, 2)
+  await api.clearTwinChat(lin.id)
+  assert.deepEqual((await api.getTwinDetail(lin.id)).messages, [])
+  assert.equal((await api.streamTwinChat(lin.id, { message: question, requestId: 'twin-first' })).receivedDone, true)
+  assert.equal((await api.getTwinDetail(lin.id)).messages.length, 2)
 })

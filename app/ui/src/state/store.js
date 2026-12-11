@@ -471,8 +471,8 @@ export function createWorkspaceStore({ api, onChange }) {
     emit()
   }
 
-  async function createAndOpenGroup({ name, memberIds, mode, independentFirst }) {
-    const created = await api.createGroup({ name, memberIds, mode, independentFirst })
+  async function createAndOpenGroup(settings) {
+    const created = await api.createGroup(settings)
     const { groups } = await api.listGroups()
     state.groups = groups
     state.navTab = 'groups'

@@ -111,6 +111,20 @@ let lastRenderedTwinKey = ''
 let lastRenderedGroupKey = ''
 let lastModalTrigger = null
 const selectedGroupMemberIds = new Set()
+const byId = id => document.getElementById(id)
+const profileModal = byId('modal-twin-profile')
+const profileForm = byId('form-twin-profile')
+const profileBde = byId('input-profile-bde')
+const profileError = byId('profile-error')
+let groupEditId = null
+let openProfile = null
+const groupActions = new Set()
+const appModal = byId('modal-application')
+const appSearchInput = byId('application-search-input')
+const appSearchResults = byId('application-search-results')
+let searchController
+let searchTimer
+let searchResults = []
 
 function showToast(text) {
   const node = document.createElement('div')
@@ -164,8 +178,9 @@ function renderSourcesHtml(sources) {
   const items = sources.map(src => {
     const title = escapeHtml(src.title || src.id)
     const date = src.date ? `<span class="dpm_hint">${escapeHtml(src.date)}</span>` : ''
+    const link = src.url ? `<a href="${escapeHtml(src.url)}" target="_blank" rel="noreferrer">${title}</a>` : title
     const excerpt = src.excerpt ? `<p class="dpm_recallExcerpt">${escapeHtml(src.excerpt)}</p>` : ''
-    return `<li class="dpm_recallDetailItem"><div class="dpm_recallDetailHead"><span>${title}</span>${date}</div>${excerpt}</li>`
+    return `<li class="dpm_recallDetailItem"><div class="dpm_recallDetailHead"><span>${link}</span>${date}</div>${excerpt}</li>`
   }).join('')
   return `
     <details class="dpm_recallWrap sources-box">
@@ -217,6 +232,10 @@ function renderEngineBar(state) {
     }
   }
   el.modelSelect.innerHTML = optionsHtml.join('')
+  byId('current-model-label').textContent = currentModel?.model || ''
+  byId('application-engine-info').textContent = [
+    ENGINE_LABELS[engine.status], engine.message, engine.configPath,
+  ].filter(Boolean).join(' · ')
 
   if (mockInfo?.mock) {
     el.mockToolbar.hidden = false
@@ -314,6 +333,7 @@ function renderTwinView(state) {
   el.stageTopTitle.textContent = twin.name
   el.stageTopSub.hidden = true
   el.stageTopBadge.hidden = true
+  byId('btn-clear-twin').disabled = session.streaming || !session.messages.length
   el.twinSubtitle.textContent = twin.subtitle || `角色 ID: ${twin.id}`
   el.twinInput.placeholder = `向「${twin.name}」提问或追问（Enter 发送，Shift+Enter 换行）`
 
@@ -415,8 +435,7 @@ function renderTwinView(state) {
   el.btnTwinSend.hidden = session.streaming
   el.btnTwinSend.disabled = session.streaming
     || !el.twinInput.value.trim()
-    || state.engine.status === 'unavailable'
-    || state.engine.status === 'unconfigured'
+    || state.engine.status !== 'ready'
 }
 
 function renderGroupView(state) {
@@ -443,7 +462,15 @@ function renderGroupView(state) {
   el.stageTopBadge.hidden = detail.state === 'idle'
   el.stageTopBadge.className = `dpm_tag state-${detail.state}`
   el.stageTopBadge.textContent = GROUP_STATE_LABELS[detail.state] || detail.state
-  el.groupMeta.textContent = `${modeLabel} · ${indepLabel}`
+  el.groupMeta.textContent = [
+    modeLabel, detail.mode === 'discuss' && `${detail.rounds || 2} 轮`, indepLabel,
+    detail.topic && `议题：${detail.topic}`,
+  ].filter(Boolean).join(' · ')
+  const locked = detail.state === 'running' || session.sending || groupActions.has(groupId) || !session.detail
+  byId('btn-edit-group').disabled = locked
+  byId('btn-summarize-group').disabled = locked || state.engine.status !== 'ready'
+    || !detail.messages?.some(msg => msg.role === 'assistant')
+  byId('btn-clear-group').disabled = locked || !detail.messages?.length
 
   if (lastRenderedGroupKey !== groupId) {
     el.groupInput.value = session.draftInput
@@ -518,7 +545,7 @@ function renderGroupView(state) {
             <div class="dpm_avatar" title="${escapeHtml(speaker)}">${escapeHtml(avatarText)}</div>
             <div class="dpm_msgBody">
               <div class="dpm_msgAuthor"><span>${escapeHtml(speaker)}</span>${phaseTag}</div>
-              <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">${renderSafeMessageHtml(msg.text)}</div>
+              <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">${renderSafeMessageHtml(msg.text)}${renderSourcesHtml(msg.sources)}</div>
             </div>
           </div>
         `)
@@ -543,8 +570,8 @@ function renderGroupView(state) {
     || session.sending
     || !el.groupInput.value.trim()
     || detail.memberIds.length === 0
-    || state.engine.status === 'unavailable'
-    || state.engine.status === 'unconfigured'
+    || groupActions.has(groupId)
+    || state.engine.status !== 'ready'
 }
 
 function render(state) {
@@ -603,12 +630,20 @@ function openImportModal() {
   openModal(el.modalImport, el.inputImportDir)
 }
 
-function openCreateGroupModal() {
+function openCreateGroupModal(group = null) {
+  groupEditId = group?.id || null
+  byId('modal-group-title').textContent = group ? '编辑群聊成员与设置' : '新建孪生群聊'
   el.createGroupError.hidden = true
   el.createGroupError.textContent = ''
-  el.inputGroupName.value = ''
+  el.inputGroupName.value = group?.name || ''
   el.inputGroupMemberSearch.value = ''
+  byId('input-group-topic').value = group?.topic || ''
+  byId('input-group-rounds').value = group?.rounds || 2
+  byId('input-group-smart-pick').checked = Boolean(group?.smartPick)
+  el.selectGroupMode.value = group?.mode || 'mention'
+  el.inputGroupIndependent.checked = group?.independentFirst ?? true
   selectedGroupMemberIds.clear()
+  for (const id of group?.memberIds || []) selectedGroupMemberIds.add(id)
   renderGroupMemberPicker()
   openModal(el.modalCreateGroup, el.inputGroupName)
 }
@@ -660,7 +695,7 @@ for (const btn of [el.btnEmptyImport, el.btnWelcomeImport].filter(Boolean)) {
   btn.addEventListener('click', openImportModal)
 }
 for (const btn of [el.btnEmptyCreateGroup, el.btnWelcomeGroup].filter(Boolean)) {
-  btn.addEventListener('click', openCreateGroupModal)
+  btn.addEventListener('click', () => openCreateGroupModal())
 }
 
 document.addEventListener('click', e => {
@@ -697,13 +732,13 @@ document.addEventListener('click', e => {
     syncComposerHeight(el.groupInput)
     if (store.state.activeView.kind === 'group') {
       store.setGroupDraft(store.state.activeView.id, el.groupInput.value)
-      el.btnGroupSend.disabled = !el.groupInput.value.trim()
+      renderGroupView(store.state)
     }
     el.groupInput.focus()
   }
 })
 
-for (const backdrop of [el.modalImport, el.modalCreateGroup]) {
+for (const backdrop of [el.modalImport, el.modalCreateGroup, profileModal, appModal]) {
   backdrop.addEventListener('click', e => {
     if (e.target === backdrop) closeModal(backdrop)
   })
@@ -766,15 +801,89 @@ el.formCreateGroup.addEventListener('submit', async e => {
   el.createGroupError.hidden = true
   el.btnSubmitGroup.disabled = true
   try {
-    const created = await store.createAndOpenGroup({ name, memberIds, mode, independentFirst })
+    const settings = {
+      name, memberIds, mode, independentFirst,
+      topic: byId('input-group-topic').value,
+      rounds: Number(byId('input-group-rounds').value),
+      smartPick: byId('input-group-smart-pick').checked,
+    }
+    const editId = groupEditId
+    if (editId) {
+      await api.updateGroup(editId, settings)
+      await store.reloadGroupDetail(editId)
+    } else {
+      await store.createAndOpenGroup(settings)
+    }
     closeModal(el.modalCreateGroup)
-    showToast(`已创建群聊：${created.name}`)
+    showToast(editId ? '群聊设置已保存' : `已创建群聊：${name}`)
     el.groupInput.focus()
   } catch (err) {
     el.createGroupError.hidden = false
     el.createGroupError.textContent = err.message || '创建群聊失败。'
   } finally {
     el.btnSubmitGroup.disabled = false
+  }
+})
+
+byId('btn-twin-profile').addEventListener('click', async () => {
+  const { kind, id } = store.state.activeView
+  if (kind !== 'twin') return
+  try {
+    const profile = await api.getTwinProfile(id)
+    if (store.state.activeView.kind !== 'twin' || store.state.activeView.id !== id) return
+    openProfile = { id, profile }
+    profileError.hidden = true
+    profileBde.value = profile.bde
+    for (const field of profileForm.querySelectorAll('[type=checkbox]')) {
+      field.checked = Boolean(profile.settings[field.name])
+    }
+    const cards = profile.cards.map(card => {
+      const item = document.createElement('li')
+      item.textContent = [card.eventDate, card.event || card.topic || card.id].filter(Boolean).join(' · ')
+      return item
+    })
+    byId('profile-memory-list').replaceChildren(...cards)
+    openModal(profileModal, profileBde)
+  } catch (error) {
+    showToast(error.message)
+  }
+})
+
+profileForm.addEventListener('submit', async event => {
+  event.preventDefault()
+  const opened = openProfile
+  if (!opened) return
+  const save = profileForm.querySelector('[type=submit]')
+  save.disabled = true
+  profileError.hidden = true
+  try {
+    const settings = Object.fromEntries(Array.from(profileForm.querySelectorAll('[type=checkbox]'),
+      field => [field.name, field.checked]))
+    await api.saveTwinProfile(opened.id, {
+      originalBde: opened.profile.bde, revision: opened.profile.revision, bde: profileBde.value, settings,
+    })
+    if (openProfile === opened) closeModal(profileModal)
+    showToast('人设与记忆设置已保存')
+  } catch (error) {
+    if (openProfile === opened) {
+      profileError.textContent = error.message
+      profileError.hidden = false
+    }
+  } finally {
+    save.disabled = false
+  }
+})
+
+byId('btn-clear-twin').addEventListener('click', async () => {
+  const { kind, id } = store.state.activeView
+  if (kind !== 'twin' || !window.confirm('清空这个孪生的对话记录？')) return
+  try {
+    await api.clearTwinChat(id)
+    store.dismissFailedDraft(id)
+    await store.reloadTwinDetail(id)
+    showToast('对话已清空')
+  } catch (error) {
+    showToast(error.message)
   }
 })
 
@@ -788,8 +897,7 @@ el.twinInput.addEventListener('input', e => {
     const session = store.ensureTwinSession(store.state.activeView.id)
     el.btnTwinSend.disabled = session.streaming
       || !e.target.value.trim()
-      || store.state.engine.status === 'unavailable'
-      || store.state.engine.status === 'unconfigured'
+      || store.state.engine.status !== 'ready'
   }
 })
 el.btnTwinSend.addEventListener('click', () => {
@@ -807,6 +915,40 @@ el.twinInput.addEventListener('keydown', e => {
   }
 })
 
+byId('btn-edit-group').addEventListener('click', () => {
+  const { kind, id } = store.state.activeView
+  if (kind !== 'group') return
+  const detail = store.ensureGroupSession(id).detail
+  if (detail) openCreateGroupModal(detail)
+})
+
+async function runGroupAction(id, action, successMessage) {
+  if (groupActions.has(id)) return
+  groupActions.add(id)
+  render(store.state)
+  try {
+    await action(id)
+    await store.reloadGroupDetail(id)
+    showToast(successMessage)
+  } catch (error) {
+    showToast(error.message)
+  } finally {
+    groupActions.delete(id)
+    render(store.state)
+  }
+}
+
+byId('btn-summarize-group').addEventListener('click', () => {
+  const { kind, id } = store.state.activeView
+  if (kind === 'group') runGroupAction(id, api.summarizeGroup, '已生成讨论纪要')
+})
+byId('btn-clear-group').addEventListener('click', () => {
+  const { kind, id } = store.state.activeView
+  if (kind === 'group' && window.confirm('清空这个群的讨论记录？')) {
+    runGroupAction(id, api.clearGroup, '群聊已清空')
+  }
+})
+
 el.btnToggleMembers.addEventListener('click', () => store.toggleMembersDrawer())
 el.btnRefreshGroup.addEventListener('click', () => {
   if (store.state.activeView.kind === 'group') store.reloadGroupDetail(store.state.activeView.id)
@@ -821,8 +963,8 @@ el.groupInput.addEventListener('input', e => {
       || session.sending
       || !e.target.value.trim()
       || (detail?.memberIds?.length ?? 0) === 0
-      || store.state.engine.status === 'unavailable'
-      || store.state.engine.status === 'unconfigured'
+      || groupActions.has(store.state.activeView.id)
+      || store.state.engine.status !== 'ready'
   }
 })
 el.btnGroupSend.addEventListener('click', () => {
@@ -844,12 +986,147 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return
   if (!el.modalImport.hidden) { closeModal(el.modalImport); return }
   if (!el.modalCreateGroup.hidden) { closeModal(el.modalCreateGroup); return }
+  if (!profileModal.hidden) { closeModal(profileModal); return }
+  if (!appModal.hidden) { closeModal(appModal); return }
   if (store.state.activeView.kind === 'twin') {
     const session = store.ensureTwinSession(store.state.activeView.id)
     if (session.streaming) store.cancelTwinMessage(store.state.activeView.id)
   } else if (store.state.activeView.kind === 'group') {
     const session = store.ensureGroupSession(store.state.activeView.id)
     if (session.detail?.state === 'running') store.cancelGroupMessage(store.state.activeView.id)
+  }
+})
+
+const appPages = {
+  plugins: '插件', search: '全局搜索', settings: '设置', exit: '退出应用',
+}
+
+function openAppPage(page) {
+  clearTimeout(searchTimer)
+  searchController?.abort()
+  for (const key of Object.keys(appPages)) byId(`application-${key}`).hidden = key !== page
+  byId('application-title').textContent = appPages[page]
+  openModal(appModal, page === 'search' ? appSearchInput : byId('application-close'))
+}
+
+byId('app-plugins').addEventListener('click', async () => {
+  openAppPage('plugins')
+  const inventory = byId('plugin-inventory')
+  inventory.textContent = '正在读取插件…'
+  const categories = {
+    bundles: '扩展包', retrievers: '记忆检索', composers: '人设与上下文', evaluators: '评测',
+    optimizers: '校准', translators: '翻译',
+  }
+  try {
+    const plugins = await api.getPlugins()
+    const sections = []
+    for (const [key, label] of Object.entries(categories)) {
+      if (!plugins[key]?.length) continue
+      const section = document.createElement('section')
+      const title = document.createElement('h3')
+      title.textContent = label
+      const list = document.createElement('ul')
+      for (const plugin of plugins[key]) {
+        const item = document.createElement('li')
+        item.textContent = [plugin.name, plugin.version, plugin.description].filter(Boolean).join(' · ')
+        list.append(item)
+      }
+      section.append(title, list)
+      sections.push(section)
+    }
+    if (sections.length) inventory.replaceChildren(...sections)
+    else inventory.textContent = '当前没有已注册的插件。'
+  } catch (error) {
+    inventory.textContent = error.message
+  }
+})
+
+function queueSearch() {
+  clearTimeout(searchTimer)
+  searchController?.abort()
+  searchResults = []
+  const query = appSearchInput.value.trim()
+  appSearchResults.textContent = query ? '搜索中…' : ''
+  if (!query) return
+  const controller = new AbortController()
+  searchController = controller
+  searchTimer = setTimeout(async () => {
+    try {
+      const { results } = await api.search(query, controller.signal)
+      if (controller.signal.aborted || appModal.hidden) return
+      searchResults = results
+      if (!results.length) {
+        appSearchResults.textContent = '没有匹配结果'
+        return
+      }
+      appSearchResults.innerHTML = results.map((item, index) => `
+        <button class="dpm_searchResult" type="button" data-search-index="${index}">
+          <strong>${escapeHtml(item.name || item.id)}</strong>
+          <span>${escapeHtml(item.excerpt)}</span>
+        </button>
+      `).join('')
+    } catch (error) {
+      if (!controller.signal.aborted) appSearchResults.textContent = error.message
+    }
+  }, 180)
+}
+
+function openAppSearch() {
+  openAppPage('search')
+  queueSearch()
+}
+
+byId('app-search').addEventListener('click', openAppSearch)
+appSearchInput.addEventListener('input', queueSearch)
+document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k'
+      && el.modalImport.hidden && el.modalCreateGroup.hidden && profileModal.hidden) {
+    event.preventDefault()
+    if (appModal.hidden || byId('application-search').hidden) openAppSearch()
+    else appSearchInput.focus()
+  }
+})
+appSearchResults.addEventListener('click', async event => {
+  const result = event.target.closest('[data-search-index]')
+  const item = result && searchResults[Number(result.dataset.searchIndex)]
+  if (!item) return
+  closeModal(appModal)
+  if (item.kind === 'twin') await store.openTwin(item.id, { forceReload: true })
+  else if (item.kind === 'group') await store.openGroup(item.id, { forceReload: true })
+  if (item.messageId && store.state.activeView.id === item.id) {
+    const chat = item.kind === 'twin' ? el.twinMessages : el.groupMessages
+    chat.querySelector(`[data-msg-id="${CSS.escape(item.messageId)}"]`)
+      ?.scrollIntoView({ block: 'center' })
+  }
+})
+
+byId('app-settings').addEventListener('click', () => openAppPage('settings'))
+byId('application-refresh').addEventListener('click', () => store.refreshEngineAndWorkspace())
+byId('app-exit').addEventListener('click', () => {
+  byId('application-exit-error').hidden = true
+  openAppPage('exit')
+})
+byId('application-exit-confirm').addEventListener('click', async event => {
+  const button = event.currentTarget
+  const error = byId('application-exit-error')
+  error.hidden = true
+  button.disabled = true
+  try {
+    const response = await fetch('/api/application/exit', {
+      method: 'POST', headers: { 'X-CI-Action': 'exit' },
+    })
+    if (response.status !== 204) throw new Error('此运行方式请在启动终端停止应用。')
+    closeModal(appModal)
+    store.dispose()
+    byId('app').hidden = true
+    const stopped = byId('application-stopped')
+    stopped.hidden = false
+    stopped.focus()
+  } catch (ex) {
+    error.textContent = ex.message
+    error.hidden = false
+  } finally {
+    button.disabled = false
   }
 })
 

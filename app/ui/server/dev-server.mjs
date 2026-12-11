@@ -72,7 +72,7 @@ function proxyRequest(req, res, targetBase) {
   req.pipe(upstreamReq)
 }
 
-export function createUiServer({ staticDir, mock = false, proxy = '' } = {}) {
+export function createUiServer({ staticDir, mock = false, proxy = '', onExit = null } = {}) {
   const resolvedStaticDir = staticDir || appRoot
   const mockHandler = mock ? createMockApiHandler() : null
 
@@ -80,6 +80,18 @@ export function createUiServer({ staticDir, mock = false, proxy = '' } = {}) {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1')
     const pathname = reqUrl.pathname
 
+    if (pathname === '/api/application/exit' && onExit && req.method === 'POST') {
+      const expectedOrigin = `http://127.0.0.1:${req.socket.localPort}`
+      if (req.headers.origin !== expectedOrigin || req.headers['x-ci-action'] !== 'exit') {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' })
+        res.end(JSON.stringify({ message: '只允许从当前本地工作区退出' }))
+        return
+      }
+      res.once('finish', onExit)
+      res.writeHead(204, { Connection: 'close' })
+      res.end()
+      return
+    }
     if (pathname.startsWith('/api/')) {
       if (proxy) {
         return proxyRequest(req, res, proxy)

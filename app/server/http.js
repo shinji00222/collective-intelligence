@@ -123,6 +123,15 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
         return
       }
 
+      if (method === 'GET' && pathname === '/api/plugins') {
+        sendJson(res, 200, service.getPlugins(), origin)
+        return
+      }
+      if (method === 'GET' && pathname === '/api/search') {
+        sendJson(res, 200, service.search(new URL(req.url, 'http://127.0.0.1').searchParams.get('q')), origin)
+        return
+      }
+
       // ---- Engine routes ----
       if (method === 'GET' && pathname === '/api/engine/status') {
         sendJson(res, 200, service.getEngineStatus(), origin)
@@ -214,6 +223,21 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
         return
       }
 
+      if ((params = matchPath(pathname, /^\/api\/twins\/([^/]+)\/profile$/))) {
+        if (method === 'GET') {
+          sendJson(res, 200, service.getTwinProfile(params[0]), origin)
+          return
+        }
+        if (method === 'POST') {
+          sendJson(res, 200, service.saveTwinProfile(params[0], await readJsonBody(req, maxBodyBytes)), origin)
+          return
+        }
+      }
+      if (method === 'POST' && (params = matchPath(pathname, /^\/api\/twins\/([^/]+)\/chat\/clear$/))) {
+        sendJson(res, 200, service.clearTwinChat(params[0]), origin)
+        return
+      }
+
       // ---- Group routes ----
       if (method === 'GET' && pathname === '/api/groups') {
         sendJson(res, 200, service.listGroups(), origin)
@@ -236,6 +260,17 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
       if (method === 'POST' && (params = matchPath(pathname, /^\/api\/groups\/([^/]+)\/cancel$/))) {
         const body = await readJsonBody(req, maxBodyBytes)
         sendJson(res, 200, service.cancelGroupRun(params[0], body), origin)
+        return
+      }
+
+      if (method === 'POST' && (params = matchPath(pathname, /^\/api\/groups\/([^/]+)$/))) {
+        sendJson(res, 200, service.updateGroup(params[0], await readJsonBody(req, maxBodyBytes)), origin)
+        return
+      }
+      if (method === 'POST' && (params = matchPath(pathname, /^\/api\/groups\/([^/]+)\/(summarize|clear)$/))) {
+        const [id, action] = params
+        const result = action === 'summarize' ? await service.summarizeGroup(id) : service.clearGroup(id)
+        sendJson(res, 200, result, origin)
         return
       }
 
