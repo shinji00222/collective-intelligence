@@ -44,12 +44,14 @@ run(process.execPath, [join(root, 'app', 'ui', 'scripts', 'build.mjs')])
 mkdirSync(output, { recursive: true })
 run(compiler, ['/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/utf8output',
   '/out:' + executable, '/win32icon:' + icon, '/resource:' + icon + ',CollectiveIntelligence.BrandIcon',
+  '/win32manifest:' + join(root, 'app', 'desktop', 'app.manifest'),
   '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll',
   '/reference:System.Net.Http.dll', '/reference:System.Web.Extensions.dll',
   ...files.map(name => '/reference:' + join(binaries, name)),
   join(root, 'app', 'desktop', 'Program.cs'),
   join(root, 'app', 'desktop', 'StartupView.cs'),
 ])
+copyFileSync(join(root, 'app', 'desktop', 'app.config'), executable + '.config')
 for (const name of files) copyFileSync(join(binaries, name), join(output, name))
 copyFileSync(join(sdk, 'runtimes', 'win-x64', 'native', 'WebView2Loader.dll'), join(output, 'WebView2Loader.dll'))
 copyFileSync(join(sdk, 'LICENSE.txt'), join(output, 'WebView2-LICENSE.txt'))

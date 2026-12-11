@@ -4,12 +4,15 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Net.Http;
+using System.Runtime.Versioning;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+
+[assembly: TargetFramework(".NETFramework,Version=v4.7.2")]
 
 namespace CollectiveIntelligence
 {
@@ -97,6 +100,7 @@ namespace CollectiveIntelligence
             client.Timeout = TimeSpan.FromMilliseconds(1500);
             Text = title;
             StartPosition = FormStartPosition.CenterScreen;
+            AutoScaleDimensions = new SizeF(96f, 96f);
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(1260, 800);
             MinimumSize = new Size(520, 420);
