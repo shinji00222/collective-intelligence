@@ -1,47 +1,47 @@
 <div align="center">
-
-<img src="docs/assets/banner.svg" alt="群体智能 — Collective Intelligence" width="100%" />
-
-<br />
-<br />
-
-[![npm](https://img.shields.io/npm/v/dsh-persona-twin?style=flat-square&color=0021CC)](https://www.npmjs.com/package/dsh-persona-twin)
-[![License: MIT](https://img.shields.io/badge/license-MIT-0F8A38?style=flat-square)](LICENSE)
-[![DeepSeek Harness](https://img.shields.io/badge/built_for-DeepSeek_Harness-120F08?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
-[![Website](https://img.shields.io/badge/website-online-0021CC?style=flat-square)](https://shinji00222.github.io/collective-intelligence/)
-[![Awesome DSH](https://img.shields.io/badge/listed_in-awesome--dsh--plugin-0F8A38?style=flat-square)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
-
-**中文** | [English](README.en.md)
-
-**开源数字孪生工作台，提供 Windows 独立版和 DeepSeek Harness 插件。支持单人对话、情景记忆溯源和先独立表态的多人格群聊。**
-
-[项目官网](https://shinji00222.github.io/collective-intelligence/) · [Windows 独立版](#windows-desktop) · [核心能力](#features) · [方案对比](#compare) · [实机界面](#screenshots) · [快速上手](#install) · [常见问题](#faq) · [数据与隐私](#privacy) · [开发](#dev)
-
-<br />
-
-<img src="docs/screenshots/twin-chat-bdes.png" width="840" alt="个人数字孪生工作台实机界面：两步推演、按需回忆与逐字原话溯源" />
-
+<img src="docs/assets/collective.png" alt="群体智能 · 同一个问题，不同的人会怎么选？" width="100%" />
 </div>
 
 <br />
 
+<p align="center"><b>中文</b> · <a href="README.en.md">English</a>　｜　<a href="https://shinji00222.github.io/collective-intelligence/">官网</a>　·　<a href="#screenshots">实机截图</a>　·　<a href="#privacy">隐私</a>　·　<a href="LICENSE">MIT</a></p>
+
+**群体智能** 是一个开源数字孪生工作台。把一个人的经历、原话和判断习惯整理成角色，单独和它聊，或让几个角色先各自回答，再一起讨论。
+
+[看一段群聊演示（25 秒）](site/launch.mp4) · 角色和对话均为虚构。
+
+## 使用方式
+
+| 你想做什么 | 从这里开始 |
+| --- | --- |
+| 独立使用，自己配置模型 API | [Windows 桌面版](#windows-desktop) |
+| 在已有的 DeepSeek Harness 里使用角色和跨会话记忆 | [安装 DSH 插件](#install) |
+| 查看引用的记忆，比较不同配置的回答 | [能力说明](#features) · [数字孪生规范](docs/single-twin-spec.md) |
+
 <a id="windows-desktop"></a>
+
 ## Windows 独立版
 
-支持 Windows 10/11 x64。使用独立桌面窗口，直接连接模型 API。可以先新建角色、使用虚构示例或导入角色目录。对话前自行配置模型 API，在设置里点「测试连接」会发送一条可能计费的简短请求。[DSH 插件安装说明](#install)
+需要 Windows 10 / 11 x64、WebView2 和 Node.js 22.13 或更新版本。从源码构建便携版：
 
-克隆本仓库后，使用 Node.js 22.13 或更新版本运行 `npm run build:desktop`。构建完成后打开 `dist/windows-desktop/CollectiveIntelligence.exe`，运行需要 WebView2，移动时保留整个目录。安装包构建另需 NSIS 3，运行 `npm run build:installer`。当前构建未做代码签名，Windows 可能提示发布者未知。
+```powershell
+git clone https://github.com/shinji00222/collective-intelligence.git
+cd collective-intelligence
+npm run build:desktop
+.\dist\windows-desktop\CollectiveIntelligence.exe
+```
 
-[DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 的原生会话彼此独立，关掉就忘。装上 **群体智能** 后，你可以在本地目录里同时做三件事（全部纯本地 Markdown / JSON，无需 Git）：
+1. 点「使用示例人设」创建虚构角色，也可以新建角色或选择本地角色文件夹。
+2. 在「设置 → 模型提供商」填入自己的 API 配置。手动测试连接会发出一条可能计费的请求。
+3. 创建群聊，勾选先独立表态，用「新功能要不要在周五上线？」试试，看看各个角色先考虑什么。
 
-- **个人数字孪生工作台**：用常驻 BDES 四层核心认知稳住思维和口吻，配合按需混合 RAG 逐字溯源、母语自动翻译、可选 PubMed 医学文献检索与 holdout 门禁离线校准（配套语料清洗工具见 [bde-persona-forge](https://github.com/shinji00222/bde-persona-forge)）。
-- **孪生群聊（先盲测再讨论）**：批量挂载多个孪生目录，支持 `@点名`、主持模型自动挑人，以及「先独立盲测表态 → 再多轮自由讨论」，避免群聊跟风趋同。
-- **跨会话人格记忆 & 完整 Bot 模式**：原生 DSH 会话即可选人格沉淀本地 Markdown 笔记；打合并包可额外获得侧栏频道、私聊工作过程时间轴、微信直觉多人格群聊与一键「全体」工作区授权。
+移动便携版时保留整个目录。构建安装包另需 NSIS 3，运行 `npm run build:installer`。目前没有代码签名，Windows 可能提示发布者未知。
+
+角色文件保存在本机。对话请求可能包含人设和召回的记忆，会发给所选模型服务商。详见[隐私说明](#privacy)。
 
 <a id="features"></a>
 
-<br />
-<img src="docs/assets/section-01.svg" alt="01 核心能力 · 个人数字孪生、盲测群聊与本地记忆" width="100%" />
+## 核心能力
 
 ### 个人数字孪生与孪生群聊（纯插件自带）
 
@@ -86,8 +86,7 @@
 
 <a id="screenshots"></a>
 
-<br />
-<img src="docs/assets/section-02.svg" alt="02 实机界面 · 数字孪生工作台与 Bot 协同（9 个场景）" width="100%" />
+## 实机截图
 
 ### 个人数字孪生工作台（4 个场景）
 
@@ -118,8 +117,7 @@
 
 <a id="install"></a>
 
-<br />
-<img src="docs/assets/section-03.svg" alt="03 快速上手 · 3 分钟装进 DeepSeek Harness" width="100%" />
+## 安装 DeepSeek Harness 插件
 
 **环境要求**：DSH `0.2.x`（桌面版或 Web 宿主）、Node.js `>= 22.13`（需支持 `node:sqlite`）。已在 DSH `0.2.2-rc.3` 验证。
 
@@ -160,8 +158,7 @@ npm run pack:tobs   # 可用 TOBS_DIST=<目录> 指定桌面产物位置
 
 <a id="faq"></a>
 
-<br />
-<img src="docs/assets/section-04.svg" alt="04 常见问题、数据隐私与本地开发" width="100%" />
+## 常见问题与隐私
 
 ### 常见问题
 
@@ -178,8 +175,8 @@ npm run pack:tobs   # 可用 TOBS_DIST=<目录> 指定桌面产物位置
 
 ### 数据与隐私
 
-- **100% 本地存储**：所有记忆与孪生目录存于 `$DSH_HOME/persona-continuity/`，随时可用任意编辑器查看、备份或删除。
-- **不额外联网**：默认仅与当前会话配置的模型通信（仅当你手动按角色开启联网/PubMed 医学检索时才发起对应查询）。
+- **存储位置**：独立版默认使用用户目录下的 `.collective-intelligence`，插件使用 `$DSH_HOME/persona-continuity/`。导入的角色仍在原目录，修改会写回。
+- **联网范围**：除模型请求外，启用向量检索会把记忆文本和查询发给向量接口。开启网页或 PubMed 检索会发送相应查询。
 - **自动脱敏**：提炼入库前自动过滤常见凭据格式（`sk-…`、`ghp_…`、`Bearer …` 等）。
 - **默认隔离**：未绑定的普通会话、子会话和无痕会话不写入、不注入任何记忆。
 
@@ -193,12 +190,6 @@ npm test        # 单元测试
 ```
 
 验收时请用隔离的 `DSH_HOME` 启动独立 profile。更多技术规范见 [数字孪生规范](docs/single-twin-spec.md) · [技术调研](docs/research.md) · [项目规划](docs/project-plan.md) · [开发记录](docs/development-log.md)。
-
-<br />
-
-<a href="https://github.com/shinji00222/collective-intelligence">
-  <img src="docs/assets/star-cta.svg" alt="觉得顺手？给 Collective Intelligence 点一颗 Star" width="100%" />
-</a>
 
 ## 许可
 

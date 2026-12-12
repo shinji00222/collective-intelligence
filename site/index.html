@@ -20,6 +20,7 @@
   <meta name="twitter:description" content="BDES decision cores, local Markdown memory, verbatim evidence traceability, holdout calibration, and blind-first multi-twin groups." />
   <meta name="twitter:image" content="https://shinji00222.github.io/collective-intelligence/og-card.png" />
   <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./edition.css" />
 </head>
 <body>
   <header class="site-header">
@@ -31,13 +32,13 @@
           <circle cx="45" cy="23" r="7" fill="#0021CC" fill-opacity="0.62"/>
           <circle cx="33" cy="44" r="8.5" fill="#0021CC" fill-opacity="0.88"/>
         </svg>
-        <span data-i18n="brand">群体智能</span>
+        <span>Collective Intelligence</span>
       </a>
       <nav class="site-nav" aria-label="主导航">
         <a href="#scenarios" data-i18n="nav.scenarios">场景</a>
-        <a href="#architecture" data-i18n="nav.architecture">机制</a>
+        <a href="#architecture" data-i18n="nav.architecture">工作原理</a>
         <a href="#showcase" data-i18n="nav.showcase">实机界面</a>
-        <a href="#install" data-i18n="nav.install">使用</a>
+        <a href="#windows-desktop" data-i18n="nav.install">安装</a>
         <a href="#faq" data-i18n="nav.faq">常见问题</a>
       </nav>
       <div class="header-actions">
@@ -45,29 +46,42 @@
           <button class="lang-btn is-active" type="button" data-lang="zh" aria-pressed="true">中</button>
           <button class="lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
         </div>
-        <a class="btn btn-ghost" href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener">GitHub</a>
-        <a class="btn btn-primary" href="#windows-desktop" data-i18n="cta.installNow">Windows 独立版</a>
+        <a class="btn btn-ghost" href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener">GitHub ↗</a>
       </div>
     </div>
   </header>
 
   <main id="top">
-    <!-- Hero: Clean Editorial Header + Real Product Demo -->
+    <!-- Desktop demo -->
     <section class="hero">
       <div class="container">
-        <div class="hero-header" data-reveal>
-          <h1 data-i18n="hero.title">让 AI 按真实逻辑思考、记忆与协作</h1>
-          <p class="hero-lead" data-i18n="hero.lead">
-            开源数字孪生工作台，提供 Windows 独立版和 DeepSeek Harness 插件。把决策准则、历史原话与工作记忆存成 Markdown，用于单人对话和先独立表态的多人格群聊。
-          </p>
-          <div class="hero-actions">
-            <a class="btn btn-primary btn-lg" href="#windows-desktop" data-i18n="hero.primary">Windows 独立版</a>
-            <a class="btn btn-outline btn-lg" href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener" data-i18n="hero.secondary">查看源码</a>
-            <p class="hero-note" data-i18n="hero.note">MIT 开源，全本地存储，无需 Git</p>
+        <div class="spread">
+          <div class="intro">
+            <h1 data-en="Collective Intelligence">群体智能</h1>
+            <p data-en="An open-source workspace for digital twins. Talk to one persona or ask a group to weigh in independently before they discuss.">开源的数字孪生工作台。你可以和一个角色单独聊，也可以把几个角色拉进群，先各自表态，再一起讨论。</p>
+            <div class="intro-actions">
+              <a class="btn btn-primary btn-lg" href="#windows-desktop"><span data-en="Get started">开始使用</span> ↓</a>
+              <a href="#demo" id="play-film"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v12l11-6z" fill="currentColor"/></svg><span data-en="Watch demo">看演示</span><time>0:25</time></a>
+            </div>
           </div>
+          <img class="voices" alt="" src="./voices.png" width="1280" height="980">
         </div>
+        <section id="demo" class="demo" aria-label="演示 Demo">
+          <button type="button" id="cover" aria-label="播放群聊演示 Play group demo" hidden><img width="1440" height="810" src="./launch.png" alt="产品发布讨论"><span aria-hidden="true">▶</span></button>
+          <video id="film" poster="./launch.png" src="./launch.mp4" preload="none" controls playsinline muted aria-label="群聊演示 Group chat demo"></video>
+          <details>
+            <summary data-en="Should we ship on Friday? · Read the fictional conversation">周五要不要上线？ · 查看虚构对话全文</summary>
+          <div class="opinions">
+            <article><div><strong data-en="Zhou">小舟</strong><small data-en="Research">用户研究</small></div><p data-en="Let five longtime users try it first. I want to see where they get stuck.">先让五位老用户试一试。我想知道他们会在哪一步停下来。</p></article>
+            <article><div><strong data-en="Lin">林川</strong><small data-en="Engineering">工程开发</small></div><p data-en="Wait until Monday. We haven’t rehearsed a rollback, and only one person is on call this weekend.">我会等到周一。回滚还没演练过，周末又只有一个人值班。</p></article>
+            <article><div><strong data-en="He">阿禾</strong><small data-en="Operations">产品运营</small></div><p data-en="Open the waitlist on Friday. Keep the campaign on schedule, then invite people in batches.">周五先开放预约吧。活动照常发，等确认稳定了再分批邀请。</p></article>
+            <article><div><strong data-en="Lin">林川</strong><small data-en="Round two">第二轮讨论</small></div><p data-en="Let’s take reservations on Friday. I’ll rehearse the rollback, then invite five people on Monday.">那就周五只开预约。我来做回滚演练，周一再给五位用户开通。</p></article>
+          </div>
+          </details>
+        </section>
+        <div class="workspace-title"><h2 data-en="Plugin workspace">插件工作台</h2><a class="btn btn-outline" href="#showcase" data-i18n="nav.showcase">实机界面</a></div>
 
-        <div class="hero-stage" data-reveal data-reveal-delay="1">
+        <div class="hero-stage">
           <div class="stage-bar">
             <div class="segmented" role="tablist" aria-label="实机界面切换">
               <button class="seg-btn is-active" type="button" role="tab" aria-selected="true" data-hero-demo="chat" data-i18n="hero.demoChat">单人对话与溯源</button>
@@ -90,12 +104,12 @@
       </div>
     </section>
 
-    <!-- Cobalt Band: Interactive Scenarios (Listen Twins Signature) -->
+    <!-- Sample conversations -->
     <section class="section-cobalt" id="scenarios">
       <div class="container">
-        <div class="cobalt-head" data-reveal>
-          <h2 data-i18n="scen.heading">同一套本地引擎，覆盖四类真实工作流</h2>
-          <p data-i18n="scen.sub">点击下方场景，查看提问、回答与底层依据。</p>
+        <div class="cobalt-head">
+          <h2 data-i18n="scen.heading">试读几段对话</h2>
+          <p data-i18n="scen.sub">切换场景，看看角色的哪段经历影响了回答。</p>
         </div>
 
         <div class="scenario-tabs" role="tablist" aria-label="核心应用场景">
@@ -105,7 +119,7 @@
           <button class="scenario-tab" type="button" role="tab" aria-selected="false" data-scenario="medical" data-i18n="scen.t4">医学文献循证</button>
         </div>
 
-        <div class="scenario-sheet" data-reveal data-reveal-delay="1">
+        <div class="scenario-sheet">
           <p class="scenario-prompt" id="scen-query">
             “如果把核心存储从本地文件迁移到托管云数据库，按你一贯的架构红线会怎么拍板？”
           </p>
@@ -123,14 +137,14 @@
     <!-- Core Architecture: 3 Clean Editorial Rows with Real Artifacts -->
     <section class="section" id="architecture">
       <div class="container">
-        <div class="section-head" data-reveal>
-          <h2 data-i18n="arch.heading">把黑盒拆开，每一层都可读可验</h2>
+        <div class="section-head">
+          <h2 data-i18n="arch.heading">回答里的记忆从哪里来？</h2>
           <p data-i18n="arch.sub">不靠玄学提示词硬凑“像本人”，而是把核心决策、情景原话、盲测校准和群体讨论拆成清晰的本地文件与可复现流程。</p>
         </div>
 
         <div class="feature-rows">
           <!-- Row 1: Local Markdown & BDES -->
-          <div class="feature-row" data-reveal>
+          <div class="feature-row">
             <div class="feature-copy">
               <h3 data-i18n="arch.r1.title">决策内核与记忆都写在本地 Markdown 里</h3>
               <p data-i18n="arch.r1.desc">
@@ -167,7 +181,7 @@
           </div>
 
           <!-- Row 2: Calibration & Holdout Gate (Real Screenshot) -->
-          <div class="feature-row is-flipped" data-reveal>
+          <div class="feature-row is-flipped">
             <div class="feature-copy">
               <h3 data-i18n="arch.r2.title">靠盲测门禁打磨，不靠手感改词</h3>
               <p data-i18n="arch.r2.desc">
@@ -193,7 +207,7 @@
           </div>
 
           <!-- Row 3: Blind-First Twin Groups & Bot Mode (Real Screenshot) -->
-          <div class="feature-row" data-reveal>
+          <div class="feature-row">
             <div class="feature-copy">
               <h3 data-i18n="arch.r3.title">从单人对话，延伸到多角色群聊协作</h3>
               <p data-i18n="arch.r3.desc">
@@ -224,9 +238,9 @@
     <!-- Verified Screenshots Gallery (All 9 Real Captures) -->
     <section class="section section-bordered" id="showcase">
       <div class="container">
-        <div class="gallery-top" data-reveal>
+        <div class="gallery-top">
           <div class="section-head">
-            <h2 data-i18n="showcase.heading">全部 9 个实机界面</h2>
+            <h2 data-i18n="showcase.heading">插件截图</h2>
             <p data-i18n="showcase.sub">采集自隔离运行的 DSH 0.2.2-rc.3，示例人物均为虚构。</p>
           </div>
           <div class="segmented" role="tablist" aria-label="截图分类">
@@ -235,7 +249,7 @@
           </div>
         </div>
 
-        <div class="gallery-shell" data-reveal data-reveal-delay="1">
+        <div class="gallery-shell">
           <div class="gallery-nav" role="tablist" aria-label="界面场景切换">
             <button class="tab-btn is-active" role="tab" aria-selected="true" data-group="twin" data-scene="twinBdes">
               <strong data-i18n="scene.twinBdes.tab">纯对话与 BDES 独立决策</strong>
@@ -300,12 +314,12 @@
     <!-- Cobalt Comparison Table -->
     <section class="section-cobalt" id="compare">
       <div class="container">
-        <div class="cobalt-head" data-reveal>
-          <h2 data-i18n="cmp.heading">相比普通 Prompt 与云端黑盒记忆</h2>
+        <div class="cobalt-head">
+          <h2 data-i18n="cmp.heading">记忆是怎么保存的？</h2>
           <p data-i18n="cmp.sub">把可控性、可验证性和数据归属留在本地。</p>
         </div>
 
-        <div class="compare-wrap" data-reveal data-reveal-delay="1">
+        <div class="compare-wrap">
           <table class="compare-table">
             <thead>
               <tr>
@@ -355,18 +369,18 @@
     <!-- Install -->
     <section class="section" id="windows-desktop">
       <div class="container">
-        <div class="section-head" data-reveal>
+        <div class="section-head">
           <h2 data-i18n="desktop.heading">Windows 独立版</h2>
-          <p data-i18n="desktop.body">在独立桌面窗口中导入角色、开启对话或群聊。在设置里填写模型 API 密钥即可直连。</p>
-          <a class="btn btn-outline" href="https://github.com/shinji00222/collective-intelligence#windows-desktop" data-i18n="desktop.source">查看源码构建步骤</a>
+          <p data-i18n="desktop.body">适用于 Windows 10 / 11 x64。可以先编辑虚构示例，再填入自己的模型 API。也可以导入角色目录，改动会写回原文件。</p>
+          <a class="btn btn-outline" href="https://github.com/shinji00222/collective-intelligence#windows-desktop" data-i18n="desktop.source">查看源码构建步骤</a> <a class="btn btn-outline" href="#install">DeepSeek Harness ↘</a>
         </div>
       </div>
     </section>
 
     <section class="section" id="install">
-      <div class="container-reading" data-reveal>
+      <div class="container-reading">
         <div class="section-head">
-          <h2 data-i18n="inst.heading">3 分钟装进 DeepSeek Harness</h2>
+          <h2 data-i18n="inst.heading">安装 DeepSeek Harness 插件</h2>
           <p data-i18n-html="inst.sub">需要 DeepSeek Harness 0.2.x（桌面版或 Web 宿主）与 Node.js ≥ 22.13（支持 <code>node:sqlite</code>）。</p>
         </div>
 
@@ -414,7 +428,7 @@ npm run pack:tobs   # 可用 TOBS_DIST=&lt;目录&gt; 指定桌面产物位置</
 
     <!-- FAQ -->
     <section class="section section-bordered" id="faq">
-      <div class="container-reading" data-reveal>
+      <div class="container-reading">
         <div class="section-head">
           <h2 data-i18n="faq.heading">常见问题</h2>
         </div>
@@ -425,7 +439,7 @@ npm run pack:tobs   # 可用 TOBS_DIST=&lt;目录&gt; 指定桌面产物位置</
               <span data-i18n="faq.q1">记忆和数字孪生数据存在哪里？会上传吗？</span>
               <svg class="faq-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
             </summary>
-            <p data-i18n-html="faq.a1">不会上传。所有记忆与孪生配置均以纯文本 Markdown / JSON 存放在本地 <code>$DSH_HOME/persona-continuity/</code>（无需 Git）。推理时只把必要上下文发给你当前配置的模型，插件本身没有外部上报。</p>
+            <p data-i18n-html="faq.a1">角色文件保存在本机。模型服务商会收到提问、人设和相关记忆。启用向量检索后，向量接口也会收到记忆文本和查询。网页或 PubMed 检索会发送相应查询。</p>
           </details>
           <details>
             <summary>
@@ -482,9 +496,9 @@ npm run pack:tobs   # 可用 TOBS_DIST=&lt;目录&gt; 指定桌面产物位置</
           <h4 data-i18n="footer.c1">导航</h4>
           <ul>
             <li><a href="#scenarios" data-i18n="nav.scenarios">场景</a></li>
-            <li><a href="#architecture" data-i18n="nav.architecture">机制</a></li>
+            <li><a href="#architecture" data-i18n="nav.architecture">工作原理</a></li>
             <li><a href="#showcase" data-i18n="nav.showcase">实机界面</a></li>
-            <li><a href="#install" data-i18n="nav.install">使用</a></li>
+            <li><a href="#windows-desktop" data-i18n="nav.install">安装</a></li>
           </ul>
         </div>
 

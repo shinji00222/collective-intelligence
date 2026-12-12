@@ -1,40 +1,43 @@
 <div align="center">
-
-<img src="docs/assets/banner.svg" alt="Collective Intelligence" width="100%" />
-
-<br />
-<br />
-
-[![npm](https://img.shields.io/npm/v/dsh-persona-twin?style=flat-square&color=0021CC)](https://www.npmjs.com/package/dsh-persona-twin)
-[![License: MIT](https://img.shields.io/badge/license-MIT-0F8A38?style=flat-square)](LICENSE)
-[![DeepSeek Harness](https://img.shields.io/badge/built_for-DeepSeek_Harness-120F08?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
-[![Website](https://img.shields.io/badge/website-online-0021CC?style=flat-square)](https://shinji00222.github.io/collective-intelligence/?lang=en)
-[![Awesome DSH](https://img.shields.io/badge/listed_in-awesome--dsh--plugin-0F8A38?style=flat-square)](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
-
-[中文](README.md) | **English**
-
-**An open-source digital twin workspace available as a standalone Windows app and a DeepSeek Harness plugin.**
-
-[Website](https://shinji00222.github.io/collective-intelligence/?lang=en) · [Windows App](#windows-desktop) · [Features](#features) · [Comparison](#compare) · [Screenshots](#screenshots) · [Quick Start](#install) · [FAQ](#faq) · [Privacy](#privacy) · [Development](#dev)
-
-<br />
-
-<img src="docs/screenshots/twin-chat-bdes.png" width="840" alt="Digital Twin Studio live interface: two-stage reasoning, on-demand recall, and verbatim quote trace" />
-
+<img src="docs/assets/collective-en.png" alt="Collective Intelligence · One question, different decisions" width="100%" />
 </div>
 
 <br />
 
+<p align="center"><a href="README.md">中文</a> · <b>English</b>　｜　<a href="https://shinji00222.github.io/collective-intelligence/?lang=en">Website</a> · <a href="#screenshots">Screenshots</a> · <a href="#privacy">Privacy</a> · <a href="LICENSE">MIT</a></p>
+
+**Collective Intelligence** is an open-source digital twin workspace. Build personas from experiences, quotes and decision rules. Chat one-on-one or compare independent answers before a group discussion.
+
+[Watch the 25-second demo](site/launch.mp4) · Fictional personas and dialogue.
+
+## Getting started
+
+| Goal | Start here |
+| --- | --- |
+| Use your own model API without a host app | [Windows desktop](#windows-desktop) |
+| Add personas and cross-session memory to DeepSeek Harness | [DSH plugin](#install) |
+| Trace recalled quotes or compare model configurations | [Features](#features) · [Twin specification](docs/single-twin-spec.md) |
+
 <a id="windows-desktop"></a>
-## Standalone Windows app
 
-On Windows 10 or 11 x64, clone this repository and run `npm run build:desktop` with Node.js 22.13 or later. Open `dist/windows-desktop/CollectiveIntelligence.exe`. The app uses WebView2 and connects directly to a model API configured in Settings. You can create a character or edit a fictional example before adding your own API credentials. Connection tests send a short request and may incur charges. Keep the output folder together when moving the app. To build a setup executable, use NSIS 3 and run `npm run build:installer`. Windows may report an unknown publisher because the build is unsigned.
+## Windows desktop
 
-Native sessions in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) reset when closed. **Collective Intelligence** gives you three local-first capabilities stored as plain Markdown / JSON (no Git required):
+Build the portable app on Windows 10 or 11 x64 with WebView2 and Node.js 22.13 or later.
 
-- **Personal Digital Twin Studio**: Resident 4-layer BDES decision cores, on-demand hybrid RAG with verbatim quote traceability, auto native-language translation, optional PubMed literature grounding, and holdout-gated offline calibration (companion WIP cleaner: [bde-persona-forge](https://github.com/shinji00222/bde-persona-forge)).
-- **Blind-First Twin Group Chat**: Batch-mount a folder of twins into multi-round debates with `@mentions`, moderator speaker selection, and an optional **independent blind stance** round to prevent group herding.
-- **Cross-Session Memory & Full Bot Mode**: Use per-persona local Markdown memory right inside native DSH chats, or build the full bundle for sidebar channels, collapsible DM timelines, multi-persona group chat, and one-click group workspace grants.
+```powershell
+git clone https://github.com/shinji00222/collective-intelligence.git
+cd collective-intelligence
+npm run build:desktop
+.\dist\windows-desktop\CollectiveIntelligence.exe
+```
+
+1. Try the fictional sample persona, create a new one or choose a local persona folder.
+2. Configure your own API in Settings. A manual connection test sends a short request that may incur charges.
+3. Create a group, enable independent answers and ask “Should we ship this Friday?” Compare what each persona considers first.
+
+Keep the portable folder together. To build the installer, install NSIS 3 and run `npm run build:installer`. The build is unsigned, so Windows may report an unknown publisher.
+
+Persona files stay on your machine. Requests to your selected model provider may include persona details and recalled memories. See [Privacy](#privacy).
 
 <a id="features"></a>
 
@@ -166,8 +169,8 @@ No. Only chats explicitly bound to a persona extract or recall memory.
 
 ## Privacy
 
-- **100% local files**: Stored under `$DSH_HOME/persona-continuity/`, readable and editable in any text editor.
-- **No background telemetry**: Talks only to your configured model (external PubMed/web search runs only when explicitly toggled per twin).
+- **Storage**: The app defaults to `~/.collective-intelligence`. The plugin uses `$DSH_HOME/persona-continuity/`. Imported folders are edited in place.
+- **Network**: Optional embedding APIs receive memory text and queries. Enabling web or PubMed search sends the corresponding queries.
 - **Automatic redaction**: Filters common credential patterns (`sk-…`, `ghp_…`, `Bearer …`) before saving.
 - **Isolated by default**: Unbound standard, sub-session, and incognito chats remain untouched.
 
@@ -181,12 +184,6 @@ npm test        # Unit tests (node:test)
 ```
 
 Verify interactively using an isolated `DSH_HOME` profile. See [docs/single-twin-spec.md](docs/single-twin-spec.md) for the digital twin storage schema and extension API.
-
-<br />
-
-<a href="https://github.com/shinji00222/collective-intelligence">
-  <img src="docs/assets/star-cta.svg" alt="Star Collective Intelligence on GitHub" width="100%" />
-</a>
 
 ## License
 

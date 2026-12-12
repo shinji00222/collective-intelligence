@@ -265,42 +265,6 @@ pre code {
   padding: 84px 0 104px;
 }
 
-.hero-header {
-  max-width: 780px;
-  margin-bottom: 44px;
-}
-
-.hero-header h1 {
-  margin: 0 0 20px;
-  font-size: clamp(38px, 5vw, 62px);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  font-weight: 500;
-  color: var(--cobalt);
-}
-
-.hero-lead {
-  margin: 0 0 28px;
-  max-width: 58ch;
-  font-size: 18.5px;
-  line-height: 1.6;
-  color: var(--ink-secondary);
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.hero-note {
-  margin: 0;
-  margin-left: 8px;
-  font-size: 13.5px;
-  color: var(--ink-muted);
-}
-
 .hero-stage {
   display: flex;
   flex-direction: column;
@@ -945,28 +909,6 @@ pre code {
   color: var(--ink-on-blue-muted);
 }
 
-/* Simulacra-style restrained scroll & load reveal (progressive enhancement) */
-html.has-reveal [data-reveal] {
-  opacity: 0;
-  transform: translateY(32px);
-  transition: opacity 0.6s var(--ease-out-expo), transform 0.6s var(--ease-out-expo);
-  will-change: opacity, transform;
-}
-
-html.has-reveal [data-reveal].is-revealed {
-  opacity: 1;
-  transform: none;
-  will-change: auto;
-}
-
-html.has-reveal [data-reveal][data-reveal-delay="1"] {
-  transition-delay: 0.1s;
-}
-
-html.has-reveal [data-reveal][data-reveal-delay="2"] {
-  transition-delay: 0.18s;
-}
-
 @keyframes dshFadeIn {
   from {
     opacity: 0;
@@ -987,10 +929,7 @@ html.has-reveal [data-reveal][data-reveal-delay="2"] {
   html {
     scroll-behavior: auto;
   }
-  html.has-reveal [data-reveal] {
-    opacity: 1 !important;
-    transform: none !important;
-  }
+
   *, *::before, *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;

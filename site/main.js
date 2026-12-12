@@ -4,30 +4,24 @@
       pageTitle: '群体智能 — 开源数字孪生工作台',
       brand: '群体智能',
       'nav.scenarios': '场景',
-      'nav.architecture': '机制',
+      'nav.architecture': '工作原理',
       'nav.showcase': '实机界面',
-      'nav.install': '使用',
+      'nav.install': '安装',
       'nav.faq': '常见问题',
-      'cta.installNow': 'Windows 独立版',
 
-      'hero.title': '让 AI 按真实逻辑思考、记忆与协作',
-      'hero.lead': '开源数字孪生工作台，提供 Windows 独立版和 DeepSeek Harness 插件。把决策准则、历史原话与工作记忆存成 Markdown，用于单人对话和先独立表态的多人格群聊。',
-      'hero.primary': 'Windows 独立版',
-      'hero.secondary': '查看源码',
-      'hero.note': 'MIT 开源，全本地存储，无需 Git',
       'hero.demoChat': '单人对话与溯源',
       'hero.demoEditor': '人设与记忆',
       'hero.demoCalib': '校准与 4 组消融',
       'hero.demoGroup': '多人格群聊',
 
-      'scen.heading': '同一套本地引擎，覆盖四类真实工作流',
-      'scen.sub': '点击下方场景，查看提问、回答与底层依据。',
+      'scen.heading': '试读几段对话',
+      'scen.sub': '切换场景，看看角色的哪段经历影响了回答。',
       'scen.t1': '单人决策孪生',
       'scen.t2': '孪生群聊盲测',
       'scen.t3': '跨会话本地记忆',
       'scen.t4': '医学文献循证',
 
-      'arch.heading': '把黑盒拆开，每一层都可读可验',
+      'arch.heading': '回答里的记忆从哪里来？',
       'arch.sub': '不靠玄学提示词硬凑“像本人”，而是把核心决策、情景原话、盲测校准和群体讨论拆成清晰的本地文件与可复现流程。',
       'arch.r1.title': '决策内核与记忆都写在本地 Markdown 里',
       'arch.r1.desc': '没有黑盒向量库，也不要求初始化 Git。数字孪生用 B（背景边界）、D（决策步骤）、E（四槽位硬红线）、S（口吻锚点）把“怎么想”和“怎么说”分开，关掉 RAG 也能独立拍板；普通对话里的长期笔记同样落盘为纯文本，随时打开修改或回滚快照。',
@@ -47,7 +41,7 @@
       'arch.r3.l2': '可选按角色开启 PubMed 医学文献摘要检索，全程锁定编号引文',
       'arch.r3.l3': '后端 TwinRegistry 与前端工作台标签页均可按需扩展',
 
-      'showcase.heading': '全部 9 个实机界面',
+      'showcase.heading': '插件截图',
       'showcase.sub': '采集自隔离运行的 DSH 0.2.2-rc.3，示例人物均为虚构。',
       'showcase.fTwin': '数字孪生工作台',
       'showcase.fBot': 'Bot 与本地记忆',
@@ -71,7 +65,7 @@
       'scene.drawer.tab': '群聊信息抽屉',
       'scene.drawer.short': '头像宫格、批量拉人、群设置与解散',
 
-      'cmp.heading': '相比普通 Prompt 与云端黑盒记忆',
+      'cmp.heading': '记忆是怎么保存的？',
       'cmp.sub': '把可控性、可验证性和数据归属留在本地。',
       'cmp.col0': '维度',
       'cmp.col1': '普通 System Prompt',
@@ -99,9 +93,9 @@
       'cmp.r5.c': '先独立盲测再讨论，支持全群工作区授权',
 
       'desktop.heading': 'Windows 独立版',
-      'desktop.body': '在独立桌面窗口中导入角色、开启对话或群聊。在设置里填写模型 API 密钥即可直连。',
+      'desktop.body': '适用于 Windows 10 / 11 x64。可以先编辑虚构示例，再填入自己的模型 API。也可以导入角色目录，改动会写回原文件。',
       'desktop.source': '查看源码构建步骤',
-      'inst.heading': '3 分钟装进 DeepSeek Harness',
+      'inst.heading': '安装 DeepSeek Harness 插件',
       'inst.sub': '需要 DeepSeek Harness 0.2.x（桌面版或 Web 宿主）与 Node.js ≥ 22.13（支持 <code>node:sqlite</code>）。',
       'inst.tab1': '纯插件包（推荐）',
       'inst.tab2': '完整 Bot 合并包',
@@ -120,7 +114,7 @@
 
       'faq.heading': '常见问题',
       'faq.q1': '记忆和数字孪生数据存在哪里？会上传吗？',
-      'faq.a1': '不会上传。所有记忆与孪生配置均以纯文本 Markdown / JSON 存放在本地 <code>$DSH_HOME/persona-continuity/</code>（无需 Git）。推理时只把必要上下文发给你当前配置的模型，插件本身没有外部上报。',
+      'faq.a1': '角色文件保存在本机。模型服务商会收到提问、人设和相关记忆。启用向量检索后，向量接口也会收到记忆文本和查询。网页或 PubMed 检索会发送相应查询。',
       'faq.q2': '纯插件包和完整 Bot 合并包怎么选？',
       'faq.a2': '纯插件包已经自带普通会话跨会话记忆和完整的数字孪生工作台与孪生群聊；如果你还需要微信直觉多 Bot 协作群、私聊工作过程时间轴和一键全群工作区文件授权，再打合并包即可。',
       'faq.q3': '数字孪生怎么避免瞎编经历或越改越差？',
@@ -152,26 +146,20 @@
       'nav.showcase': 'Interface',
       'nav.install': 'Get Started',
       'nav.faq': 'FAQ',
-      'cta.installNow': 'Windows App',
 
-      'hero.title': 'Persona twins that reason, remember, and collaborate locally',
-      'hero.lead': 'An open-source digital twin workspace with a standalone Windows app and a DeepSeek Harness plugin. Use decision rules, past quotes, and working notes stored in Markdown in one-on-one chats and group debates.',
-      'hero.primary': 'Windows App',
-      'hero.secondary': 'View Source',
-      'hero.note': 'MIT licensed, 100% local, no Git required',
       'hero.demoChat': 'Chat & Trace',
       'hero.demoEditor': 'BDES & Memory',
       'hero.demoCalib': '4-Group Ablation',
       'hero.demoGroup': 'Multi-Persona Group',
 
-      'scen.heading': 'One local engine across four real workflows',
+      'scen.heading': 'Sample conversations',
       'scen.sub': 'Select a workflow to inspect the prompt, response, and underlying evidence.',
       'scen.t1': 'Single Decision Twin',
       'scen.t2': 'Blind-First Group Chat',
       'scen.t3': 'Cross-Session Memory',
       'scen.t4': 'PubMed Grounding',
 
-      'arch.heading': 'Open every black box into readable local files',
+      'arch.heading': 'Where do the memories come from?',
       'arch.sub': 'Instead of guessing with vague roleplay prompts, separate decision rules, verbatim memories, blind calibration, and group debate into inspectable local artifacts.',
       'arch.r1.title': 'Decision cores and memories live in plain Markdown',
       'arch.r1.desc': 'No hosted vector cloud and no Git dependency. Digital twins split B (boundary), D (procedure), E (redlines), and S (voice) so they stay faithful even with RAG off; long-term chat notes are saved as plain files you can edit or revert anytime.',
@@ -264,7 +252,7 @@
 
       'faq.heading': 'FAQ',
       'faq.q1': 'Where are memories and twin files stored? Is anything uploaded?',
-      'faq.a1': 'Nothing is uploaded. All notes and twin directories live locally as plain Markdown/JSON under <code>$DSH_HOME/persona-continuity/</code> (no Git required). Only necessary prompt context goes to your configured chat model.',
+      'faq.a1': 'Persona files stay on your device. Your model provider receives questions, persona details and relevant memories. Optional embedding APIs receive memory text and queries. Web and PubMed search send corresponding queries.',
       'faq.q2': 'Standalone plugin vs. Full Bot bundle—which should I pick?',
       'faq.a2': 'The standalone plugin already includes native chat cross-session memory plus the full Digital Twin Workbench and Twin Group Chat. Build the full bundle if you also want Bot channels, DM timelines, and group-wide folder grants.',
       'faq.q3': 'How do digital twins avoid fabricating memories or regressing?',
@@ -700,6 +688,10 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
     const dict = i18n[lang];
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
     document.title = dict.pageTitle;
+    document.querySelectorAll('[data-en]').forEach(node => {
+      node.dataset.zh ??= node.textContent;
+      node.textContent = node.dataset[lang];
+    });
 
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const val = dict[el.dataset.i18n];
@@ -798,31 +790,18 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
   applyLang(initLang);
   applyFilter('twin');
 
-  // Simulacra-style restrained scroll reveal (progressive enhancement)
-  const revealNodes = document.querySelectorAll('[data-reveal]');
-  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (revealNodes.length && 'IntersectionObserver' in window && !reduceMotion) {
-    document.documentElement.classList.add('has-reveal');
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-revealed');
-          io.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.14, rootMargin: '0px 0px -36px 0px' });
-
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        revealNodes.forEach((node) => {
-          const rect = node.getBoundingClientRect();
-          if (rect.top < window.innerHeight * 0.92) {
-            node.classList.add('is-revealed');
-          } else {
-            io.observe(node);
-          }
-        });
-      });
-    });
+  const film = document.getElementById('film');
+  const cover = document.getElementById('cover');
+  film.hidden = true;
+  cover.hidden = false;
+  function playFilm(event) {
+    event.preventDefault();
+    cover.hidden = true;
+    film.hidden = false;
+    film.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant':'smooth'});
+    film.focus({preventScroll:true});
+    film.play().catch(() => { film.controls = true; });
   }
+  cover.addEventListener('click', playFilm);
+  document.getElementById('play-film').addEventListener('click', playFilm);
 })();

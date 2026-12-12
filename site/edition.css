@@ -1,0 +1,81 @@
+:root{
+  --bg:#f6f7fa;--bg-subtle:#e9edf3;--ink:#141a23;--ink-secondary:#38424d;
+  --ink-muted:#555f6f;--border:#d7dce3;--border-strong:#bfc6ce;
+  --cobalt:#2346ba;--cobalt-hover:#152e88;--ink-on-blue:#fff;
+  --radius-sm:5px;--radius-md:7px;--radius-lg:9px;
+}
+html{scroll-padding-top:76px}
+.site-header{background:#f6f7faf5}
+.header-inner{height:70px}
+.brand{font:650 19px "Segoe UI",sans-serif;color:var(--ink);gap:7px;letter-spacing:-.035em}
+.brand svg{transform:scale(1.26)}
+.site-nav{gap:31px}
+.header-actions{gap:16px}
+.lang-switch,.lang-btn.is-active{background:none;border:0}
+.lang-btn{padding:4px 6px}
+.lang-btn.is-active{text-decoration:underline;text-underline-offset:5px}
+.header-actions .btn-ghost{color:var(--ink);padding:0;font-size:15px;font-weight:600}
+.hero{padding:0 0 72px}
+.spread{display:grid;grid-template-columns:1fr 46%;align-items:center;padding:19px 0 4px}
+.voices{width:100%;height:auto;mix-blend-mode:multiply}
+.intro{padding-left:5%}
+.intro h1{font-size:clamp(56px,6.5vw,90px);line-height:1.15;letter-spacing:-.035em;margin:0 0 24px;font-weight:700}
+:lang(en) .intro h1{font:650 clamp(48px,5vw,72px)/1 "Segoe UI",sans-serif;letter-spacing:-.04em}
+.intro p{max-width:488px;font-size:18px;line-height:1.95;margin:0;text-wrap:pretty;color:var(--ink-secondary)}
+.intro-actions{display:flex;align-items:center;gap:28px;margin-top:30px}
+.intro-actions .btn{height:46px;gap:17px;padding:0 21px;background:var(--ink);border-radius:7px}
+.intro-actions .btn:hover{background:var(--cobalt)}
+#play-film{display:flex;gap:9px;align-items:center;font-weight:600;font-size:15px;min-height:44px}
+#play-film:hover{color:var(--cobalt)}
+#play-film time{font:14px var(--font-mono);color:var(--ink-muted)}
+.demo{margin-inline:max(calc((1160px - 100vw) / 2 + 10px),-5%)}
+#film{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+#film[hidden],#cover[hidden]{display:none}
+#cover{display:block;position:relative;background:none;padding:0;border:none;cursor:pointer;width:100%}
+#cover img{display:block;width:100%;height:auto}
+#cover span{position:absolute;top:48%;right:20%;display:grid;place-items:center;padding-left:3px;border-radius:50%;width:clamp(44px,5vw,68px);aspect-ratio:1;background:white;color:#111;font-size:20px;transition:scale .24s ease-out}
+#cover:hover span{scale:1.07}
+#windows-desktop a{margin-top:14px}
+@media(max-width:640px){.header-actions .btn-ghost{display:block;height:auto;font-size:13px}.header-actions{gap:6px}}
+@media(max-width:375px){.header-actions .btn-ghost{display:none}}
+.demo details{margin:14px 7%;font-size:15px;color:var(--ink-secondary)}
+.demo summary{cursor:pointer;padding:6px 0}
+.opinions{margin:20px 0}
+.opinions article{display:grid;grid-template-columns:165px 1fr;padding:15px 0;border-top:1px solid var(--border)}
+.opinions p{margin:0}
+.opinions small{margin-left:12px}
+.workspace-title{display:flex;justify-content:space-between;align-items:center;margin:76px 0 25px}
+.workspace-title h2,.section-head h2,.cobalt-head h2{font-size:clamp(26px,3vw,40px);letter-spacing:-.025em}
+.section-cobalt{background:#172638;padding:82px 0}
+.section{padding:82px 0}
+.scenario-sheet,.media-frame{box-shadow:none}
+#install{background:var(--bg-subtle)}
+.feature-copy,.feature-media,.file-viewer{min-width:0}
+.file-tabs{flex-wrap:wrap}
+.feature-media pre{overflow-wrap:anywhere}
+@media(max-width:1300px){.demo{margin-inline:-1.5%}}
+@media(max-width:1020px){
+  .site-nav{display:none}
+  .intro{padding:0}
+  .intro p{font-size:16px}
+  .spread{padding:32px 0 16px;gap:16px;grid-template-columns:1fr 42%}
+}
+@media(max-width:760px){
+  .spread{grid-template-columns:minmax(0,1fr);padding:40px 0 0;gap:6px}
+  .voices{width:100%;max-width:340px;margin:auto}
+  .intro h1{font-size:56px;margin-bottom:16px}
+  :lang(en) .intro h1{font-size:44px}
+  .intro-actions{margin-top:18px;gap:24px}
+  .intro-actions .btn{height:42px;padding:0 16px}
+  .header-inner{height:60px;gap:6px}
+  .brand{font-size:16px}
+  .header-actions{gap:8px}
+  .demo{margin-inline:max(-14px,-4%)}
+  .demo details{font-size:14px}
+  .opinions article{display:block}
+  .workspace-title{margin-top:52px}
+  .segmented{flex-wrap:wrap}
+  .stage-caption{font-size:12px}
+  .section,.section-cobalt{padding:56px 0}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
