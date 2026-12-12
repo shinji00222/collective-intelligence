@@ -58,21 +58,34 @@
         <div class="spread">
           <div class="intro">
             <h1 data-en="Collective Intelligence">群体智能</h1>
-            <p data-en="An open-source workspace for digital twins. Talk to one persona or ask a group to weigh in independently before they discuss.">开源的数字孪生工作台。你可以和一个角色单独聊，也可以把几个角色拉进群，先各自表态，再一起讨论。</p>
+            <p data-en="An open-source workspace for digital twins. Build a persona from someone’s experiences and decisions, trace a reply to the original quote, or bring several twins into a group.">开源数字孪生工作台。用一个人的经历和判断习惯创建角色，聊完能翻回当时的原话，也能让几个角色一起讨论。</p>
             <div class="intro-actions">
               <a class="btn btn-primary btn-lg" href="#windows-desktop"><span data-en="Get started">开始使用</span> ↓</a>
-              <a href="#demo" id="play-film"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v12l11-6z" fill="currentColor"/></svg><span data-en="Watch demo">看演示</span><time>0:25</time></a>
+              <a href="#demo" id="play-film"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v12l11-6z" fill="currentColor"/></svg><span data-en="Watch demo">看演示</span><time datetime="PT1M10S">1:10</time></a>
             </div>
           </div>
           <img class="voices" alt="" src="./voices.png" width="1280" height="980">
         </div>
         <section id="demo" class="demo" aria-label="演示 Demo">
-          <button type="button" id="cover" aria-label="播放群聊演示 Play group demo" hidden><img width="1440" height="810" src="./launch.png" alt="产品发布讨论"><span aria-hidden="true">▶</span></button>
-          <video id="film" poster="./launch.png" src="./launch.mp4" preload="none" controls playsinline muted aria-label="群聊演示 Group chat demo"></video>
+          <button type="button" id="cover" aria-label="播放数字孪生演示 Play digital twin demo" hidden><img width="1600" height="900" src="./launch.png" alt="小舟的回答和引用的试用记录"><span aria-hidden="true">▶</span></button>
+          <video id="film" poster="./launch.png" src="./launch.mp4" preload="none" controls playsinline muted aria-label="数字孪生演示 Digital twin demo" aria-describedby="demo-note"></video>
+          <nav class="chapters" aria-label="演示章节 Demo chapters" hidden>
+            <button type="button" data-seconds="4"><time datetime="PT4S">00:04</time><span data-en="Persona & memory">人设与记忆</span></button>
+            <button type="button" data-seconds="19"><time datetime="PT19S">00:19</time><span data-en="One-on-one chat">单人对话</span></button>
+            <button type="button" data-seconds="30"><time datetime="PT30S">00:30</time><span data-en="Trace a quote">原话溯源</span></button>
+            <button type="button" data-seconds="38"><time datetime="PT38S">00:38</time><span data-en="Similarity test">相似度测试</span></button>
+            <button type="button" data-seconds="48"><time datetime="PT48S">00:48</time><span data-en="Group discussion">群聊讨论</span></button>
+          </nav>
+          <p class="demo-note" id="demo-note" data-en="This silent demo uses a fictional case and scripted replies. Memory retrieval and test import run locally. No similarity score is reported.">无声演示。角色和对话为虚构示例，记忆检索与考题导入在本机实际运行，未进行相似度评分。</p>
           <details>
-            <summary data-en="Should we ship on Friday? · Read the fictional conversation">周五要不要上线？ · 查看虚构对话全文</summary>
+            <summary data-en="Read the demo transcript">查看演示文字版</summary>
           <div class="opinions">
+            <article><div><strong data-en="Persona">人设</strong></div><p data-en="Zhou is a user researcher. Before release she asks five returning users to try the feature and watches for places they get stuck.">小舟做用户研究。新功能上线前，她习惯先看五位老用户能不能独立完成操作。</p></article>
+            <article><div><strong data-en="Question">单人提问</strong></div><p data-en="Should we ship the new feature on Friday?">新功能要不要在周五上线？</p></article>
             <article><div><strong data-en="Zhou">小舟</strong><small data-en="Research">用户研究</small></div><p data-en="Let five longtime users try it first. I want to see where they get stuck.">先让五位老用户试一试。我想知道他们会在哪一步停下来。</p></article>
+            <article><div><strong data-en="Source">原话溯源</strong></div><p data-en="Opening the recalled memory reveals the May 15 trial note. “Everyone said they would use it. When we tried it, three out of five couldn’t find the import button.”">展开「本轮翻到的记忆」，查看 5 月 15 日的试用记录。“上次大家都说会用，真上手时，五个人里有三个没找到导入按钮。”</p></article>
+            <article><div><strong data-en="Test question">正式考题</strong></div><p data-en="We import a new question. “If everyone says it’s useful, is a trial still necessary?” The reference answer is “Yes. Let users complete the task on their own and see where they get stuck.”">导入一道正式考题。“如果用户都说新功能很有用，还要再做试用吗？”参考回答是“要。请用户自己完成一次操作，看看卡在哪一步。”</p></article>
+            <article><div><strong data-en="Group discussion">群聊讨论</strong></div><p data-en="Three personas independently answer the same release question. Zhou still favors testing with five returning users first.">把周五上线的问题带进群，三人先独立表态。小舟仍建议先让五位老用户试用。</p></article>
             <article><div><strong data-en="Lin">林川</strong><small data-en="Engineering">工程开发</small></div><p data-en="Wait until Monday. We haven’t rehearsed a rollback, and only one person is on call this weekend.">我会等到周一。回滚还没演练过，周末又只有一个人值班。</p></article>
             <article><div><strong data-en="He">阿禾</strong><small data-en="Operations">产品运营</small></div><p data-en="Open the waitlist on Friday. Keep the campaign on schedule, then invite people in batches.">周五先开放预约吧。活动照常发，等确认稳定了再分批邀请。</p></article>
             <article><div><strong data-en="Lin">林川</strong><small data-en="Round two">第二轮讨论</small></div><p data-en="Let’s take reservations on Friday. I’ll rehearse the rollback, then invite five people on Monday.">那就周五只开预约。我来做回滚演练，周一再给五位用户开通。</p></article>

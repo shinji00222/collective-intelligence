@@ -8,7 +8,9 @@
 
 **Collective Intelligence** is an open-source digital twin workspace. Build personas from experiences, quotes and decision rules. Chat one-on-one or compare independent answers before a group discussion.
 
-[Watch the 25-second demo](site/launch.mp4) · Fictional personas and dialogue.
+[Watch the 70-second demo with an English transcript](https://shinji00222.github.io/collective-intelligence/?lang=en#demo) · [Download MP4](site/launch.mp4)
+
+Why does Zhou want five people to try a feature before launch? Trace her answer to a past usability session, import a new test question, then see how the group responds. The demo uses fictional personas and scripted replies. Memory retrieval and test import ran locally. No similarity score was calculated.
 
 ## Getting started
 
@@ -33,7 +35,8 @@ npm run build:desktop
 
 1. Try the fictional sample persona, create a new one or choose a local persona folder.
 2. Configure your own API in Settings. A manual connection test sends a short request that may incur charges.
-3. Create a group, enable independent answers and ask “Should we ship this Friday?” Compare what each persona considers first.
+3. Review the persona’s decision rules and memory cards. If the persona has memories, ask about one and expand the sources under the reply to check the original quote.
+4. Create a group, enable independent answers and ask “Should we ship this Friday?” Compare what each persona considers first.
 
 Keep the portable folder together. To build the installer, install NSIS 3 and run `npm run build:installer`. The build is unsigned, so Windows may report an unknown publisher.
 

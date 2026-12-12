@@ -792,16 +792,29 @@ Keep primary memory in plain local Markdown with lightweight local indexing.
 
   const film = document.getElementById('film');
   const cover = document.getElementById('cover');
+  const chapters = document.querySelector('.chapters');
+  const jumps = [...chapters.querySelectorAll('button[data-seconds]')];
+  chapters.hidden = false;
   film.hidden = true;
   cover.hidden = false;
   function playFilm(event) {
     event.preventDefault();
     cover.hidden = true;
     film.hidden = false;
+    const offset = event.currentTarget.dataset.seconds;
+    if (offset !== undefined) film.currentTime = Number(offset);
     film.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant':'smooth'});
     film.focus({preventScroll:true});
     film.play().catch(() => { film.controls = true; });
   }
   cover.addEventListener('click', playFilm);
   document.getElementById('play-film').addEventListener('click', playFilm);
+  jumps.forEach(button => button.addEventListener('click', playFilm));
+  film.addEventListener('timeupdate', () => {
+    const active = jumps.filter(button => film.currentTime >= Number(button.dataset.seconds)).pop();
+    jumps.forEach(button => {
+      if (button === active && !film.ended) button.setAttribute('aria-current', 'time');
+      else button.removeAttribute('aria-current');
+    });
+  });
 })();
