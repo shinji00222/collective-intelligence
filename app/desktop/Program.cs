@@ -192,7 +192,17 @@ namespace CollectiveIntelligence
                 };
                 webView.WebMessageReceived += (control, message) =>
                 {
-                    if (IsLocal(message.Source) && message.TryGetWebMessageAsString() == "ci:exit") Close();
+                    if (!IsLocal(message.Source)) return;
+                    var command = message.TryGetWebMessageAsString();
+                    if (command == "ci:exit") Close();
+                    if (command == "ci:pick-folder") BeginInvoke(new Action(() =>
+                    {
+                        using (var picker = new FolderBrowserDialog { Description = "选择包含角色人设的目录", ShowNewFolderButton = false })
+                        {
+                            if (picker.ShowDialog(this) == DialogResult.OK && !closing && IsLocal(webView.Source))
+                                webView.PostWebMessageAsString("ci:folder:" + picker.SelectedPath);
+                        }
+                    }));
                 };
                 webView.NavigationCompleted += (control, navigation) =>
                 {

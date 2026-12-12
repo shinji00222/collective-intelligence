@@ -1,6 +1,6 @@
 {
   "name": "dsh-persona-twin",
-  "version": "0.2.0-preview.44",
+  "version": "0.2.0-preview.45",
   "type": "module",
   "publishConfig": {
     "access": "public"
@@ -67,6 +67,7 @@
   "scripts": {
     "check": "node --check index.js && node --check client.js && node --check lib/store.js && node --check lib/local-memory.js && node --check lib/extract.js && node --check lib/web.js && node --check lib/history.js && node --check lib/simulation.js && node --check lib/twin/registry.js && node --check lib/twin/storage.js && node --check lib/twin/retriever.js && node --check lib/twin/composer.js && node --check lib/twin/calibrator.js && node --check lib/twin/translator.js && node --check lib/twin/web-search.js && node --check lib/twin/group.js && node --check lib/twin/engine.js && node --check scripts/pack-with-tobs.mjs && node --check app/server/direct-runtime.js && node --check app/server/direct-model-stream.js && node --check app/server/model-credentials.js && node --check app/server/model-settings.mjs && node --check app/server/dsh-bridge-plugin.mjs && node --check app/server/dsh-runtime.js && node --check app/server/service.js && node --check app/server/http.js && node --check app/server/index.js && node --check app/start.js && node --check scripts/build-desktop.mjs",
     "test": "node --test",
+    "build:installer": "node scripts/build-installer.mjs",
     "build:desktop": "node scripts/build-desktop.mjs",
     "start:app": "npm --prefix app/ui run build && node app/start.js",
     "start:preview": "npm run start:app -- --engine-mode mock",

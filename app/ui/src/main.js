@@ -6,8 +6,8 @@ import { escapeHtml, renderSafeMessageHtml } from './ui/markdown.js'
 
 const ENGINE_LABELS = {
   starting: '引擎启动中',
-  ready: '引擎已就绪',
-  unconfigured: '引擎未配置',
+  ready: '模型已配置',
+  unconfigured: '待配置 API',
   unavailable: '服务不可用',
 }
 
@@ -37,10 +37,8 @@ const el = {
   mockToolbar: document.getElementById('mock-toolbar'),
   mockScenarioSelect: document.getElementById('mock-scenario-select'),
 
-  btnEmptyImport: document.getElementById('btn-empty-import'),
   btnEmptyCreateGroup: document.getElementById('btn-empty-create-group'),
   btnWelcomeImport: document.getElementById('btn-welcome-import'),
-  btnWelcomeGroup: document.getElementById('btn-welcome-group'),
 
   tabTwins: document.getElementById('tab-twins'),
   tabGroups: document.getElementById('tab-groups'),
@@ -129,7 +127,7 @@ function showToast(text) {
   const node = document.createElement('div')
   node.className = 'dpm_toast'
   node.textContent = text
-  el.toastContainer.appendChild(node)
+  el.toastContainer.replaceChildren(node)
   setTimeout(() => node.remove(), 2600)
 }
 
@@ -204,7 +202,10 @@ function renderEngineBar(state) {
 
   el.engineStatusPill.className = `dpm_statusPill status-${engine.status}`
   el.engineStatusLabel.textContent = ENGINE_LABELS[engine.status] || engine.status
+  el.engineStatusPill.title = engine.status === 'unconfigured' ? '打开 API 设置' : '刷新模型配置'
 
+  byId('configure-api').hidden = engine.status !== 'unconfigured'
+  el.btnRetryEngine.hidden = engine.status === 'unconfigured'
   if (engine.status === 'ready') {
     el.engineBanner.hidden = true
   } else {
@@ -269,14 +270,14 @@ function renderSidebar(state) {
   el.panelListTwins.hidden = !isTwinsTab
   el.panelListGroups.hidden = isTwinsTab
 
-  el.btnSidebarPrimaryAction.textContent = isTwinsTab ? '+ 导入角色目录' : '+ 新建孪生群聊'
-  el.sidebarFilter.hidden = !isTwinsTab && state.groups.length <= 6
-  el.sidebarFilter.placeholder = isTwinsTab ? '搜索人格…' : '搜索群聊…'
+  el.btnSidebarPrimaryAction.textContent = isTwinsTab ? '+ 添加角色' : '+ 新建孪生群聊'
+  el.sidebarFilter.hidden = !q && (isTwinsTab ? !state.twins.length : state.groups.length <= 6)
+  el.sidebarFilter.placeholder = isTwinsTab ? '搜索角色…' : '搜索群聊…'
 
   const filteredTwins = state.twins.filter(t =>
     !q || t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q)
   )
-  el.twinListEmpty.hidden = filteredTwins.length > 0
+  el.twinListEmpty.hidden = filteredTwins.length > 0 || !q
   el.twinList.innerHTML = filteredTwins.map(twin => {
     const selected = state.activeView.kind === 'twin' && state.activeView.id === twin.id
     const session = state.twinSessions.get(twin.id)
@@ -293,7 +294,7 @@ function renderSidebar(state) {
       >
         <span class="dpm_studioPersonMain">
           <span class="dpm_studioPersonName">${escapeHtml(twin.name)}</span>
-          <span class="dpm_studioPersonMeta">${escapeHtml(twin.subtitle || twin.id)}</span>
+          <span class="dpm_studioPersonMeta">${escapeHtml(twin.subtitle || (/^twin-[a-f0-9-]{36}$/.test(twin.id) ? '本地角色' : twin.id))}</span>
         </span>
         <span class="dpm_personBadges">${streamingDot}${failedTag}</span>
       </button>
@@ -486,8 +487,8 @@ function renderGroupView(state) {
     el.groupInput.value = session.draftInput
     syncComposerHeight(el.groupInput)
     lastRenderedGroupKey = groupId
-  } else if (el.groupInput.value !== session.draftInput && session.draftInput === '') {
-    el.groupInput.value = ''
+  } else if (el.groupInput.value !== session.draftInput) {
+    el.groupInput.value = session.draftInput
     syncComposerHeight(el.groupInput)
   }
 
@@ -598,8 +599,8 @@ function render(state) {
     el.stageTopSub.hidden = true
     el.stageTopBadge.hidden = true
     el.stageEmptyStatus.textContent = state.engine.status === 'ready'
-      ? '点击左侧「+ 导入角色目录」导入本地角色，或切换到「群聊」创建多角色讨论群。'
-      : (state.engine.message || '请先检查引擎状态或导入角色。')
+      ? '写下角色的经历和判断习惯，再问问它会怎么做。'
+      : '可以先在本地编辑角色。开始对话前，请自行配置模型 API。'
   } else if (state.activeView.kind === 'twin') {
     renderTwinView(state)
   } else if (state.activeView.kind === 'group') {
@@ -634,11 +635,59 @@ function renderGroupMemberPicker() {
   }).join('')
 }
 
-function openImportModal() {
+function setCreateMode(create) {
   el.importError.hidden = true
-  el.importError.textContent = ''
-  el.inputImportDir.value = ''
-  openModal(el.modalImport, el.inputImportDir)
+  byId('create-fields').hidden = !create
+  byId('import-fields').hidden = create
+  for (const mode of ['create', 'import']) {
+    const active = (mode === 'create') === create
+    byId('mode-' + mode).setAttribute('aria-pressed', String(active))
+  }
+  el.btnSubmitImport.textContent = create ? '创建并打开' : '导入并打开'
+  const input = create ? byId('new-name') : el.inputImportDir
+  input.focus()
+}
+
+function openImportModal(create = false) {
+  openModal(el.modalImport, create === true ? byId('new-name') : el.inputImportDir)
+  setCreateMode(create === true)
+}
+
+byId('configure-api').onclick = () => byId('app-settings').click()
+byId('welcome-create').onclick = () => openImportModal(true)
+byId('duplicate-twin').onclick = () => {
+  const bde = byId('input-profile-bde').value
+  if (!bde.trim() || byId('input-profile-bde').disabled) return
+  if ((byId('new-name').value || byId('new-bde').value) && !confirm('用当前人设替换尚未创建的角色草稿？')) return
+  byId('new-name').value = getTwinNameById(store.state.activeView.id).slice(0, 59) + ' 副本'
+  byId('new-bde').value = bde
+  openImportModal(true)
+  showToast('仅复制人设文本，记忆和对话保持独立')
+}
+byId('welcome-example').onclick = () => {
+  if ((byId('new-name').value || byId('new-bde').value) && !confirm('用示例替换尚未创建的角色草稿？')) return
+  byId('new-name').value = '小舟'
+  byId('new-bde').value = `## 背景
+我是小舟，一名虚构的产品研究员，常和小团队一起做用户访谈。
+## 决策习惯
+先观察真实使用过程，再设计一次低成本验证。缺少证据时直接说明。
+## 评估标准
+优先解决反复出现的痛点，不把口头兴趣当作真实需求。
+## 表达方式
+简短、具体，常问“他们在哪一步停下来？”`
+  openImportModal(true)
+}
+byId('mode-create').onclick = () => setCreateMode(true)
+byId('mode-import').onclick = () => setCreateMode(false)
+if (window.chrome?.webview) {
+  byId('pick-folder').hidden = false
+  byId('pick-folder').onclick = () => window.chrome.webview.postMessage('ci:pick-folder')
+  window.chrome.webview.addEventListener('message', ({ data }) => {
+    if (!el.modalImport.hidden && typeof data === 'string' && data.startsWith('ci:folder:')) {
+      el.inputImportDir.value = data.slice('ci:folder:'.length)
+      el.btnSubmitImport.focus()
+    }
+  })
 }
 
 function openCreateGroupModal(group = null) {
@@ -661,7 +710,7 @@ function openCreateGroupModal(group = null) {
 
 // Event bindings
 el.btnRefreshAll.addEventListener('click', () => store.refreshEngineAndWorkspace())
-el.engineStatusPill.addEventListener('click', () => store.refreshEngineAndWorkspace())
+el.engineStatusPill.addEventListener('click', () => store.state.engine.status === 'unconfigured' ? byId('app-settings').click() : store.refreshEngineAndWorkspace())
 el.btnRetryEngine.addEventListener('click', () => store.refreshEngineAndWorkspace())
 
 el.btnSidebarPrimaryAction.addEventListener('click', () => {
@@ -702,24 +751,14 @@ el.groupList.addEventListener('click', e => {
   if (btn) store.openGroup(btn.dataset.openGroup)
 })
 
-for (const btn of [el.btnEmptyImport, el.btnWelcomeImport].filter(Boolean)) {
-  btn.addEventListener('click', openImportModal)
-}
-for (const btn of [el.btnEmptyCreateGroup, el.btnWelcomeGroup].filter(Boolean)) {
-  btn.addEventListener('click', () => openCreateGroupModal())
-}
+el.btnWelcomeImport.addEventListener('click', () => openImportModal())
+el.btnEmptyCreateGroup.addEventListener('click', () => openCreateGroupModal())
 
 document.addEventListener('click', e => {
   const closeBtn = e.target.closest('[data-close-modal]')
   if (closeBtn) {
     const target = document.getElementById(closeBtn.dataset.closeModal)
     if (target) closeModal(target)
-    return
-  }
-  const fillBtn = e.target.closest('[data-fill-path]')
-  if (fillBtn) {
-    el.inputImportDir.value = fillBtn.dataset.fillPath
-    el.inputImportDir.focus()
     return
   }
   const retryBtn = e.target.closest('[data-retry-twin-draft]')
@@ -758,7 +797,15 @@ for (const backdrop of [el.modalImport, el.modalCreateGroup, appModal]) {
 el.formImport.addEventListener('submit', async e => {
   e.preventDefault()
   const directory = el.inputImportDir.value.trim()
-  if (!directory) {
+  const create = !byId('create-fields').hidden
+  const name = byId('new-name').value.trim()
+  const bde = byId('new-bde').value.trim()
+  if (create && (!name || !bde)) {
+    el.importError.hidden = false
+    el.importError.textContent = '请填写角色名称和人设。'
+    return
+  }
+  if (!create && !directory) {
     el.importError.hidden = false
     el.importError.textContent = '请输入本地角色目录路径。'
     el.inputImportDir.focus()
@@ -767,7 +814,17 @@ el.formImport.addEventListener('submit', async e => {
   el.importError.hidden = true
   el.btnSubmitImport.disabled = true
   try {
+    if (create) {
+      const created = await api.createTwin({ name, bde })
+      byId('new-name').value = byId('new-bde').value = ''
+      closeModal(el.modalImport)
+      await store.refreshEngineAndWorkspace()
+      await store.openTwin(created.id)
+      showToast('已创建 ' + created.name)
+      return
+    }
     const imported = await store.importTwinDirectory(directory)
+    el.inputImportDir.value = ''
     closeModal(el.modalImport)
     showToast(`已导入并打开：${imported.name || imported.id}`)
     el.twinInput.focus()

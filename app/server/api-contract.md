@@ -7,6 +7,12 @@
   { "code": "INVALID_INPUT", "message": "具体错误说明" }
   ```
 
+## 独立版补充接口
+
+- 同源 `POST /api/engine/providers/manage` 接收 `id, revision, action`。操作为 test（另传 model，成功返回 elapsed 毫秒）、clear（清除密钥）、remove（移除自定义提供商）。ready 只表示已配置。
+- `POST /api/twins/create` 接收 name、bde，返回 id、name、dir。`POST /api/twins/unmount` 接收 id，保留文件，仍在群中的角色返回 409。
+- `GET /api/twins/:id/profile` 支持 q、type（all、episode、stance）和 offset，每页 60 条。counts 为搜索后的分类总数。embedding 只回传 endpoint、model、keyConfigured、legacyKey。重建索引时留空 apiKey 沿用同一地址的密钥，clearKey 可显式清除。
+
 ## 1. 引擎与模型
 
 ### `GET /api/engine/status`

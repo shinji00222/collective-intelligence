@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto'
+import { createCredentialVault, writePrivateJson } from './model-credentials.js'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { createTwinEngine } from '../../lib/twin/engine.js'
@@ -235,7 +236,19 @@ export function createProductService({
   const lifetime = new AbortController()
   const groupRunsFile = join(root, 'group-runs.json')
 
+  const vault = createCredentialVault(root)
+  const embeddingFile = dir => join(root, 'embedding-' + createHash('sha256').update(dir).digest('hex') + '.json')
+  function savedEmbedding(dir, config) {
+    if (!config?.endpoint) return null
+    const record = readJsonSafe(embeddingFile(dir), null)
+    return record?.endpoint === config.endpoint ? record.sealedKey : null
+  }
+  const rebuilding = new Set()
   const engine = createTwinEngine({
+    resolveEmbedding(dir, config) {
+      const sealed = savedEmbedding(dir, config)
+      return sealed ? { ...config, apiKey: vault.open(sealed) } : config
+    },
     root,
     llm: runtime.llm,
     resolveModel: () => runtime.resolveModel(),
@@ -383,6 +396,11 @@ export function createProductService({
       }
     },
 
+    async manageProvider(body) {
+      if (!runtime.manageProvider) throw new ApiError(400, 'UNSUPPORTED', '请使用直连模式。')
+      return runtime.manageProvider(body)
+    },
+
     async getModelSettings() {
       return runtime.getModelSettings()
     },
@@ -417,9 +435,34 @@ export function createProductService({
       return { twins }
     },
 
+    createTwin(body = {}) {
+      const name = String(body.name || '').trim()
+      const bde = String(body.bde || '').trim()
+      if (!name || name.length > 64 || !bde || bde.length > 64000) {
+        throw new ApiError(400, 'INVALID_INPUT', '请填写角色名称和人设。')
+      }
+      const entry = engine.storage.createScaffoldTwin({ id: 'twin-' + randomUUID(), displayName: name })
+      engine.storage.saveBde(entry.id, bde, { snapshot: false })
+      return { id: entry.id, name, dir: entry.dir }
+    },
+
+    unmountTwin(id) {
+      const entry = assertTwinExists(id)
+      const job = engine.jobStatus(id)
+      if (rebuilding.has(id) || activeTwinChats.has(id) || (job && !job.finishedAt)) {
+        throw new ApiError(409, 'TWIN_BUSY', '请等待当前任务结束。')
+      }
+      const group = engine.groups.list().groups.find(g => engine.groups.detail(g.id).group.members.includes(id))
+      if (group) throw new ApiError(409, 'GROUP_MEMBER', '请先从群聊「' + group.name + '」中移除此角色。')
+      engine.storage.unmountTwin(id)
+      return { dir: entry.dir }
+    },
+
     importTwin(body = {}) {
       const realDir = validateTwinDirectory(body.directory)
       try {
+        const existing = engine.storage.getTwinEntry(engine.storage.readPersonaMeta(realDir).id)
+        if (existing && existing.dir !== realDir) throw new Error('已有相同 ID 的角色，请先移除旧角色或更改导入角色的 ID。')
         const entry = engine.storage.mountTwinDir(realDir)
         return {
           id: entry.id,
@@ -447,7 +490,7 @@ export function createProductService({
       }
     },
 
-    getTwinProfile(id) {
+    getTwinProfile(id, { q = '', type = 'all', offset = 0 } = {}) {
       const entry = assertTwinExists(id)
       const meta = engine.storage.readPersonaMeta(entry.dir)
       const allCards = [...engine.storage.readEpisodicCards(id)].sort((a, b) => {
@@ -456,6 +499,16 @@ export function createProductService({
         if (da !== db) return db.localeCompare(da)
         return String(b?.file || b?.id || '').localeCompare(String(a?.file || a?.id || ''))
       })
+      const query = q.trim().toLowerCase()
+      const matches = query ? allCards.filter(card =>
+        [card.id, card.file, card.topic, card.event, card.eventDate, ...(card.evidence || [])]
+          .some(value => String(value || '').toLowerCase().includes(query))) : allCards
+      const episode = matches.filter(card => card.memoryType === 'episode').length
+      const filtered = type === 'all' ? matches : matches.filter(card =>
+        (card.memoryType === 'episode' ? 'episode' : 'stance') === type)
+      const pageSize = 60
+      const start = Math.max(0, Math.min(Math.floor((Number(offset) || 0) / pageSize),
+        Math.ceil(filtered.length / pageSize) - 1)) * pageSize
       const emb = meta.embedding && typeof meta.embedding === 'object' ? meta.embedding : {}
       return {
         dir: entry.dir,
@@ -466,10 +519,14 @@ export function createProductService({
         embedding: {
           endpoint: String(emb.endpoint || ''),
           model: String(emb.model || ''),
-          apiKey: String(emb.apiKey || ''),
+          keyConfigured: Boolean(emb.apiKey || savedEmbedding(entry.dir, emb)),
+          legacyKey: Boolean(emb.apiKey),
         },
         totalCards: allCards.length,
-        cards: allCards.slice(0, 60).map(card => ({
+        memoriesDir: engine.storage.getMemoriesDir(id),
+        counts: { all: matches.length, episode, stance: matches.length - episode },
+        offset: start,
+        cards: filtered.slice(start, start + pageSize).map(card => ({
           id: card.id,
           file: card.file || '',
           topic: card.topic || '',
@@ -498,7 +555,8 @@ export function createProductService({
     },
 
     async rebuildTwinIndex(id, body = {}) {
-      assertTwinExists(id)
+      const entry = assertTwinExists(id)
+      if (rebuilding.has(id)) throw new ApiError(409, 'TWIN_BUSY', '正在刷新索引。')
       const job = engine.jobStatus(id)
       if (activeTwinChats.has(id) || (job && !job.finishedAt)) {
         throw new ApiError(409, 'TWIN_BUSY', '请先等当前聊天或评测任务结束')
@@ -508,12 +566,28 @@ export function createProductService({
         const endpoint = String(body.embedding.endpoint || '').trim()
         const model = String(body.embedding.model || '').trim()
         const apiKey = String(body.embedding.apiKey || '').trim()
-        embedding = endpoint ? { endpoint, model, apiKey } : null
+        if (Boolean(endpoint) !== Boolean(model)) throw new ApiError(400, 'INVALID_INPUT', '请同时填写向量接口地址和模型名。')
+        if (endpoint) {
+          let url
+          try { url = new URL(endpoint) } catch {}
+          if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+            throw new ApiError(400, 'INVALID_INPUT', '请输入不含凭据或参数的 HTTP(S) 向量接口地址。')
+          }
+        }
+        const previous = engine.storage.readPersonaMeta(entry.dir).embedding
+        const key = apiKey || (endpoint === previous?.endpoint ? previous.apiKey : '')
+        const sealedKey = body.embedding.clearKey || !endpoint ? null
+          : key ? vault.seal(key) : savedEmbedding(entry.dir, { endpoint })
+        if (sealedKey || existsSync(embeddingFile(entry.dir))) writePrivateJson(embeddingFile(entry.dir), { endpoint, sealedKey })
+        embedding = endpoint ? { endpoint, model } : null
       }
       try {
+        rebuilding.add(id)
         return await engine.rebuildIndex({ id, ...(embedding !== undefined ? { embedding } : {}) })
       } catch (error) {
         throw new ApiError(400, 'REBUILD_INDEX_FAILED', error?.message || '刷新检索索引失败')
+      } finally {
+        rebuilding.delete(id)
       }
     },
 

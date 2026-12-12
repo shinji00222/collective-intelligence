@@ -15,6 +15,7 @@
         <code id="engine-banner-path" class="dpm_engineBannerPath" hidden></code>
       </div>
       <div class="dpm_engineBannerActions">
+        <button id="configure-api" class="dpm_btn dpm_btnPrimary dpm_btnSm" hidden>配置 API</button>
         <button id="btn-retry-engine" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">重试连接</button>
       </div>
     </div>
@@ -76,8 +77,7 @@
           <nav id="panel-list-twins" class="dpm_studioRoster" role="tabpanel" aria-labelledby="tab-twins">
             <div id="twin-list" class="dpm_rosterInner" role="listbox" aria-label="可用角色列表"></div>
             <div id="twin-list-empty" class="dpm_empty" hidden>
-              <p class="dpm_emptyText">尚未导入任何本地角色目录</p>
-              <button id="btn-empty-import" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">+ 导入角色目录</button>
+              <p class="dpm_emptyText">没有匹配的角色</p>
             </div>
           </nav>
 
@@ -128,11 +128,18 @@
 
           <!-- Empty / Welcome State -->
           <section id="view-empty" class="dpm_studioBody">
-            <div class="dpm_card">
-              <p id="stage-empty-status" class="dpm_empty">点击左侧「+ 导入角色目录」导入本地角色，或切换到「群聊」创建多角色讨论群。</p>
+            <div class="ci_intro">
+              <h1>创建你的第一个角色</h1>
+              <p id="stage-empty-status" class="dpm_hint"></p>
+              <blockquote>“先找三个真正会用它的人，看看他们在哪一步停下来。”<footer>小舟 · 虚构的产品研究员</footer></blockquote>
               <div class="dpm_actions">
-                <button id="btn-welcome-import" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="button">+ 导入角色目录</button>
-                <button id="btn-welcome-group" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">+ 新建孪生群聊</button>
+                <button id="welcome-create" class="dpm_btn dpm_btnPrimary">新建角色</button>
+                <button id="welcome-example" class="dpm_btn dpm_btnOutline">使用示例人设</button>
+              </div>
+              <hr />
+              <p class="dpm_hint">已有角色文件夹？可以直接在原目录中使用。</p>
+              <div class="dpm_actions">
+                <button id="btn-welcome-import" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">+ 导入角色目录</button>
               </div>
             </div>
           </section>
@@ -198,6 +205,10 @@
                   <div class="dpm_actions">
                     <button id="save-twin-profile" class="dpm_btn dpm_btnPrimary dpm_btnSm" type="submit" disabled>保存新版人设（自动保留旧版）</button>
                   </div>
+                  <div class="dpm_actions">
+                  <button id="duplicate-twin" class="dpm_btn dpm_btnOutline dpm_btnSm" type="button">用此人设新建角色</button>
+                  <button id="unmount-twin" class="dpm_btn dpm_btnGhost dpm_btnSm" type="button">从列表移除角色</button>
+                  </div>
                   <div id="profile-history-wrap" class="dpm_list" hidden>
                     <span class="dpm_label">历史版本恢复（core/history/）</span>
                     <div id="profile-history-list" class="dpm_list"></div>
@@ -214,7 +225,16 @@
                     <input id="input-emb-model" class="dpm_input" type="text" placeholder="可选：向量模型名" aria-label="向量模型名" />
                     <input id="input-emb-key" class="dpm_input" type="password" placeholder="可选：API Key" aria-label="向量检索 API Key" autocomplete="off" />
                   </div>
+                  <label class="dpm_hint" id="emb-clear-label" hidden><input id="emb-clear" type="checkbox" /> 刷新时清除已存密钥</label>
+                  <p class="dpm_hint">启用语义检索后，记忆文本与查询会发送到所填接口。留空地址和模型仅用关键词。</p>
+                  <p id="index-result" class="dpm_hint" role="status"></p>
                   <p id="profile-cards-hint" class="dpm_hint" hidden></p>
+                  <input id="card-search" type="search" class="dpm_input" placeholder="搜索经历、原话、日期或文件名" aria-label="搜索全部记忆" maxlength="160" />
+                  <div class="dpm_actions" id="card-pages" hidden>
+                    <button class="dpm_btn dpm_btnOutline dpm_btnSm" id="card-back">上一页</button>
+                    <span id="card-range" class="dpm_hint"></span>
+                    <button class="dpm_btn dpm_btnOutline dpm_btnSm" id="card-next">下一页</button>
+                  </div>
                   <div id="profile-card-filters" class="dpm_toolbar">
                     <button type="button" class="dpm_btn dpm_btnSm dpm_btnPrimary" data-card-filter="all">全部 (0)</button>
                     <button type="button" class="dpm_btn dpm_btnSm dpm_btnOutline" data-card-filter="episode">亲身经历 (0)</button>
@@ -337,12 +357,24 @@
   <div id="modal-import" class="dpm_modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modal-import-title" hidden>
     <div class="dpm_modalCard">
       <div class="dpm_modalHeader">
-        <h2 id="modal-import-title" class="dpm_modalTitle">导入本地角色目录</h2>
+        <h2 id="modal-import-title" class="dpm_modalTitle">添加角色</h2>
         <button class="dpm_modalClose" type="button" data-close-modal="modal-import" aria-label="关闭弹窗">×</button>
       </div>
       <form id="form-import" class="dpm_root" novalidate>
-        <div class="dpm_field">
-          <label class="dpm_label" for="input-import-dir">本地角色文件夹路径（网页无法直接读取本机绝对路径，请手动输入或粘贴）</label>
+        <div class="dpm_actions">
+          <button type="button" id="mode-import" class="dpm_btn dpm_btnOutline">导入目录</button>
+          <button type="button" id="mode-create" class="dpm_btn dpm_btnOutline">新建角色</button>
+        </div>
+        <div id="create-fields" class="dpm_field" hidden>
+          <label class="dpm_label" for="new-name">角色名称</label>
+          <input id="new-name" class="dpm_input" maxlength="64" placeholder="如 小舟" />
+          <label class="dpm_label" for="new-bde">背景、判断习惯与说话方式</label>
+          <textarea id="new-bde" class="dpm_textarea" rows="7" maxlength="64000" placeholder="这个人是谁？做决定时看重什么？平时怎样说话？"></textarea>
+          <p class="dpm_hint">保存在本机。创建后可在人设与记忆中继续编辑。</p>
+        </div>
+        <div id="import-fields" class="dpm_field">
+          <label class="dpm_label" for="input-import-dir">本地角色文件夹</label>
+          <button type="button" id="pick-folder" class="dpm_btn dpm_btnOutline" hidden>选择文件夹…</button>
           <input
             id="input-import-dir"
             class="dpm_input"
@@ -351,11 +383,7 @@
             placeholder="例如：C:\path\to\persona-folder"
             required
           />
-        </div>
-        <div class="dpm_mentionBar">
-          <span class="dpm_hint">示例路径：</span>
-          <button type="button" class="dpm_mentionChip" data-fill-path="C:\demo\personas\zhou-security">C:\demo\personas\zhou-security</button>
-          <button type="button" class="dpm_mentionChip" data-fill-path="/Users/demo/personas/wu-researcher">/Users/demo/personas/wu-researcher</button>
+          <p class="dpm_hint">选择包含 core/bde.md 或 system_prompt_bde.md 的文件夹。修改会写回原目录。</p>
         </div>
         <div id="import-error" class="dpm_error" role="alert" hidden></div>
         <div class="dpm_actions">

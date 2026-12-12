@@ -406,7 +406,7 @@ textarea {
 
 .dpm_toastContainer {
   position: fixed;
-  top: 52px;
+  bottom: 28px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -694,3 +694,22 @@ textarea {
   .ci_settingsContent { padding: 14px 12px 20px; }
   .ci_providerFields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.ci_intro { width: min(100%, 540px); margin: auto; padding: 24px 0; }
+.ci_intro h1 { font-size: clamp(22px, 3vw, 30px); line-height: 1.4; margin: 0 0 10px; }
+.ci_intro p { line-height: 1.7; margin: 0 0 14px; font-size: 14px; }
+.ci_intro blockquote { margin: 28px 0 22px; padding: 5px 0 5px 18px; border-left: 3px solid var(--dsw-alias-state-business-primary); font-size: 17px; line-height: 1.7; }
+.ci_intro footer { font-size: 13px; margin-top: 6px; color: var(--dsw-alias-label-tertiary); }
+.ci_intro hr { margin: 28px 0 20px; border: none; border-top: 1px solid var(--dsw-alias-border-l2); }
+.ci_intro button, #form-import button { min-height: 34px; }
+#form-import [aria-pressed=true] { color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }
+#form-import { display: grid; gap: 16px; }
+#form-import .dpm_field { display: grid; gap: 8px; }
+#pick-folder { justify-self: start; }
+#new-bde { resize: vertical; min-height: 128px; }
+.ci_manage { border-top: 1px solid var(--dsw-alias-border-l2); }
+.ci_manage > button { margin-left: 0; }
+.ci_manage select { max-width: min(220px, 100%); }
+.ci_manage span { width: 100%; overflow-wrap: anywhere; }
+#profile-dir, #profile-memory-list .dpm_empty { overflow-wrap: anywhere; }
+#index-result:empty { display: none; }

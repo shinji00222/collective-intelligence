@@ -6,6 +6,10 @@
 
 在仓库根目录运行 `npm run build:desktop`，然后运行 `dist/windows-desktop/CollectiveIntelligence.exe`。整个目录是便携版，包含应用和本地后端。显示界面使用 Windows 的 WebView2 运行时。构建时可用 `--sdk` 指定已解压的 WebView2 SDK，用 `--output` 指定输出目录。
 
+安装包使用 NSIS 3。将 makensis.exe 加入 PATH 或用环境变量 NSIS_MAKENSIS 指定其绝对路径，运行 `npm run build:installer`。默认安装到当前用户的 Programs 目录，卸载保留用户数据。安装包和便携版共用用户目录下的 .collective-intelligence。
+
+人设草稿在当前窗口切换时保留，退出前请保存。导入角色会直接使用原目录，移除只解除挂载。向量接口会收到记忆文本和检索查询。独立版刷新索引后会将旧向量密钥迁移至当前用户加密存储，其他设备或插件使用该目录时可能需要另配密钥。旧备份不会被修改。
+
 默认直连模型 API，`--preview` 进入模拟验收。可通过 `--data-dir` 指定产品数据，`--cache-dir` 指定可写的界面缓存目录。关闭窗口时会停止该窗口启动的本地服务。
 
 ## 启动与构建命令

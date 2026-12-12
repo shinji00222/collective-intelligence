@@ -28,9 +28,9 @@
 <a id="windows-desktop"></a>
 ## Windows 独立版
 
-支持 Windows 10/11 x64。使用独立桌面窗口，直接连接模型 API。打开后在设置中填写 API 密钥，再导入角色目录。[DSH 插件安装说明](#install)
+支持 Windows 10/11 x64。使用独立桌面窗口，直接连接模型 API。可以先新建角色、使用虚构示例或导入角色目录。对话前自行配置模型 API，在设置里点「测试连接」会发送一条可能计费的简短请求。[DSH 插件安装说明](#install)
 
-克隆本仓库后，使用 Node.js 22.13 或更新版本运行 `npm run build:desktop`。构建完成后打开 `dist/windows-desktop/CollectiveIntelligence.exe`，运行需要 WebView2，移动时保留整个目录。当前构建未做代码签名，Windows 可能提示发布者未知。
+克隆本仓库后，使用 Node.js 22.13 或更新版本运行 `npm run build:desktop`。构建完成后打开 `dist/windows-desktop/CollectiveIntelligence.exe`，运行需要 WebView2，移动时保留整个目录。安装包构建另需 NSIS 3，运行 `npm run build:installer`。当前构建未做代码签名，Windows 可能提示发布者未知。
 
 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 的原生会话彼此独立，关掉就忘。装上 **群体智能** 后，你可以在本地目录里同时做三件事（全部纯本地 Markdown / JSON，无需 Git）：
 

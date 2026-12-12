@@ -72,7 +72,50 @@ export function createTwinTools({ api, store, showToast }) {
   let tab = 'chat'
   let visit = 0
   let draft = null
+  const unsaved = new Map()
+  profileBde.addEventListener('input', () => {
+    if (!draft || !twinId) return
+    if (profileBde.value === draft.bde) unsaved.delete(twinId)
+    else unsaved.set(twinId, { value: profileBde.value, bde: draft.bde, revision: draft.revision })
+  })
+  byId('unmount-twin').onclick = async () => {
+    if (busyProfile || !draft) return
+    const id = twinId
+    if (!confirm('从列表移除角色？未保存的草稿将丢弃。角色文件仍保留在原目录，可再次导入。\n' + draft.dir)) return
+    try {
+      await api.unmountTwin(id)
+      unsaved.delete(id)
+      store.state.twinSessions.delete(id)
+      if (twinId === id) store.state.activeView = { kind: 'empty', id: '' }
+      await store.refreshEngineAndWorkspace()
+      showToast('已移除，原目录保留')
+    } catch (error) { showToast(error.message) }
+  }
   let cardFilter = 'all'
+  let searchTimer
+  let searchRequest = 0
+  const search = byId('card-search')
+  async function loadCards(offset = 0) {
+    const ticket = visit
+    const request = ++searchRequest
+    if (!draft || tab !== 'profile') return
+    try {
+      const page = await api.getTwinProfile(twinId, { offset, type: cardFilter, q: search.value.trim() })
+      if (ticket !== visit || request !== searchRequest) return
+      const { cards, totalCards, counts } = page
+      Object.assign(draft, { cards, totalCards, counts, offset: page.offset })
+      renderProfileCards()
+    } catch (error) {
+      if (ticket === visit && request === searchRequest) showToast(error.message)
+    }
+  }
+  search.oninput = () => {
+    clearTimeout(searchTimer)
+    searchRequest++
+    searchTimer = setTimeout(() => loadCards(), 300)
+  }
+  byId('card-back').onclick = () => loadCards(draft.offset - 60)
+  byId('card-next').onclick = () => loadCards(draft.offset + 60)
   let busyProfile = false
   let evalOverview = null
   let evalTimer
@@ -113,7 +156,14 @@ export function createTwinTools({ api, store, showToast }) {
       byId('twin-panel-' + entry).hidden = !selected
     }
     if (key === 'profile') {
+      clearTimeout(searchTimer)
+      search.value = ''
+      byId('card-pages').hidden = true
       draft = null
+      byId('index-result').textContent = ''
+      embKey.value = embEndpoint.value = embModel.value = ''
+      byId('emb-clear-label').hidden = true
+      profileBde.disabled = true
       cardFilter = 'all'
       profileBdeTitle.textContent = '性格、原则与说话方式'
       profileDir.textContent = ''
@@ -183,7 +233,7 @@ export function createTwinTools({ api, store, showToast }) {
     const allCards = Array.isArray(draft?.cards) ? draft.cards : []
     const totalCards = typeof draft?.totalCards === 'number' ? draft.totalCards : allCards.length
     profileCardsTitle.textContent = '过往经历与原话记忆（共 ' + totalCards + ' 条）'
-    if (totalCards > allCards.length) {
+    if (!draft.counts && totalCards > allCards.length) {
       profileCardsHint.textContent = '当前共 ' + totalCards + ' 张记忆卡片，下方仅预览前 ' + allCards.length + ' 条；聊天与测试时会全部参与检索。'
       profileCardsHint.hidden = false
     } else {
@@ -192,7 +242,13 @@ export function createTwinTools({ api, store, showToast }) {
 
     const epCount = allCards.filter(c => c.memoryType === 'episode').length
     const stCount = allCards.length - epCount
-    const counts = { all: allCards.length, episode: epCount, stance: stCount }
+    const counts = draft.counts || { all: allCards.length, episode: epCount, stance: stCount }
+    const start = draft.offset || 0
+    const end = start + allCards.length
+    byId('card-pages').hidden = counts[cardFilter] <= 60
+    byId('card-range').textContent = (start + 1) + '–' + end + ' / ' + counts[cardFilter]
+    byId('card-back').disabled = !start
+    byId('card-next').disabled = end >= counts[cardFilter]
     const labels = { all: '全部', episode: '亲身经历', stance: '观点表态' }
     for (const btn of profileCardFilters.querySelectorAll('[data-card-filter]')) {
       const key = btn.dataset.cardFilter
@@ -209,9 +265,9 @@ export function createTwinTools({ api, store, showToast }) {
     if (!shown.length) {
       const empty = document.createElement('p')
       empty.className = 'dpm_empty'
-      empty.textContent = allCards.length
-        ? '当前分类下暂无记忆卡片。'
-        : '暂无记忆卡片，可把带年份和原话的 .md 文件放进 memories/ 目录后点刷新。'
+      empty.textContent = totalCards
+        ? '没有匹配的记忆，请更换关键词或分类。'
+        : '暂无记忆卡片。将带年份和原话的 .md 文件放入以下目录后刷新索引：' + (draft.memoriesDir || 'memories/')
       profileMemoryList.replaceChildren(empty)
       return
     }
@@ -279,7 +335,9 @@ export function createTwinTools({ api, store, showToast }) {
         profileError.hidden = true
         renderProfileHistory(id, ticket)
         try {
+          if (unsaved.has(id) && !confirm('恢复历史版本会丢弃未保存的修改，继续吗？')) return
           await api.rollbackTwinProfile(id, hist.file)
+          unsaved.delete(id)
           if (ticket === visit) await loadProfile(id, ticket)
           showToast('已恢复到历史版本 ' + hist.file)
         } catch (error) {
@@ -306,6 +364,7 @@ export function createTwinTools({ api, store, showToast }) {
       const profile = await api.getTwinProfile(id)
       if (ticket !== visit) return
       draft = profile
+      if (search.value || cardFilter !== 'all') void loadCards()
       profileBdeTitle.textContent = '性格、原则与说话方式（当前 v' + (profile.revision ?? 1) + '）'
       if (profile.dir) {
         profileDir.textContent = profile.dir
@@ -313,10 +372,20 @@ export function createTwinTools({ api, store, showToast }) {
       } else {
         profileDir.hidden = true
       }
-      profileBde.value = profile.bde || ''
+      const local = unsaved.get(id)
+      profileBde.value = local?.value ?? profile.bde ?? ''
+      profileBde.disabled = false
+      if (local) {
+        draft = { ...profile, bde: local.bde, revision: local.revision }
+        showToast('已恢复未保存的人设草稿')
+      }
       embEndpoint.value = profile.embedding?.endpoint || ''
       embModel.value = profile.embedding?.model || ''
-      embKey.value = profile.embedding?.apiKey || ''
+      embKey.value = ''
+      embKey.placeholder = profile.embedding?.keyConfigured ? '已配置，留空保留原密钥' : '可选：API Key'
+      byId('emb-clear-label').hidden = !profile.embedding?.keyConfigured
+      byId('emb-clear').checked = false
+      if (profile.embedding?.legacyKey) byId('index-result').textContent = '原目录包含旧版明文密钥，刷新索引可迁移到本机加密存储。'
       renderProfileHistory(id, ticket)
       renderProfileCards()
       profileError.hidden = true
@@ -331,7 +400,7 @@ export function createTwinTools({ api, store, showToast }) {
     const key = event.target.closest('[data-card-filter]')?.dataset.cardFilter
     if (!key || key === cardFilter) return
     cardFilter = key
-    if (draft) renderProfileCards()
+    if (draft) void loadCards()
   })
 
   rebuildIndexBtn.addEventListener('click', async () => {
@@ -343,13 +412,30 @@ export function createTwinTools({ api, store, showToast }) {
     profileSave.disabled = true
     profileError.hidden = true
     try {
-      await api.rebuildTwinIndex(id, {
+      if (embKey.value.trim() && !embEndpoint.value.trim()) throw new Error('请填写向量接口地址和模型名。')
+      if (embKey.value.trim() && byId('emb-clear').checked) throw new Error('请取消清除密钥后再填写新密钥。')
+      const enabled = Boolean(embEndpoint.value.trim())
+      const stats = await api.rebuildTwinIndex(id, {
+        clearKey: byId('emb-clear').checked,
         endpoint: embEndpoint.value.trim(),
         model: embModel.value.trim(),
         apiKey: embKey.value.trim(),
       })
-      if (ticket === visit) await loadProfile(id, ticket)
-      showToast('检索索引已刷新')
+      if (ticket !== visit) return
+      const count = stats.count || 0
+      const vectors = stats.withVectors || 0
+      const message = !count ? '还没有可索引的记忆。'
+        : !enabled ? '关键词检索 · ' + count + ' 条记忆'
+        : !vectors ? '向量检索未生效，已改用关键词检索。请检查接口、模型和密钥。'
+        : '混合检索 · 已向量化 ' + vectors + ' / ' + count + ' 条' + (vectors < count ? '，其余仅用关键词检索。' : '')
+      byId('index-result').textContent = message
+      embKey.value = ''
+      const profile = await api.getTwinProfile(id)
+      if (ticket !== visit) return
+      byId('emb-clear').checked = false
+      byId('emb-clear-label').hidden = !profile.embedding?.keyConfigured
+      embKey.placeholder = profile.embedding?.keyConfigured ? '已配置，留空保留原密钥' : '可选：API Key'
+      await loadCards(draft.offset || 0)
     } catch (error) {
       if (ticket === visit) {
         profileError.textContent = error.message
@@ -374,10 +460,13 @@ export function createTwinTools({ api, store, showToast }) {
     rebuildIndexBtn.disabled = true
     profileError.hidden = true
     try {
+      profileBde.disabled = true
       await api.saveTwinProfile(id, { originalBde: draft.bde, revision: draft.revision, bde: profileBde.value })
+      unsaved.delete(id)
       if (ticket === visit) await loadProfile(id, ticket)
       showToast('新版人设已保存')
     } catch (error) {
+      if (ticket === visit) profileBde.disabled = false
       if (ticket === visit) {
         profileError.textContent = error.message
         profileError.hidden = false

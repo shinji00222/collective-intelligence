@@ -53,11 +53,59 @@ export function createModelSettings({ api, showToast, refreshEngine }) {
         '<strong>' + escapeHtml(provider.displayName) + '</strong>',
         '<small>' + escapeHtml(provider.id) + '</small></div>',
         '<span class="ci_providerBadge' + (ready ? ' is-ready' : '') + '">',
-        provider.keyConfigured ? '密钥已配置' : provider.readyWithoutKey ? '本地接口可用' : '待配置',
+        provider.keyConfigured ? '密钥已配置' : provider.readyWithoutKey ? '本地地址已配置' : '待配置',
         '</span><button class="dpm_btn dpm_btnOutline dpm_btnSm" type="button" aria-label="编辑 '
           + escapeHtml(provider.displayName) + '">编辑</button></div>',
       ].join('')
       card.querySelector('button').addEventListener('click', () => openEditor(provider, card))
+      if (data.mode === 'direct') {
+        const actions = document.createElement('div')
+        actions.className = 'ci_providerRow ci_manage'
+        const models = document.createElement('select')
+        models.className = 'dpm_select'
+        models.setAttribute('aria-label', '选择待测试模型')
+        for (const model of provider.models) models.add(new Option(model.id, model.id))
+        if (ready) actions.append(models)
+        const result = document.createElement('span')
+        result.className = 'dpm_hint'
+        result.setAttribute('role', 'status')
+        const ticket = visit
+        function actionButton(action, label) {
+          const button = document.createElement('button')
+          button.className = 'dpm_btn dpm_btnOutline dpm_btnSm'
+          button.type = 'button'
+          button.textContent = label
+          button.onclick = async () => {
+            const testing = action === 'test'
+            if (!testing && !confirm('确定对「' + provider.displayName + '」执行“' + label + '”？此操作无法撤销。')) return
+            actions.querySelectorAll('button,select').forEach(el => { el.disabled = true })
+            result.textContent = testing ? '正在测试…' : '正在更新…'
+            try {
+              const response = await api.manageProvider({ action, id: provider.id, revision: provider.revision, model: models.value })
+              if (!testing) await refreshEngine()
+              if (ticket !== visit) return
+              if (testing) result.textContent = models.value + ' 已响应 · ' + response.elapsed + ' ms'
+              else {
+                data = response
+                renderProviders()
+                showToast(action === 'remove' ? '已删除提供商' : '已清除密钥')
+              }
+            } catch (err) {
+              result.textContent = err.message
+            } finally {
+              actions.querySelectorAll('button,select').forEach(el => { el.disabled = false })
+            }
+          }
+          actions.append(button)
+        }
+        if (ready) actionButton('test', '测试连接')
+        if (provider.keyConfigured) actionButton('clear', '清除密钥')
+        if (provider.id !== 'deepseek-official') actionButton('remove', '删除提供商')
+        if (ready) result.textContent = '测试仅发送一条简短请求，可能计费。'
+        models.onchange = () => { result.textContent = '测试仅发送一条简短请求，可能计费。' }
+        actions.append(result)
+        if (actions.children.length > 1) card.append(actions)
+      }
       list.append(card)
     }
   }
@@ -165,7 +213,7 @@ export function createModelSettings({ api, showToast, refreshEngine }) {
       editorError.hidden = true
       try {
         const result = await api.saveModelProvider(body)
-        if (ticket !== visit) return
+        if (ticket !== visit) return refreshEngine()
         data = result
         renderProviders()
         showToast(data.simulated ? '已保存模拟配置' : '模型配置已保存')

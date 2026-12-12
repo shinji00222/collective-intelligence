@@ -104,6 +104,33 @@ export function createDirectRuntime({ dataRoot }) {
     return getModelSettings()
   }
 
+  async function manageProvider({ action, id, revision, model }) {
+    const provider = config.providers.find(item => item.id === id)
+    if (!provider || provider.revision !== revision) throw error('配置已变化，请重新打开设置。', 'MODEL_SETTINGS_CONFLICT', 409)
+    if (action === 'test') {
+      const signal = AbortSignal.timeout(20000)
+      const started = Date.now()
+      try {
+        for await (const chunk of llm.stream({
+          provider: id, model, signal, maxTokens: 128,
+          messages: [{ role: 'user', content: 'Reply with OK.' }],
+        })) {
+          if (chunk.type === 'text-delta' && chunk.text.trim()) return { elapsed: Date.now() - started }
+        }
+      } catch (err) {
+        if (signal.aborted) throw error('连接测试超过 20 秒，请检查网络或稍后重试。', 'TEST_TIMEOUT')
+        throw err
+      }
+      throw error('模型未返回文本，请检查模型和协议。', 'EMPTY_REPLY')
+    }
+    if (action === 'remove' && id === defaultDeepSeek.id) throw error('默认提供商可清除密钥。', 'INVALID_ACTION')
+    if (!['clear', 'remove'].includes(action)) throw error('不支持此操作。', 'INVALID_ACTION')
+    const providers = action === 'remove' ? config.providers.filter(item => item !== provider)
+      : config.providers.map(item => item === provider ? { ...item, sealedKey: undefined, revision: revision + 1 } : item)
+    persist({ providers, selected: config.selected?.provider === id ? null : config.selected })
+    return getModelSettings()
+  }
+
   function selectModel({ provider, model }) {
     if (!listModels().models.some(item => item.provider === provider && item.model === model)) {
       throw error('当前模型不可选，请检查提供商与密钥配置。', 'MODEL_NOT_AVAILABLE')
@@ -135,6 +162,7 @@ export function createDirectRuntime({ dataRoot }) {
     resolveModel: () => listModels().current,
     getModelSettings,
     saveModelSettings,
+    manageProvider,
     openModelConfig() {
       if (!existsSync(file)) persist(config)
       return openWindowsTextFile(file)

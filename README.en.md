@@ -28,7 +28,7 @@
 <a id="windows-desktop"></a>
 ## Standalone Windows app
 
-On Windows 10 or 11 x64, clone this repository and run `npm run build:desktop` with Node.js 22.13 or later. Open `dist/windows-desktop/CollectiveIntelligence.exe`. The app uses WebView2 and connects directly to a model API configured in Settings. Keep the output folder together when moving the app. Windows may report an unknown publisher because the build is unsigned.
+On Windows 10 or 11 x64, clone this repository and run `npm run build:desktop` with Node.js 22.13 or later. Open `dist/windows-desktop/CollectiveIntelligence.exe`. The app uses WebView2 and connects directly to a model API configured in Settings. You can create a character or edit a fictional example before adding your own API credentials. Connection tests send a short request and may incur charges. Keep the output folder together when moving the app. To build a setup executable, use NSIS 3 and run `npm run build:installer`. Windows may report an unknown publisher because the build is unsigned.
 
 Native sessions in [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) reset when closed. **Collective Intelligence** gives you three local-first capabilities stored as plain Markdown / JSON (no Git required):
 

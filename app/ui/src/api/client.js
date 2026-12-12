@@ -156,6 +156,18 @@ export function createApiClient(overrides = {}) {
       })
     },
 
+    manageProvider(body) {
+      return requestJson('/api/engine/providers/manage', { method: 'POST', body: JSON.stringify(body) })
+    },
+
+    createTwin(body) {
+      return requestJson('/api/twins/create', { method: 'POST', body: JSON.stringify(body) })
+    },
+
+    unmountTwin(id) {
+      return requestJson('/api/twins/unmount', { method: 'POST', body: JSON.stringify({ id }) })
+    },
+
     openModelConfig() {
       return requestJson('/api/engine/providers/open', { method: 'POST' })
     },
@@ -221,8 +233,9 @@ export function createApiClient(overrides = {}) {
       }
     },
 
-    getTwinProfile(id) {
-      return requestJson(`/api/twins/${encodeURIComponent(id)}/profile`)
+    getTwinProfile(id, options) {
+      const query = options ? '?' + new URLSearchParams(options) : ''
+      return requestJson(`/api/twins/${encodeURIComponent(id)}/profile` + query)
     },
 
     saveTwinProfile(id, profile) {

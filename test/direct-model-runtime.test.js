@@ -88,6 +88,16 @@ test('the standalone default connects directly, persists encrypted credentials a
     assert.equal(calls[1].body.store, false)
     assert.equal(calls[2].headers['x-api-key'], secret)
     assert.equal(calls[2].body.system, '系统')
+    const manage = '/api/engine/providers/manage'
+    const provider = { id: 'chat', revision: 2 }
+    const tested = await api(manage, { ...provider, action: 'test', model: 'demo-model' })
+    assert.ok(tested.elapsed >= 0)
+    assert.deepEqual(calls.at(-1).body.messages, [{ role: 'user', content: 'Reply with OK.' }])
+    const cleared = await api(manage, { ...provider, action: 'clear' })
+    assert.equal(cleared.providers.find(p => p.id === 'chat').keyConfigured, false)
+    const removed = await api(manage, { id: 'chat', revision: 3, action: 'remove' })
+    assert.equal(removed.providers.some(p => p.id === 'chat'), false)
+    assert.equal((await api('/api/engine/status')).provider, 'claude')
   } finally {
     if (app) await app.close()
     await new Promise(resolve => upstream.close(resolve))

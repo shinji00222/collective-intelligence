@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { appendFileSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { readFileSync, appendFileSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import http from 'node:http'
@@ -798,4 +798,66 @@ test('standalone chat retains native translation in completion and reloaded hist
   assert.deepEqual(reply.translation, { text: 'A local prototype.', language: 'en' })
   assert.deepEqual(completed.userMessage.translation, question.translation)
   assert.deepEqual(completed.message.translation, reply.translation)
+})
+
+test('standalone workspace creates, searches, pages and unmounts without deleting files', async t => {
+  const tmp = createTempDir()
+  const app = await startBackend({ port: 0, dataDir: tmp, logger: { info() {} } })
+  t.after(async () => {
+    await app.close()
+    rmSync(tmp, { recursive: true, force: true })
+  })
+  const api = createApiClient({ apiBaseUrl: app.baseUrl })
+  const created = await api.createTwin({ name: '示例', bde: '这是虚构的角色。' })
+  const { id, dir } = created
+  const initial = await api.getTwinProfile(id)
+  assert.equal(initial.bde.trim(), '这是虚构的角色。')
+  for (let i = 0; i < 63; i++) {
+    writeFileSync(join(initial.memoriesDir, i + '.md'), ['---', 'id: memo-' + i, 'topic: Test' + i, '---', '虚构记忆'].join('\n'))
+  }
+  const first = await api.getTwinProfile(id)
+  const second = await api.getTwinProfile(id, { offset: 60 })
+  assert.equal(first.cards.length, 60)
+  assert.equal(second.cards.length, 3)
+  assert.equal(new Set([...first.cards, ...second.cards].map(c => c.id)).size, 63)
+  assert.equal((await api.getTwinProfile(id, { q: 'test62' })).counts.all, 1)
+  await api.unmountTwin(id)
+  assert.equal((await api.listTwins()).twins.length, 0)
+  assert.equal((await api.importTwin({ directory: dir })).id, id)
+})
+
+test('standalone embedding secrets migrate on rebuild, stay local, and clear explicitly', async t => {
+  const tmp = createTempDir()
+  const dir = createStandardTwinFixture(tmp)
+  const file = join(dir, 'persona.json')
+  const received = []
+  const upstream = http.createServer((req, res) => {
+    received.push(req.headers.authorization)
+    res.writeHead(401).end()
+  })
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const config = { endpoint: 'http://127.0.0.1:' + upstream.address().port, model: 'fixture' }
+  const key = 'fictional-test-only'
+  const meta = JSON.parse(readFileSync(file, 'utf8'))
+  writeFileSync(file, JSON.stringify({ ...meta, embedding: { ...config, apiKey: key } }))
+  const app = await startBackend({ port: 0, dataDir: join(tmp, 'data'), logger: { info() {} } })
+  t.after(async () => {
+    await app.close()
+    await new Promise(resolve => upstream.close(resolve))
+    rmSync(tmp, { recursive: true, force: true })
+  })
+  const api = createApiClient({ apiBaseUrl: app.baseUrl })
+  const { id } = await api.importTwin({ directory: dir })
+  const legacy = await api.getTwinProfile(id)
+  assert.equal(legacy.embedding.legacyKey, true)
+  assert.ok(!JSON.stringify(legacy).includes(key))
+  const stats = await api.rebuildTwinIndex(id, config)
+  assert.equal(stats.withVectors, 0)
+  assert.equal(stats.count, 1)
+  assert.ok(!readFileSync(file, 'utf8').includes(key))
+  assert.equal((await api.getTwinProfile(id)).embedding.keyConfigured, true)
+  await api.rebuildTwinIndex(id, config)
+  await api.rebuildTwinIndex(id, { ...config, clearKey: true })
+  assert.deepEqual(received, ['Bearer ' + key, 'Bearer ' + key, undefined])
+  assert.equal((await api.getTwinProfile(id)).embedding.keyConfigured, false)
 })

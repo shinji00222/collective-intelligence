@@ -137,11 +137,12 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
         sendJson(res, 200, await service.getModelSettings(), origin)
         return
       }
-      if (method === 'POST' && ['/api/engine/providers', '/api/engine/providers/open'].includes(pathname)) {
+      if (method === 'POST' && ['/api/engine/providers', '/api/engine/providers/open', '/api/engine/providers/manage'].includes(pathname)) {
         if (origin !== `http://${req.headers.host}`) {
           throw new ApiError(403, 'FORBIDDEN', '模型配置仅允许从同源工作区修改。')
         }
         const result = pathname.endsWith('/open') ? await service.openModelConfig()
+          : pathname.endsWith('/manage') ? await service.manageProvider(await readJsonBody(req, maxBodyBytes))
           : await service.saveModelSettings(await readJsonBody(req, maxBodyBytes))
         sendJson(res, 200, result, origin)
         return
@@ -172,6 +173,12 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
       if (method === 'POST' && pathname === '/api/twins/import') {
         const body = await readJsonBody(req, maxBodyBytes)
         sendJson(res, 200, service.importTwin(body), origin)
+        return
+      }
+
+      if (method === 'POST' && ['/api/twins/create', '/api/twins/unmount'].includes(pathname)) {
+        const body = await readJsonBody(req, maxBodyBytes)
+        sendJson(res, 200, pathname.endsWith('/create') ? service.createTwin(body) : service.unmountTwin(body.id), origin)
         return
       }
 
@@ -242,7 +249,7 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
 
       if ((params = matchPath(pathname, /^\/api\/twins\/([^/]+)\/profile$/))) {
         if (method === 'GET') {
-          sendJson(res, 200, service.getTwinProfile(params[0]), origin)
+          sendJson(res, 200, service.getTwinProfile(params[0], Object.fromEntries(parsedUrl.searchParams)), origin)
           return
         }
         if (method === 'POST') {

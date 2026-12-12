@@ -36,7 +36,7 @@ if (files.some(name => !existsSync(join(binaries, name)))) {
     '$ErrorActionPreference = "Stop"',
     '$zip = $env:CI_WEBVIEW2_SDK + ".zip"',
     'Invoke-WebRequest -UseBasicParsing -Uri $env:CI_WEBVIEW2_NUGET -OutFile $zip -TimeoutSec 60',
-    'Expand-Archive -LiteralPath $zip -DestinationPath $env:CI_WEBVIEW2_SDK -Force',
+    'Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $env:CI_WEBVIEW2_SDK)',
   ].join('; ')], { env: { ...process.env, CI_WEBVIEW2_NUGET: uri, CI_WEBVIEW2_SDK: sdk } })
 }
 run(process.execPath, [join(root, 'app', 'ui', 'scripts', 'build.mjs')])

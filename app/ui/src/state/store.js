@@ -547,14 +547,15 @@ export function createWorkspaceStore({ api, onChange }) {
     session.sending = true
     session.activeRequestId = requestId
     session.notice = null
+    session.draftInput = ''
     emit()
 
     try {
       await api.sendGroupMessage(groupId, { message: text, requestId })
-      session.draftInput = ''
       // Immediately fetch updated detail and start polling if running
       await reloadGroupDetail(groupId)
     } catch (err) {
+      if (!session.draftInput) session.draftInput = text
       session.notice = { tone: 'error', text: err.message || '群聊发送失败' }
       emit()
     } finally {

@@ -168,3 +168,19 @@ test('engine unconfigured and unavailable states surface configPath and error de
     await srv.close()
   }
 })
+
+test('group send preserves the next draft during a delayed acknowledgement', async () => {
+  let finish
+  const store = createWorkspaceStore({ api: {
+    sendGroupMessage: () => new Promise(resolve => { finish = resolve }),
+    getGroupDetail: async () => ({ id: 'g', state: 'idle', messages: [] }),
+  } })
+  store.setGroupDraft('g', 'first')
+  const sent = store.sendGroupMessage('g', 'first')
+  assert.equal(store.ensureGroupSession('g').draftInput, '')
+  store.setGroupDraft('g', 'next')
+  finish()
+  await sent
+  assert.equal(store.ensureGroupSession('g').draftInput, 'next')
+  store.dispose()
+})
