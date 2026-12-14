@@ -110,6 +110,13 @@ const store = createWorkspaceStore({ api, onChange: render })
 let lastRenderedTwinKey = ''
 let lastRenderedGroupKey = ''
 let lastModalTrigger = null
+let lastModelSelectHtml = null
+let lastTwinListHtml = null
+let lastGroupListHtml = null
+let lastGroupMembersHtml = null
+let lastGroupMentionHtml = null
+let lastGroupMessagesHtml = null
+let lastTwinStaticState = null
 const selectedGroupMemberIds = new Set()
 const byId = id => document.getElementById(id)
 let groupEditId = null
@@ -132,7 +139,7 @@ function showToast(text) {
 }
 
 function openModal(modalEl, focusEl) {
-  lastModalTrigger = document.activeElement
+  if (modalEl.hidden) lastModalTrigger = document.activeElement
   modalEl.hidden = false
   if (focusEl) requestAnimationFrame(() => focusEl.focus())
 }
@@ -140,7 +147,11 @@ function openModal(modalEl, focusEl) {
 function closeModal(modalEl) {
   if (modalEl.hidden) return
   modalEl.hidden = true
-  if (modalEl === appModal) modelSettings.reset()
+  if (modalEl === appModal) {
+    clearTimeout(searchTimer)
+    searchController?.abort()
+    modelSettings.reset()
+  }
   if (lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
     lastModalTrigger.focus()
   }
@@ -158,9 +169,10 @@ function getAvatarLabel(name) {
 
 function syncComposerHeight(textarea) {
   textarea.style.height = '24px'
-  const next = Math.min(textarea.scrollHeight, 140)
+  const scrollHeight = textarea.scrollHeight
+  const next = Math.min(scrollHeight, 140)
   textarea.style.height = `${Math.max(24, next)}px`
-  textarea.style.overflowY = textarea.scrollHeight > 140 ? 'auto' : 'hidden'
+  textarea.style.overflowY = scrollHeight > 140 ? 'auto' : 'hidden'
 }
 
 function scrollToBottom(container) {
@@ -241,7 +253,11 @@ function renderEngineBar(state) {
       optionsHtml.push(`<option value="${escapeHtml(val)}"${selected}>${escapeHtml(m.provider)} / ${escapeHtml(m.model)}</option>`)
     }
   }
-  el.modelSelect.innerHTML = optionsHtml.join('')
+  const nextModelSelectHtml = optionsHtml.join('')
+  if (nextModelSelectHtml !== lastModelSelectHtml) {
+    el.modelSelect.innerHTML = nextModelSelectHtml
+    lastModelSelectHtml = nextModelSelectHtml
+  }
   byId('current-model-label').textContent = currentModel?.model || ''
   byId('application-engine-info').textContent = [
     ENGINE_LABELS[engine.status], engine.message, engine.configPath,
@@ -278,7 +294,7 @@ function renderSidebar(state) {
     !q || t.name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q)
   )
   el.twinListEmpty.hidden = filteredTwins.length > 0 || !q
-  el.twinList.innerHTML = filteredTwins.map(twin => {
+  const nextTwinListHtml = filteredTwins.map(twin => {
     const selected = state.activeView.kind === 'twin' && state.activeView.id === twin.id
     const session = state.twinSessions.get(twin.id)
     const streamingDot = session?.streaming ? '<span class="dpm_pulseDot" title="正在生成"></span>' : ''
@@ -300,12 +316,16 @@ function renderSidebar(state) {
       </button>
     `
   }).join('')
+  if (nextTwinListHtml !== lastTwinListHtml) {
+    el.twinList.innerHTML = nextTwinListHtml
+    lastTwinListHtml = nextTwinListHtml
+  }
 
   const filteredGroups = state.groups.filter(g =>
     !q || g.name.toLowerCase().includes(q) || g.id.toLowerCase().includes(q)
   )
   el.groupListEmpty.hidden = filteredGroups.length > 0
-  el.groupList.innerHTML = filteredGroups.map(group => {
+  const nextGroupListHtml = filteredGroups.map(group => {
     const selected = state.activeView.kind === 'group' && state.activeView.id === group.id
     const modeText = group.mode === 'discuss' ? '讨论模式' : '@点名/主持'
     const indepText = group.independentFirst ? ' · 先独立表态' : ''
@@ -333,6 +353,10 @@ function renderSidebar(state) {
       </button>
     `
   }).join('')
+  if (nextGroupListHtml !== lastGroupListHtml) {
+    el.groupList.innerHTML = nextGroupListHtml
+    lastGroupListHtml = nextGroupListHtml
+  }
 }
 
 function renderTwinView(state) {
@@ -368,77 +392,116 @@ function renderTwinView(state) {
     el.twinNotice.hidden = true
   }
 
-  const avatarText = getAvatarLabel(twin.name)
-  const parts = []
-  if (session.loading && !session.loaded) {
-    parts.push('<p class="dpm_empty">正在加载历史记录…</p>')
-  } else if (session.messages.length === 0 && !session.pendingUserDraft && !session.failedDraft) {
-    parts.push(`<p class="dpm_empty">向「${escapeHtml(twin.name)}」发第一条消息。</p>`)
+  const staticState = {
+    twinId,
+    twinName: twin.name,
+    loading: session.loading,
+    loaded: session.loaded,
+    messages: session.messages,
+    pendingReqId: session.pendingUserDraft?.requestId || null,
+    failedReqId: session.failedDraft?.requestId || null,
+    streamingReqId: session.streaming && session.streamingReply ? (session.streamingReply.requestId || 'active') : null,
+  }
+  const canPatchStreaming = Boolean(
+    staticState.streamingReqId
+    && lastTwinStaticState
+    && lastTwinStaticState.twinId === staticState.twinId
+    && lastTwinStaticState.twinName === staticState.twinName
+    && lastTwinStaticState.loading === staticState.loading
+    && lastTwinStaticState.loaded === staticState.loaded
+    && lastTwinStaticState.messages === staticState.messages
+    && lastTwinStaticState.pendingReqId === staticState.pendingReqId
+    && lastTwinStaticState.failedReqId === staticState.failedReqId
+    && lastTwinStaticState.streamingReqId === staticState.streamingReqId
+  )
+  const existingStreamRow = canPatchStreaming
+    ? el.twinMessages.querySelector('[data-streaming-row]')
+    : null
+
+  if (existingStreamRow) {
+    const bodyEl = existingStreamRow.querySelector('[data-streaming-body]')
+    const sourcesEl = existingStreamRow.querySelector('[data-streaming-sources]')
+    const bodyHtml = session.streamingReply.text
+      ? renderSafeMessageHtml(session.streamingReply.text)
+      : `<span style="opacity:0.7">${escapeHtml(session.statusText || '正在生成回复…')}</span>`
+    if (bodyEl && bodyEl.innerHTML !== bodyHtml) bodyEl.innerHTML = bodyHtml
+    const sourcesHtml = renderSourcesHtml(session.streamingReply.sources)
+    if (sourcesEl && sourcesEl.innerHTML !== sourcesHtml) sourcesEl.innerHTML = sourcesHtml
+    scrollToBottom(el.twinMessages)
   } else {
-    for (const msg of session.messages) {
-      if (msg.role === 'user') {
-        parts.push(`<div class="dpm_bubbleUser" data-msg-id="${escapeHtml(msg.id)}">${renderSafeMessageHtml(msg.text)}${renderTwinTranslation(msg)}</div>`)
-      } else {
-        const sourcesHtml = renderSourcesHtml(msg.sources)
+    const avatarText = getAvatarLabel(twin.name)
+    const parts = []
+    if (session.loading && !session.loaded) {
+      parts.push('<p class="dpm_empty">正在加载历史记录…</p>')
+    } else if (session.messages.length === 0 && !session.pendingUserDraft && !session.failedDraft) {
+      parts.push(`<p class="dpm_empty">向「${escapeHtml(twin.name)}」发第一条消息。</p>`)
+    } else {
+      for (const msg of session.messages) {
+        if (msg.role === 'user') {
+          parts.push(`<div class="dpm_bubbleUser" data-msg-id="${escapeHtml(msg.id)}">${renderSafeMessageHtml(msg.text)}${renderTwinTranslation(msg)}</div>`)
+        } else {
+          const sourcesHtml = renderSourcesHtml(msg.sources)
+          parts.push(`
+            <div class="dpm_msgRow" data-msg-id="${escapeHtml(msg.id)}">
+              <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
+              <div class="dpm_msgBody">
+                <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
+                <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
+                  <div>${renderSafeMessageHtml(msg.text)}</div>
+                  ${renderTwinTranslation(msg)}
+                  ${sourcesHtml}
+                </div>
+              </div>
+            </div>
+          `)
+        }
+      }
+
+      if (session.pendingUserDraft) {
+        parts.push(`<div class="dpm_bubbleUser">${renderSafeMessageHtml(session.pendingUserDraft.text)}</div>`)
+      }
+
+      if (session.streaming && session.streamingReply) {
+        const bodyHtml = session.streamingReply.text
+          ? renderSafeMessageHtml(session.streamingReply.text)
+          : `<span style="opacity:0.7">${escapeHtml(session.statusText || '正在生成回复…')}</span>`
         parts.push(`
-          <div class="dpm_msgRow" data-msg-id="${escapeHtml(msg.id)}">
+          <div class="dpm_msgRow" data-streaming-row="1">
             <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
             <div class="dpm_msgBody">
               <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
               <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
-                <div>${renderSafeMessageHtml(msg.text)}</div>
-                ${renderTwinTranslation(msg)}
-                ${sourcesHtml}
+                <div data-streaming-body="1">${bodyHtml}</div>
+                <div data-streaming-sources="1">${renderSourcesHtml(session.streamingReply.sources)}</div>
               </div>
             </div>
           </div>
         `)
       }
-    }
 
-    if (session.pendingUserDraft) {
-      parts.push(`<div class="dpm_bubbleUser">${renderSafeMessageHtml(session.pendingUserDraft.text)}</div>`)
-    }
-
-    if (session.streaming && session.streamingReply) {
-      const bodyHtml = session.streamingReply.text
-        ? renderSafeMessageHtml(session.streamingReply.text)
-        : `<span style="opacity:0.7">${escapeHtml(session.statusText || '正在生成回复…')}</span>`
-      parts.push(`
-        <div class="dpm_msgRow">
-          <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
-          <div class="dpm_msgBody">
-            <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
-            <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
-              <div>${bodyHtml}</div>
-              ${renderSourcesHtml(session.streamingReply.sources)}
+      if (session.failedDraft) {
+        const partialHtml = session.failedDraft.partialReply
+          ? `<div class="failed-draft-partial"><strong>中断前已收到的未保存片段：</strong><br />${renderSafeMessageHtml(session.failedDraft.partialReply)}</div>`
+          : ''
+        parts.push(`
+          <section class="failed-draft-card" role="alert">
+            <div class="failed-draft-head">未保存草稿（流式中断 / 未确认落盘）</div>
+            <div><strong>原问题：</strong>${escapeHtml(session.failedDraft.userText)}</div>
+            <div><strong>原因：</strong>${escapeHtml(session.failedDraft.reason)}</div>
+            ${partialHtml}
+            <div class="dpm_actions">
+              <button type="button" class="dpm_btn dpm_btnPrimary dpm_btnSm" data-retry-twin-draft="${escapeHtml(twinId)}">重试发送</button>
+              <button type="button" class="dpm_btn dpm_btnOutline dpm_btnSm" data-dismiss-twin-draft="${escapeHtml(twinId)}">忽略草稿</button>
             </div>
-          </div>
-        </div>
-      `)
+          </section>
+        `)
+      }
     }
 
-    if (session.failedDraft) {
-      const partialHtml = session.failedDraft.partialReply
-        ? `<div class="failed-draft-partial"><strong>中断前已收到的未保存片段：</strong><br />${renderSafeMessageHtml(session.failedDraft.partialReply)}</div>`
-        : ''
-      parts.push(`
-        <section class="failed-draft-card" role="alert">
-          <div class="failed-draft-head">未保存草稿（流式中断 / 未确认落盘）</div>
-          <div><strong>原问题：</strong>${escapeHtml(session.failedDraft.userText)}</div>
-          <div><strong>原因：</strong>${escapeHtml(session.failedDraft.reason)}</div>
-          ${partialHtml}
-          <div class="dpm_actions">
-            <button type="button" class="dpm_btn dpm_btnPrimary dpm_btnSm" data-retry-twin-draft="${escapeHtml(twinId)}">重试发送</button>
-            <button type="button" class="dpm_btn dpm_btnOutline dpm_btnSm" data-dismiss-twin-draft="${escapeHtml(twinId)}">忽略草稿</button>
-          </div>
-        </section>
-      `)
-    }
+    el.twinMessages.innerHTML = parts.join('')
+    lastTwinStaticState = staticState
+    scrollToBottom(el.twinMessages)
   }
-
-  el.twinMessages.innerHTML = parts.join('')
-  scrollToBottom(el.twinMessages)
 
   el.twinStatusBar.hidden = !session.streaming
   el.twinStatusText.textContent = session.statusText || '正在生成回复…'
@@ -495,9 +558,13 @@ function renderGroupView(state) {
   el.btnToggleMembers.setAttribute('aria-expanded', String(state.membersDrawerOpen))
   el.groupMembersDrawer.hidden = !state.membersDrawerOpen
   el.groupMembersHint.textContent = `共 ${detail.memberIds.length} 位角色`
-  el.groupMembersList.innerHTML = detail.memberIds.length === 0
+  const nextGroupMembersHtml = detail.memberIds.length === 0
     ? '<span class="dpm_hint">当前群聊暂无成员。</span>'
     : detail.memberIds.map(id => `<span class="dpm_recallChip">${escapeHtml(getTwinNameById(id))}</span>`).join('')
+  if (nextGroupMembersHtml !== lastGroupMembersHtml) {
+    el.groupMembersList.innerHTML = nextGroupMembersHtml
+    lastGroupMembersHtml = nextGroupMembersHtml
+  }
 
   if (detail.memberIds.length > 0) {
     el.groupMentionBar.hidden = false
@@ -506,7 +573,11 @@ function renderGroupView(state) {
       const fullName = getTwinNameById(id)
       return `<button type="button" class="dpm_mentionChip" data-insert-mention="${escapeHtml(fullName)}">@${escapeHtml(fullName)}</button>`
     }).join('')
-    el.groupMentionBar.innerHTML = allChip + memberChips
+    const nextGroupMentionHtml = allChip + memberChips
+    if (nextGroupMentionHtml !== lastGroupMentionHtml) {
+      el.groupMentionBar.innerHTML = nextGroupMentionHtml
+      lastGroupMentionHtml = nextGroupMentionHtml
+    }
   } else {
     el.groupMentionBar.hidden = true
   }
@@ -563,8 +634,12 @@ function renderGroupView(state) {
       }
     }
   }
-  el.groupMessages.innerHTML = parts.join('')
-  scrollToBottom(el.groupMessages)
+  const nextGroupMessagesHtml = parts.join('')
+  if (nextGroupMessagesHtml !== lastGroupMessagesHtml) {
+    el.groupMessages.innerHTML = nextGroupMessagesHtml
+    lastGroupMessagesHtml = nextGroupMessagesHtml
+    scrollToBottom(el.groupMessages)
+  }
 
   const isRunning = detail.state === 'running'
   el.groupInput.placeholder = detail.mode === 'discuss'
@@ -781,8 +856,16 @@ document.addEventListener('click', e => {
     el.groupInput.value = cur && !cur.endsWith(' ') ? `${cur} ${token}` : `${cur}${token}`
     syncComposerHeight(el.groupInput)
     if (store.state.activeView.kind === 'group') {
-      store.setGroupDraft(store.state.activeView.id, el.groupInput.value)
-      renderGroupView(store.state)
+      const groupId = store.state.activeView.id
+      store.setGroupDraft(groupId, el.groupInput.value)
+      const session = store.ensureGroupSession(groupId)
+      const detail = session.detail
+      el.btnGroupSend.disabled = detail?.state === 'running'
+        || session.sending
+        || !el.groupInput.value.trim()
+        || (detail?.memberIds?.length ?? 0) === 0
+        || groupActions.has(groupId)
+        || store.state.engine.status !== 'ready'
     }
     el.groupInput.focus()
   }
@@ -1143,6 +1226,7 @@ byId('application-exit-confirm').addEventListener('click', async event => {
     })
     if (response.status !== 204) throw new Error('此运行方式请在启动终端停止应用。')
     closeModal(appModal)
+    twinTools.dispose()
     store.dispose()
     byId('app').hidden = true
     const stopped = byId('application-stopped')
@@ -1157,7 +1241,7 @@ byId('application-exit-confirm').addEventListener('click', async event => {
   }
 })
 
-window.addEventListener('pagehide', () => store.dispose())
-window.addEventListener('beforeunload', () => store.dispose())
+window.addEventListener('pagehide', () => { twinTools.dispose(); store.dispose() })
+window.addEventListener('beforeunload', () => { twinTools.dispose(); store.dispose() })
 
 store.refreshEngineAndWorkspace()

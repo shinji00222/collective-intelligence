@@ -366,27 +366,29 @@ export function apply(ctx) {
   function queueChunks({ persona, sessionId, workspace, target, chunks }) {
     let queuedChunks = 0
     let duplicateChunks = 0
-    let nextTurn = store.nextImportTurn(sessionId)
-    for (const chunk of chunks) {
-      const hash = createHash('sha256').update(chunk.user + '\n\0\n' + chunk.assistant).digest('hex')
-      if (store.isImported(persona, sessionId, hash)) {
-        duplicateChunks++
-        continue
+    store.transaction(() => {
+      let nextTurn = store.nextImportTurn(sessionId)
+      for (const chunk of chunks) {
+        const hash = createHash('sha256').update(chunk.user + '\n\0\n' + chunk.assistant).digest('hex')
+        if (store.isImported(persona, sessionId, hash)) {
+          duplicateChunks++
+          continue
+        }
+        const added = store.enqueue({
+          session: sessionId,
+          turn: nextTurn--,
+          persona,
+          workspace,
+          provider: target.provider,
+          model: target.model,
+          input: JSON.stringify({ user: chunk.user, assistant: chunk.assistant }),
+          source: 'import',
+          chunk_hash: hash,
+        })
+        if (added) queuedChunks++
+        else duplicateChunks++
       }
-      const added = store.enqueue({
-        session: sessionId,
-        turn: nextTurn--,
-        persona,
-        workspace,
-        provider: target.provider,
-        model: target.model,
-        input: JSON.stringify({ user: chunk.user, assistant: chunk.assistant }),
-        source: 'import',
-        chunk_hash: hash,
-      })
-      if (added) queuedChunks++
-      else duplicateChunks++
-    }
+    })
     return { queuedChunks, duplicateChunks }
   }
 

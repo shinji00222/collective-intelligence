@@ -21,11 +21,12 @@ export function createTwinTools({ api, store, showToast }) {
     helpButton.setAttribute('aria-expanded', String(open))
     if (open) positionHelp()
   }
+  const onDocumentClick = event => {
+    if (!helpText.hidden && !event.target.closest('.dpm_twinHelp')) showHelp(false)
+  }
   window.addEventListener('resize', positionHelp)
   helpButton.addEventListener('click', () => showHelp(helpText.hidden))
-  document.addEventListener('click', event => {
-    if (!helpText.hidden && !event.target.closest('.dpm_twinHelp')) showHelp(false)
-  })
+  document.addEventListener('click', onDocumentClick)
   switches.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !helpText.hidden) {
       event.stopPropagation()
@@ -145,6 +146,7 @@ export function createTwinTools({ api, store, showToast }) {
 
   function selectTab(key) {
     clearTimeout(evalTimer)
+    clearTimeout(searchTimer)
     tab = key
     const ticket = ++visit
     const id = twinId
@@ -329,13 +331,13 @@ export function createTwinTools({ api, store, showToast }) {
       btn.disabled = busyProfile
       btn.addEventListener('click', async () => {
         if (busyProfile) return
+        if (unsaved.has(id) && !confirm('恢复历史版本会丢弃未保存的修改，继续吗？')) return
         busyProfile = true
         profileSave.disabled = true
         rebuildIndexBtn.disabled = true
         profileError.hidden = true
         renderProfileHistory(id, ticket)
         try {
-          if (unsaved.has(id) && !confirm('恢复历史版本会丢弃未保存的修改，继续吗？')) return
           await api.rollbackTwinProfile(id, hist.file)
           unsaved.delete(id)
           if (ticket === visit) await loadProfile(id, ticket)
@@ -361,10 +363,13 @@ export function createTwinTools({ api, store, showToast }) {
 
   async function loadProfile(id, ticket) {
     try {
-      const profile = await api.getTwinProfile(id)
+      const profile = await api.getTwinProfile(id, {
+        offset: 0,
+        type: cardFilter,
+        q: search.value.trim(),
+      })
       if (ticket !== visit) return
       draft = profile
-      if (search.value || cardFilter !== 'all') void loadCards()
       profileBdeTitle.textContent = '性格、原则与说话方式（当前 v' + (profile.revision ?? 1) + '）'
       if (profile.dir) {
         profileDir.textContent = profile.dir
@@ -430,12 +435,17 @@ export function createTwinTools({ api, store, showToast }) {
         : '混合检索 · 已向量化 ' + vectors + ' / ' + count + ' 条' + (vectors < count ? '，其余仅用关键词检索。' : '')
       byId('index-result').textContent = message
       embKey.value = ''
-      const profile = await api.getTwinProfile(id)
+      const profile = await api.getTwinProfile(id, {
+        offset: draft?.offset || 0,
+        type: cardFilter,
+        q: search.value.trim(),
+      })
       if (ticket !== visit) return
+      draft = { ...draft, ...profile }
       byId('emb-clear').checked = false
       byId('emb-clear-label').hidden = !profile.embedding?.keyConfigured
       embKey.placeholder = profile.embedding?.keyConfigured ? '已配置，留空保留原密钥' : '可选：API Key'
-      await loadCards(draft.offset || 0)
+      renderCards(profile)
     } catch (error) {
       if (ticket === visit) {
         profileError.textContent = error.message
@@ -611,19 +621,22 @@ export function createTwinTools({ api, store, showToast }) {
   saveJudgeBtn.addEventListener('click', async () => {
     const id = twinId
     if (!id || busyEval === id) return
+    const ticket = visit
     saveJudgeBtn.disabled = true
     try {
       const res = await api.saveTwinSettings(id, {
         judgeProvider: judgeProvider.value.trim(),
         judgeModel: judgeModel.value.trim(),
       })
-      judgeProvider.value = res.judgeProvider || ''
-      judgeModel.value = res.judgeModel || ''
+      if (ticket === visit) {
+        judgeProvider.value = res.judgeProvider || ''
+        judgeModel.value = res.judgeModel || ''
+      }
       showToast('裁判模型已保存')
     } catch (error) {
       showToast(error.message)
     } finally {
-      renderEvaluation(store.state)
+      if (ticket === visit) renderEvaluation(store.state)
     }
   })
 
@@ -636,5 +649,13 @@ export function createTwinTools({ api, store, showToast }) {
   evalStop.addEventListener('click', () => runEvaluation('cancel'))
   evalStopCal.addEventListener('click', () => runEvaluation('cancel'))
 
-  return { render }
+  function dispose() {
+    visit++
+    clearTimeout(evalTimer)
+    clearTimeout(searchTimer)
+    window.removeEventListener('resize', positionHelp)
+    document.removeEventListener('click', onDocumentClick)
+  }
+
+  return { render, dispose }
 }

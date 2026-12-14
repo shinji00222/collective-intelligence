@@ -40,29 +40,58 @@ export function writePrivateJson(path, value) {
 
 export function createCredentialVault(root) {
   const keyFile = join(root, '.model-key')
+  let cachedLocalKey = null
+  const openCache = new Map()
+  const MAX_CACHE_ENTRIES = 64
+
+  function remember(cacheKey, plaintext) {
+    if (openCache.has(cacheKey)) openCache.delete(cacheKey)
+    openCache.set(cacheKey, plaintext)
+    if (openCache.size > MAX_CACHE_ENTRIES) {
+      const oldest = openCache.keys().next().value
+      if (oldest !== undefined) openCache.delete(oldest)
+    }
+  }
+
   function localKey() {
+    if (cachedLocalKey) return cachedLocalKey
     mkdirSync(root, { recursive: true, mode: 0o700 })
     if (!existsSync(keyFile)) {
       try { writeFileSync(keyFile, randomBytes(32), { mode: 0o600, flag: 'wx' }) }
       catch (error) { if (error.code !== 'EEXIST') throw error }
     }
-    return readFileSync(keyFile)
+    cachedLocalKey = readFileSync(keyFile)
+    return cachedLocalKey
   }
   return {
     seal(value) {
-      if (process.platform === 'win32') return { scheme: 'dpapi', data: dpapi('seal', value) }
+      if (process.platform === 'win32') {
+        const record = { scheme: 'dpapi', data: dpapi('seal', value) }
+        remember(`${record.scheme}:${record.data}`, value)
+        return record
+      }
       const iv = randomBytes(12)
       const cipher = createCipheriv('aes-256-gcm', localKey(), iv)
       const data = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
-      return { scheme: 'aes-gcm', data: Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64') }
+      const record = { scheme: 'aes-gcm', data: Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64') }
+      remember(`${record.scheme}:${record.data}`, value)
+      return record
     },
     open(record) {
-      if (record.scheme === 'dpapi' && process.platform === 'win32') return dpapi('open', record.data)
+      const cacheKey = `${record?.scheme || ''}:${record?.data || ''}`
+      if (openCache.has(cacheKey)) return openCache.get(cacheKey)
+      if (record.scheme === 'dpapi' && process.platform === 'win32') {
+        const plain = dpapi('open', record.data)
+        remember(cacheKey, plain)
+        return plain
+      }
       if (record.scheme === 'aes-gcm' && process.platform !== 'win32') {
         const bytes = Buffer.from(record.data, 'base64')
         const decipher = createDecipheriv('aes-256-gcm', localKey(), bytes.subarray(0, 12))
         decipher.setAuthTag(bytes.subarray(12, 28))
-        return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString()
+        const plain = Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString()
+        remember(cacheKey, plain)
+        return plain
       }
       throw new Error('当前系统无法解锁模型密钥，请重新输入密钥。')
     },

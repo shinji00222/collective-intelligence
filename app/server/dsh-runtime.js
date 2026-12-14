@@ -228,7 +228,7 @@ export function createDshRuntime({
             CI_BRIDGE_READY_FILE: readyFile,
             CI_BRIDGE_TOKEN: token,
           },
-          stdio: ['ignore', 'pipe', 'pipe'],
+          stdio: ['ignore', 'ignore', 'pipe'],
           windowsHide: true,
         })
       } catch (error) {
@@ -442,20 +442,26 @@ export function createDshRuntime({
         try {
           while (true) {
             const { done, value } = await reader.read()
-            if (done) break
+            if (done) {
+              buffer += decoder.decode()
+              break
+            }
             buffer += decoder.decode(value, { stream: true })
+            let pos = 0
             let idx
-            while ((idx = buffer.indexOf('\n')) >= 0) {
-              const line = buffer.slice(0, idx).trim()
-              buffer = buffer.slice(idx + 1)
+            while ((idx = buffer.indexOf('\n', pos)) >= 0) {
+              const line = buffer.slice(pos, idx).trim()
+              pos = idx + 1
               if (!line) continue
               yield JSON.parse(line)
             }
+            if (pos > 0) buffer = buffer.slice(pos)
           }
           const rest = buffer.trim()
           if (rest) yield JSON.parse(rest)
         } finally {
           try { await reader.cancel() } catch {}
+          try { reader.releaseLock() } catch {}
         }
       } finally {
         signal?.removeEventListener('abort', notifyCancel)

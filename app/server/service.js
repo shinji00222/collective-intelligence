@@ -371,13 +371,19 @@ export function createProductService({
       for (const group of groups) match('group', group.id, group.name, [group.name, group.topic].filter(Boolean).join(' · '))
       for (const twin of twins) {
         if (results.length >= 50) break
-        for (const turn of engine.storage.readChatHistory(twin.id).slice().reverse()) {
-          for (const msg of mapTurnToMessages(turn)) match('twin', twin.id, twin.displayName, msg.text, msg.id)
+        const turns = engine.storage.readChatHistory(twin.id)
+        for (let i = turns.length - 1; i >= 0 && results.length < 50; i--) {
+          for (const msg of mapTurnToMessages(turns[i])) {
+            match('twin', twin.id, twin.displayName, msg.text, msg.id)
+            if (results.length >= 50) break
+          }
         }
       }
       for (const group of groups) {
         if (results.length >= 50) break
-        for (const msg of engine.groups.detail(group.id).group.messages.slice().reverse()) {
+        const msgs = engine.groups.detail(group.id).group.messages
+        for (let i = msgs.length - 1; i >= 0 && results.length < 50; i--) {
+          const msg = msgs[i]
           match('group', group.id, group.name, String(msg.text || ''), msg.id)
         }
       }
@@ -940,6 +946,7 @@ export function createProductService({
         if (activeGroupRequests.get(id)?.requestId === requestId) {
           activeGroupRequests.delete(id)
         }
+        if (lifetime.signal.aborted) return
         const prevCompleted = persistedGroupRuns.groups[id]?.completedRequests || []
         const completedRequests = prevCompleted.includes(requestId)
           ? prevCompleted
@@ -947,16 +954,25 @@ export function createProductService({
         const nextState = finalRun?.status === 'cancelled'
           ? 'interrupted'
           : (finalRun?.status === 'error' ? 'failed' : 'idle')
-        saveGroupRunState(id, {
-          state: nextState,
-          requestId,
-          completedRequests,
-        })
+        try {
+          saveGroupRunState(id, {
+            state: nextState,
+            requestId,
+            completedRequests,
+          })
+        } catch (err) {
+          logger?.warn?.(`[ci-service] failed to persist group run state: ${err?.message || err}`)
+        }
       }).catch(() => {
         if (activeGroupRequests.get(id)?.requestId === requestId) {
           activeGroupRequests.delete(id)
         }
-        saveGroupRunState(id, { state: 'failed', requestId })
+        if (lifetime.signal.aborted) return
+        try {
+          saveGroupRunState(id, { state: 'failed', requestId })
+        } catch (err) {
+          logger?.warn?.(`[ci-service] failed to persist group failure state: ${err?.message || err}`)
+        }
       })
 
       return { requestId, state: 'running' }

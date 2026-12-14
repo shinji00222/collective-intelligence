@@ -79,7 +79,10 @@ export async function startBackend({
     if (closed) return
     closed = true
     await service.close()
-    await new Promise(r => server.close(() => r()))
+    await new Promise(r => {
+      server.close(() => r())
+      server.closeIdleConnections?.()
+    })
     await runtime.stop()
   }
 

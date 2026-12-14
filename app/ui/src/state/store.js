@@ -194,11 +194,13 @@ export function createWorkspaceStore({ api, onChange }) {
       }
     }
 
+    const shouldProbeMock = !state._mockProbed || Boolean(state.mockInfo?.mock)
+    state._mockProbed = true
     const [modelsRes, twinsRes, groupsRes, mockRes] = await Promise.allSettled([
       api.getEngineModels(),
       api.listTwins(),
       api.listGroups(),
-      api.getMockInfo(),
+      shouldProbeMock ? api.getMockInfo() : Promise.resolve(state.mockInfo),
     ])
 
     if (modelsRes.status === 'fulfilled') {
@@ -410,8 +412,8 @@ export function createWorkspaceStore({ api, onChange }) {
           normalizeTwinMessage(completedTurn?.message)
             || { id: `a-${requestId}`, role: 'assistant', text: partialReply, sources: [], saved: true },
         ]
+        emit()
       }
-      emit()
       return
     }
 

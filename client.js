@@ -97,18 +97,23 @@ window.__ModuleLoader__.load({
         else if (eventName === 'done') doneResult = payload
         else if (eventName === 'error') streamError = new Error(payload?.error || '生成失败')
       }
-      while (true) {
-        const { done, value } = await reader.read()
-        if (value) buffer += decoder.decode(value, { stream: !done })
-        const parts = buffer.split(/\r?\n\r?\n/)
-        buffer = parts.pop() || ''
-        for (const part of parts) {
-          if (part.trim()) flushChunk(part)
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (value) buffer += decoder.decode(value, { stream: !done })
+          else if (done) buffer += decoder.decode()
+          const parts = buffer.split(/\r?\n\r?\n/)
+          buffer = parts.pop() || ''
+          for (const part of parts) {
+            if (part.trim()) flushChunk(part)
+          }
+          if (done) {
+            if (buffer.trim()) flushChunk(buffer)
+            break
+          }
         }
-        if (done) {
-          if (buffer.trim()) flushChunk(buffer)
-          break
-        }
+      } finally {
+        try { reader.releaseLock() } catch {}
       }
       if (streamError) throw streamError
       if (!doneResult?.turn) throw new Error('回复连接已中断，请刷新确认聊天记录后再重试')
@@ -481,13 +486,16 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (!active || !personaId) return
         let live = true
+        let inFlight = false
         const timer = setInterval(() => {
+          if (inFlight) return
+          inFlight = true
           call('/history/import/status?persona=' + encodeURIComponent(personaId)).then(
             status => {
               if (live && status.pending === 0) onDone()
             },
             () => {},
-          )
+          ).finally(() => { inFlight = false })
         }, 2000)
         return () => { live = false; clearInterval(timer) }
       }, [personaId, active])
@@ -525,15 +533,19 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (!sessionId || !state || locked) return
         let live = true
+        let inFlight = false
         const timers = new Set()
         const refresh = () => {
-          if (!live) return
+          if (!live || inFlight) return
+          inFlight = true
           call(statePath(sessionId)).then(
             value => { if (live) setState(value) },
             () => {},
-          )
+          ).finally(() => { inFlight = false })
         }
         const scheduleRefresh = () => {
+          for (const id of timers) clearTimeout(id)
+          timers.clear()
           for (const delay of [250, 1200]) {
             const id = setTimeout(() => {
               timers.delete(id)
@@ -1625,22 +1637,31 @@ window.__ModuleLoader__.load({
           setDockHost(dockEl)
           const railEl = dockEl.querySelector('.bh-workspace-rail')
           const dockRect = dockEl.getBoundingClientRect()
+          const applyBounds = next => setOverlayBounds(prev => (
+            prev
+            && prev.left === next.left
+            && prev.right === next.right
+            && prev.top === next.top
+            && prev.bottom === next.bottom
+              ? prev
+              : next
+          ))
           if (!railEl || dockRect.width <= 0) {
-            setOverlayBounds({ left: 6, right: 6, top: 6, bottom: 6 })
+            applyBounds({ left: 6, right: 6, top: 6, bottom: 6 })
             return
           }
           const railRect = railEl.getBoundingClientRect()
           const railCenter = railRect.left + railRect.width / 2
           const dockCenter = dockRect.left + dockRect.width / 2
           if (railCenter <= dockCenter) {
-            setOverlayBounds({
+            applyBounds({
               left: Math.max(6, Math.ceil(railRect.right - dockRect.left) + 6),
               right: 6,
               top: 6,
               bottom: 6,
             })
           } else {
-            setOverlayBounds({
+            applyBounds({
               left: 6,
               right: Math.max(6, Math.ceil(dockRect.right - railRect.left) + 6),
               top: 6,
@@ -1974,6 +1995,18 @@ window.__ModuleLoader__.load({
         setBusy(true); setError(''); setNotice('')
         setChatInput('')
         setPendingTurn({ twinId, user: message, text: '', status: '正在准备回复…' })
+        let pendingDeltaBuf = ''
+        let deltaRafId = 0
+        const flushPendingDeltas = () => {
+          if (deltaRafId) {
+            cancelAnimationFrame(deltaRafId)
+            deltaRafId = 0
+          }
+          if (!pendingDeltaBuf) return
+          const chunk = pendingDeltaBuf
+          pendingDeltaBuf = ''
+          setPendingTurn(prev => (prev && prev.twinId === twinId ? { ...prev, text: prev.text + chunk, status: '' } : prev))
+        }
         try {
           let result = null
           try {
@@ -1983,7 +2016,13 @@ window.__ModuleLoader__.load({
                 setPendingTurn(prev => (prev && prev.twinId === twinId ? { ...prev, status: info.message } : prev))
               },
               onDelta: delta => {
-                setPendingTurn(prev => (prev && prev.twinId === twinId ? { ...prev, text: prev.text + delta, status: '' } : prev))
+                pendingDeltaBuf += delta
+                if (!deltaRafId) {
+                  deltaRafId = requestAnimationFrame(() => {
+                    deltaRafId = 0
+                    flushPendingDeltas()
+                  })
+                }
               },
             })
           } catch (streamErr) {
@@ -1992,6 +2031,8 @@ window.__ModuleLoader__.load({
             } else {
               throw streamErr
             }
+          } finally {
+            flushPendingDeltas()
           }
           if (result?.turn) {
             setDetail(prev => (prev && prev.id === twinId

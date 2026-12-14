@@ -51,10 +51,11 @@ async function* readEvents(stream) {
       const { done, value } = await reader.read()
       buffered += decoder.decode(value, { stream: !done })
       if (done && buffered) buffered += '\n\n'
+      let pos = 0
       let newline
-      while ((newline = buffered.indexOf('\n')) !== -1) {
-        const line = buffered.slice(0, newline).replace(/\r$/, '')
-        buffered = buffered.slice(newline + 1)
+      while ((newline = buffered.indexOf('\n', pos)) !== -1) {
+        const line = buffered.slice(pos, newline).replace(/\r$/, '')
+        pos = newline + 1
         if (line.startsWith('data:')) {
           eventSize += line.length
           if (eventSize > 1024 * 1024) throw failure('模型返回了过长的流式事件。', 'MODEL_STREAM_INVALID')
@@ -65,6 +66,7 @@ async function* readEvents(stream) {
           eventSize = 0
         }
       }
+      if (pos > 0) buffered = buffered.slice(pos)
       if (done) break
       if (buffered.length + eventSize > 1024 * 1024) throw failure('模型返回了过长的流式事件。', 'MODEL_STREAM_INVALID')
     }
