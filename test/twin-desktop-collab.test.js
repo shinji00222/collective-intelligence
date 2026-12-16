@@ -260,10 +260,20 @@ test('v1 prototype: two personas inspect separate workbooks in parallel, persist
     assert.ok(detail.collab.sharedArtifacts.some(a => a.path === 'deliverables/revenue-check.md' && a.producedBy === 'alice'))
     assert.ok(detail.collab.sharedArtifacts.some(a => a.path === 'deliverables/expense-check.md' && a.producedBy === 'bob'))
 
-    // Verify private desktop persistence & isolation
-    assert.equal(engine.desktopPool.readPrivateFile('alice', 'scratch/alice-memo.txt'), '林财务私人备忘：Q2 增速良好')
-    assert.equal(engine.desktopPool.readPrivateFile('alice', 'scratch/bob-memo.txt'), null)
-    assert.equal(engine.desktopPool.readPrivateFile('bob', 'scratch/bob-memo.txt'), '周审计私人备忘：需复查差旅单号 104')
+    // After Manager collects & synthesizes, participating persona VM workspaces are auto-cleared
+    assert.equal(engine.desktopPool.readPrivateFile('alice', 'scratch/alice-memo.txt'), null)
+    assert.equal(engine.desktopPool.readPrivateFile('bob', 'scratch/bob-memo.txt'), null)
+    assert.equal(engine.desktopPool.listPrivateFiles('alice').length, 0)
+    assert.equal(engine.desktopPool.listPrivateFiles('bob').length, 0)
+
+    // Clearing single-twin chat or group chat also clears corresponding VM workspaces
+    engine.desktopPool.writePrivateFile('alice', 'tmp/note.txt', 'temp')
+    engine.clearChat('alice')
+    assert.equal(engine.desktopPool.listPrivateFiles('alice').length, 0)
+
+    engine.desktopPool.writePrivateFile('bob', 'tmp/note2.txt', 'temp2')
+    engine.groups.clear(group.id)
+    assert.equal(engine.desktopPool.listPrivateFiles('bob').length, 0)
     assert.equal(engine.desktopPool.readPrivateFile('bob', 'scratch/alice-memo.txt'), null)
 
     // Verify Manager synthesis message & ParaGUI metrics
