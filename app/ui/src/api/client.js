@@ -228,6 +228,7 @@ export function createApiClient(overrides = {}) {
         name: String(data?.name || id),
         subtitle: String(data?.subtitle || ''),
         settings: data?.settings || null,
+        vm: data?.vm && typeof data.vm === 'object' ? data.vm : null,
         language: String(data?.language || ''),
         messages,
       }

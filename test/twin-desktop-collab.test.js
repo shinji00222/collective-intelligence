@@ -117,43 +117,41 @@ test('desktop-collab helpers: ParaGUI dependency tags, disjoint-region conflict 
   }
 })
 
-test('PersonaDesktopPool: private persistence across sessions, isolation between personas, and cross-group FIFO queue', async () => {
+test('PersonaDesktopPool: dm/group scope isolation, non-blocking parallel DM+group VMs, isolated cleanup, and global concurrency cap', async () => {
   const root = mkdtempSync(join(tmpdir(), 'twin-desktop-pool-'))
   try {
-    const pool = new PersonaDesktopPool(root)
+    const pool = new PersonaDesktopPool(root, { maxConcurrent: 2 })
 
-    // Session 1: Alice writes a private file and stops.
-    const a1 = await pool.acquire('alice', { groupId: 'grp-one1' })
+    // 1. Alice opens a DM VM and writes a private DM file.
+    const dmHandle = await pool.acquire('alice')
     assert.equal(pool.status('alice').status, 'running')
-    a1.writeFile('notes/private.txt', 'Alice 私有草稿')
-    a1.release()
-    assert.equal(pool.status('alice').status, 'stopped')
-    assert.equal(pool.status('alice').bootCount, 1)
+    dmHandle.writeFile('notes/dm.txt', 'Alice 私聊文件')
 
-    // Isolation: Bob cannot see Alice's private file.
-    const b1 = await pool.acquire('bob', { groupId: 'grp-one1' })
-    assert.equal(b1.readFile('notes/private.txt'), null)
-    b1.release()
+    // 2. While DM VM is still running, Alice can ALSO open an isolated group VM without blocking!
+    const grpHandle = await pool.acquire('alice', { groupId: 'grp-one1' })
+    assert.equal(pool.status('alice', { groupId: 'grp-one1' }).status, 'running')
+    assert.equal(grpHandle.readFile('notes/dm.txt'), null, 'group VM must not see DM files')
+    grpHandle.writeFile('notes/group.txt', '群聊临时文件')
 
-    // Session 2: Alice returns in another group and still has her private file.
-    const a2 = await pool.acquire('alice', { groupId: 'grp-two2' })
-    assert.equal(a2.readFile('notes/private.txt'), 'Alice 私有草稿')
-    assert.equal(pool.status('alice').bootCount, 2)
-
-    // Concurrent acquisition from another group queues until a2 releases.
+    // 3. Global concurrency cap = 2: a 3rd VM acquisition queues FIFO until one releases.
     const order = []
-    const queuedPromise = pool.acquire('alice', { groupId: 'grp-thr3' }).then(handle => {
-      order.push('second-acquired')
-      assert.equal(handle.readFile('notes/private.txt'), 'Alice 私有草稿')
-      handle.release()
+    const queuedPromise = pool.acquire('bob', { groupId: 'grp-one1' }).then(h => {
+      order.push('third-acquired')
+      h.release()
     })
-    assert.equal(pool.status('alice').queueLength, 1)
-    order.push('first-releasing')
-    a2.release()
+    order.push('releasing-group-vm')
+    grpHandle.release()
     await queuedPromise
-    assert.deepEqual(order, ['first-releasing', 'second-acquired'])
+    assert.deepEqual(order, ['releasing-group-vm', 'third-acquired'])
+
+    // 4. Clearing the group VM workspace does NOT touch Alice's DM VM files.
+    pool.clearWorkspace('alice', { groupId: 'grp-one1' })
+    assert.equal(pool.readPrivateFile('alice', 'notes/group.txt', { groupId: 'grp-one1' }), null)
+    assert.equal(dmHandle.readFile('notes/dm.txt'), 'Alice 私聊文件')
+
+    dmHandle.release()
     assert.equal(pool.status('alice').status, 'stopped')
-    assert.equal(pool.status('alice').bootCount, 3)
+    assert.equal(pool.status('alice', { groupId: 'grp-one1' }).status, 'stopped')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -271,9 +269,11 @@ test('v1 prototype: two personas inspect separate workbooks in parallel, persist
     engine.clearChat('alice')
     assert.equal(engine.desktopPool.listPrivateFiles('alice').length, 0)
 
-    engine.desktopPool.writePrivateFile('bob', 'tmp/note2.txt', 'temp2')
+    engine.desktopPool.writePrivateFile('bob', 'tmp/note2.txt', 'temp2', { groupId: group.id })
+    engine.desktopPool.writePrivateFile('bob', 'tmp/dm-keep.txt', 'keep')
     engine.groups.clear(group.id)
-    assert.equal(engine.desktopPool.listPrivateFiles('bob').length, 0)
+    assert.equal(engine.desktopPool.listPrivateFiles('bob', { groupId: group.id }).length, 0)
+    assert.equal(engine.desktopPool.readPrivateFile('bob', 'tmp/dm-keep.txt'), 'keep', 'group clear must not wipe DM VM')
     assert.equal(engine.desktopPool.readPrivateFile('bob', 'scratch/alice-memo.txt'), null)
 
     // Verify Manager synthesis message & ParaGUI metrics

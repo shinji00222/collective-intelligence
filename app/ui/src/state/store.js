@@ -292,6 +292,7 @@ export function createWorkspaceStore({ api, onChange }) {
       // Update only the target twin's session, regardless of current activeView
       session.messages = detail.messages
       session.settings = detail.settings
+      session.vm = detail.vm || null
       session.language = detail.language
       session.loaded = true
       session.loadError = null

@@ -139,7 +139,7 @@ function buildSourcesFromTurn(turn) {
   }
 }
 
-const TWIN_SWITCHES = ['ragEnabled', 'autoTranslate', 'twoStepGeneration', 'webSearchEnabled', 'medicalSearchEnabled']
+const TWIN_SWITCHES = ['ragEnabled', 'autoTranslate', 'twoStepGeneration', 'webSearchEnabled', 'medicalSearchEnabled', 'independentDesktop']
 
 function readTwinSwitches(meta) {
   return Object.fromEntries(TWIN_SWITCHES.map(key => [key, Boolean(meta[key])]))
@@ -495,6 +495,7 @@ export function createProductService({
         name: meta.displayName || entry.displayName || entry.id,
         language: engine.getPersonaLanguage(entry.id, meta),
         settings: readTwinSwitches(meta),
+        vm: engine.desktopPool.status(entry.id),
         messages,
       }
     },
@@ -524,6 +525,7 @@ export function createProductService({
         bde: engine.storage.readBde(id),
         revision: meta.revision,
         settings: readTwinSwitches(meta),
+        vm: engine.desktopPool.status(entry.id),
         history: engine.storage.listBdeHistory(id),
         embedding: {
           endpoint: String(emb.endpoint || ''),
@@ -634,6 +636,7 @@ export function createProductService({
         : engine.storage.readPersonaMeta(entry.dir)
       return {
         settings: readTwinSwitches(meta),
+        vm: engine.desktopPool.status(entry.id),
         judgeProvider: String(meta.judgeProvider || ''),
         judgeModel: String(meta.judgeModel || ''),
       }

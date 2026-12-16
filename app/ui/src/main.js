@@ -769,6 +769,7 @@ function renderVmCardForGroup(groupLike, detail, locked, isTwinContext) {
 
   rpEl.vmSwitch.checked = allowedCount > 0
   rpEl.vmSwitch.disabled = locked || totalCount === 0
+  rpEl.vmSwitch.dataset.vmScope = 'group'
   rpEl.vmSwitch.dataset.vmGroup = groupLike.id
 
   if (runningCount > 0) {
@@ -912,13 +913,54 @@ function renderRightPanel(state) {
     return
   }
 
-  // Single twin view: show compact VM tile grid for the twin's group (or first group)
+  // Single twin view: strictly scoped to THIS twin's own DM VM (never modifies any group)
   const twin = state.twins.find(t => t.id === id) || { id, name: id, subtitle: '' }
   const session = store.ensureTwinSession(id)
-  const primaryGroup = state.groups.find(g => (g.memberIds || []).includes(id)) || state.groups[0] || null
-  const primaryDetail = primaryGroup ? state.groupSessions.get(primaryGroup.id)?.detail || null : null
-  const primaryLocked = primaryGroup ? (primaryGroup.state === 'running' || groupActions.has(primaryGroup.id)) : true
-  renderVmCardForGroup(primaryGroup, primaryDetail, primaryLocked, true)
+  const dmAllowed = Boolean(session.settings?.independentDesktop)
+  const dmRunning = dmAllowed && session.vm?.status === 'running'
+  const dmLocked = Boolean(session.streaming) || groupActions.has(`dm:${id}`)
+  const shortTwinName = twin.name.split('·')[0].trim() || twin.name
+
+  rpEl.vmCard.hidden = false
+  rpEl.vmSwitch.checked = dmAllowed
+  rpEl.vmSwitch.disabled = dmLocked
+  rpEl.vmSwitch.dataset.vmScope = 'dm'
+  rpEl.vmSwitch.dataset.vmTarget = id
+  delete rpEl.vmSwitch.dataset.vmGroup
+
+  if (dmRunning) {
+    rpEl.vmBadge.className = 'dpm_rpVmBadge is-running'
+    rpEl.vmBadge.textContent = '1 运行中'
+  } else if (dmAllowed) {
+    rpEl.vmBadge.className = 'dpm_rpVmBadge is-ready'
+    rpEl.vmBadge.textContent = '私聊已授权'
+  } else {
+    rpEl.vmBadge.className = 'dpm_rpVmBadge'
+    rpEl.vmBadge.textContent = '已关闭'
+  }
+  rpEl.vmSummary.textContent = '私聊独立虚拟机与群聊完全隔离，清空对话时自动清空。'
+  rpEl.vmList.hidden = false
+  const dmCls = dmRunning ? 'is-running' : (dmAllowed ? 'is-allowed' : '')
+  const dmState = dmRunning
+    ? '运行中'
+    : dmAllowed
+      ? (session.vm?.fileCount > 0 ? `待命 · ${session.vm.fileCount}文件` : '已授权·待命')
+      : '未开'
+  rpEl.vmList.innerHTML = `
+    <button
+      type="button"
+      class="dpm_rpVmTile ${dmCls}"
+      data-toggle-dm-vm="${escapeHtml(id)}"
+      ${dmLocked ? 'disabled' : ''}
+      title="${escapeHtml(twin.name)}（私聊独立虚拟机）"
+    >
+      <span class="dpm_rpVmTileTop">
+        <span class="dpm_rpVmDot ${dmCls}" aria-hidden="true"></span>
+        <span class="dpm_rpVmTileName">${escapeHtml(shortTwinName)}</span>
+      </span>
+      <span class="dpm_rpVmTileState">${escapeHtml(dmState)}</span>
+    </button>
+  `
   rpEl.sessionSettingsBtn.disabled = false
   rpEl.sessionSettingsBtn.title = '打开人设与记忆'
   rpEl.addMemberBtn.disabled = false
@@ -1367,9 +1409,30 @@ async function updateGroupVmPermissions(targetGroupId, computeNext) {
   }
 }
 
+async function updateDmVmPermission(twinId, nextEnabled) {
+  const lockKey = `dm:${twinId}`
+  if (!twinId || groupActions.has(lockKey)) return
+  groupActions.add(lockKey)
+  render(store.state)
+  try {
+    await api.saveTwinSettings(twinId, { independentDesktop: nextEnabled })
+    await store.reloadTwinDetail(twinId)
+    showToast(nextEnabled ? '已开启该角色私聊虚拟机权限' : '已关闭该角色私聊虚拟机权限')
+  } catch (error) {
+    showToast(`切换私聊虚拟机权限失败：${error.message}`)
+  } finally {
+    groupActions.delete(lockKey)
+    render(store.state)
+  }
+}
+
 rpEl.vmSwitch.addEventListener('change', () => {
-  const targetGroupId = rpEl.vmSwitch.dataset.vmGroup || ''
   const nextEnabled = rpEl.vmSwitch.checked
+  if (rpEl.vmSwitch.dataset.vmScope === 'dm') {
+    updateDmVmPermission(rpEl.vmSwitch.dataset.vmTarget || '', nextEnabled)
+    return
+  }
+  const targetGroupId = rpEl.vmSwitch.dataset.vmGroup || ''
   updateGroupVmPermissions(targetGroupId, detail => ({
     independentDesktop: nextEnabled,
     desktopMemberIds: nextEnabled ? null : [],
@@ -1399,6 +1462,13 @@ rpEl.addMemberBtn.addEventListener('click', e => {
   }
 })
 rpEl.panel.addEventListener('click', e => {
+  const dmTileBtn = e.target.closest('[data-toggle-dm-vm]')
+  if (dmTileBtn) {
+    const twinId = dmTileBtn.dataset.toggleDmVm
+    const cur = Boolean(store.ensureTwinSession(twinId).settings?.independentDesktop)
+    updateDmVmPermission(twinId, !cur)
+    return
+  }
   const vmTileBtn = e.target.closest('[data-toggle-vm-member]')
   if (vmTileBtn) {
     const memberId = vmTileBtn.dataset.toggleVmMember
