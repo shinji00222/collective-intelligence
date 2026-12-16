@@ -327,8 +327,8 @@ function renderSidebar(state) {
   el.groupListEmpty.hidden = filteredGroups.length > 0
   const nextGroupListHtml = filteredGroups.map(group => {
     const selected = state.activeView.kind === 'group' && state.activeView.id === group.id
-    const modeText = group.mode === 'discuss' ? '讨论模式' : '@点名/主持'
-    const indepText = group.independentFirst ? ' · 先独立表态' : ''
+    const modeText = group.independentDesktop ? '独立桌面协作' : (group.mode === 'discuss' ? '讨论模式' : '@点名/主持')
+    const indepText = !group.independentDesktop && group.independentFirst ? ' · 先独立表态' : ''
     const stateTag = group.state === 'running'
       ? '<span class="dpm_pulseDot" title="讨论中"></span>'
       : group.state === 'interrupted'
@@ -527,8 +527,12 @@ function renderGroupView(state) {
     error: null,
   }
 
-  const modeLabel = detail.mode === 'discuss' ? '自由讨论（多轮互评）' : '@点名 / 主持挑人'
-  const indepLabel = detail.independentFirst ? '先独立表态：开' : '先独立表态：关'
+  const modeLabel = detail.independentDesktop
+    ? '独立桌面协作（Manager 派发）'
+    : (detail.mode === 'discuss' ? '自由讨论（多轮互评）' : '@点名 / 主持挑人')
+  const indepLabel = detail.independentDesktop
+    ? `共享产物：${detail.collab?.sharedArtifacts?.length || 0} 份`
+    : (detail.independentFirst ? '先独立表态：开' : '先独立表态：关')
 
   el.stageTopTitle.textContent = detail.name
   el.stageTopSub.hidden = false
@@ -777,6 +781,7 @@ function openCreateGroupModal(group = null) {
   byId('input-group-smart-pick').checked = Boolean(group?.smartPick)
   el.selectGroupMode.value = group?.mode || 'mention'
   el.inputGroupIndependent.checked = group?.independentFirst ?? true
+  byId('input-group-independent-desktop').checked = Boolean(group?.independentDesktop)
   selectedGroupMemberIds.clear()
   for (const id of group?.memberIds || []) selectedGroupMemberIds.add(id)
   renderGroupMemberPicker()
@@ -954,6 +959,7 @@ el.formCreateGroup.addEventListener('submit', async e => {
   try {
     const settings = {
       name, memberIds, mode, independentFirst,
+      independentDesktop: byId('input-group-independent-desktop').checked,
       topic: byId('input-group-topic').value,
       rounds: Number(byId('input-group-rounds').value),
       smartPick: byId('input-group-smart-pick').checked,

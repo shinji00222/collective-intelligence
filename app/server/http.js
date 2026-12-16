@@ -322,6 +322,14 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
         sendJson(res, 200, result, origin)
         return
       }
+      if (method === 'GET' && (params = matchPath(pathname, /^\/api\/groups\/([^/]+)\/collab$/))) {
+        sendJson(res, 200, service.getGroupCollab(params[0]), origin)
+        return
+      }
+      if (method === 'POST' && (params = matchPath(pathname, /^\/api\/groups\/([^/]+)\/collab\/files$/))) {
+        sendJson(res, 200, service.seedGroupSharedFile(params[0], await readJsonBody(req, maxBodyBytes)), origin)
+        return
+      }
 
       throw new ApiError(404, 'NOT_FOUND', `未找到接口：${method} ${pathname}`)
     } catch (error) {

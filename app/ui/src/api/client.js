@@ -325,6 +325,7 @@ export function createApiClient(overrides = {}) {
             memberIds: Array.isArray(g.memberIds) ? g.memberIds.map(String) : [],
             mode: g.mode === 'discuss' ? 'discuss' : 'mention',
             independentFirst: Boolean(g.independentFirst),
+            independentDesktop: Boolean(g.independentDesktop),
             state: ['idle', 'running', 'interrupted', 'failed'].includes(g.state) ? g.state : 'idle',
           }))
         : []
@@ -343,6 +344,7 @@ export function createApiClient(overrides = {}) {
         memberIds: Array.isArray(g?.memberIds) ? g.memberIds.map(String) : settings.memberIds,
         mode: g?.mode === 'discuss' ? 'discuss' : 'mention',
         independentFirst: typeof g?.independentFirst === 'boolean' ? g.independentFirst : Boolean(settings.independentFirst),
+        independentDesktop: typeof g?.independentDesktop === 'boolean' ? g.independentDesktop : Boolean(settings.independentDesktop),
         state: ['idle', 'running', 'interrupted', 'failed'].includes(g?.state) ? g.state : 'idle',
       }
     },
@@ -361,6 +363,8 @@ export function createApiClient(overrides = {}) {
         memberIds: Array.isArray(data?.memberIds) ? data.memberIds.map(String) : [],
         mode: data?.mode === 'discuss' ? 'discuss' : 'mention',
         independentFirst: Boolean(data?.independentFirst),
+        independentDesktop: Boolean(data?.independentDesktop),
+        collab: data?.collab && typeof data.collab === 'object' ? data.collab : null,
         state: ['idle', 'running', 'interrupted', 'failed'].includes(data?.state) ? data.state : 'idle',
         messages,
         error: data?.error && typeof data.error === 'object'
@@ -382,6 +386,17 @@ export function createApiClient(overrides = {}) {
 
     clearGroup(id) {
       return requestJson(`/api/groups/${encodeURIComponent(id)}/clear`, { method: 'POST' })
+    },
+
+    getGroupCollab(id) {
+      return requestJson(`/api/groups/${encodeURIComponent(id)}/collab`)
+    },
+
+    seedGroupSharedFile(id, body) {
+      return requestJson(`/api/groups/${encodeURIComponent(id)}/collab/files`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      })
     },
 
     async sendGroupMessage(id, { message, requestId }) {

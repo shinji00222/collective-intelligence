@@ -202,6 +202,9 @@ export function mapGroupMessage(msg) {
   if (Array.isArray(msg.webSources) && msg.webSources.length) {
     out.sources = { ...(out.sources || {}), webSources: msg.webSources }
   }
+  if (msg.collab && typeof msg.collab === 'object') {
+    out.collab = msg.collab
+  }
   return out
 }
 
@@ -790,6 +793,7 @@ export function createProductService({
         groups: res.groups.map(g => ({
           id: g.id,
           name: g.name,
+          independentDesktop: Boolean(g.settings?.independentDesktop),
         })),
       }
     },
@@ -808,6 +812,10 @@ export function createProductService({
       if (typeof independentFirst !== 'boolean') {
         throw new ApiError(400, 'INVALID_INPUT', 'independentFirst 必须为布尔值')
       }
+      const independentDesktop = body.independentDesktop === undefined ? false : body.independentDesktop
+      if (typeof independentDesktop !== 'boolean') {
+        throw new ApiError(400, 'INVALID_INPUT', 'independentDesktop 必须为布尔值')
+      }
       try {
         const group = engine.groups.create({
           name,
@@ -816,6 +824,7 @@ export function createProductService({
           settings: {
             mode,
             independentFirst,
+            independentDesktop,
             smartPick: body.smartPick,
             ...(body.rounds !== undefined ? { rounds: body.rounds } : {}),
             ...(body.maxResponders !== undefined ? { maxResponders: body.maxResponders } : {}),
@@ -824,6 +833,7 @@ export function createProductService({
         return {
           id: group.id,
           name: group.name,
+          independentDesktop: Boolean(group.settings?.independentDesktop),
         }
       } catch (error) {
         throw new ApiError(400, 'INVALID_INPUT', error?.message || '创建群聊失败')
@@ -843,6 +853,8 @@ export function createProductService({
         smartPick: Boolean(detail.group.settings?.smartPick),
         mode: detail.group.settings?.mode || 'mention',
         independentFirst: Boolean(detail.group.settings?.independentFirst),
+        independentDesktop: Boolean(detail.group.settings?.independentDesktop),
+        collab: detail.collab || null,
         state,
         ...(activeReq ? { activeRequestId: activeReq.requestId } : {}),
         messages: (detail.group.messages || []).map(mapGroupMessage),
@@ -864,9 +876,15 @@ export function createProductService({
       try {
         const group = engine.groups.update({
           id, name, topic: body.topic, members: body.memberIds,
-          settings: { mode: body.mode, rounds: body.rounds, smartPick: body.smartPick, independentFirst: body.independentFirst },
+          settings: {
+            mode: body.mode,
+            rounds: body.rounds,
+            smartPick: body.smartPick,
+            independentFirst: body.independentFirst,
+            ...(typeof body.independentDesktop === 'boolean' ? { independentDesktop: body.independentDesktop } : {}),
+          },
         })
-        return { id: group.id, name: group.name }
+        return { id: group.id, name: group.name, independentDesktop: Boolean(group.settings?.independentDesktop) }
       } catch (error) {
         throw new ApiError(400, 'INVALID_INPUT', error.message)
       }
@@ -898,6 +916,28 @@ export function createProductService({
       const result = engine.groups.clear(id)
       saveGroupRunState(id, { state: 'idle', requestId: null, completedRequests: [] })
       return result
+    },
+
+    getGroupCollab(id) {
+      assertGroupExists(id)
+      return engine.groups.collab(id)
+    },
+
+    seedGroupSharedFile(id, body = {}) {
+      assertGroupExists(id)
+      const filePath = typeof body.path === 'string' ? body.path.trim() : ''
+      if (!filePath) throw new ApiError(400, 'INVALID_INPUT', '请提供共享文件路径')
+      try {
+        return engine.groups.seedSharedFile({
+          id,
+          path: filePath,
+          content: typeof body.content === 'string' ? body.content : '',
+          region: typeof body.region === 'string' ? body.region : '*',
+          observation: typeof body.observation === 'string' ? body.observation : '群共享初始文件',
+        })
+      } catch (error) {
+        throw new ApiError(400, 'INVALID_INPUT', error?.message || '写入群共享文件失败')
+      }
     },
 
     sendGroupMessage(groupId, body = {}) {

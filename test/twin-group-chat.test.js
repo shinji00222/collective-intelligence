@@ -72,9 +72,11 @@ test('group helpers: mentions, moderator parsing, prefixes, settings', () => {
   assert.equal(stripSpeakerPrefix('先做个心电图。', '王医生'), '先做个心电图。')
 
   assert.deepEqual(normalizeGroupSettings({ mode: 'discuss', rounds: 9, maxResponders: 0, independentFirst: true }), {
-    mode: 'discuss', rounds: 5, maxResponders: 1, independentFirst: true, smartPick: false,
+    mode: 'discuss', rounds: 5, maxResponders: 1, independentFirst: true, smartPick: false, independentDesktop: false,
   })
-  assert.deepEqual(normalizeGroupSettings({ mode: 'weird' }), { mode: 'mention', rounds: 2, maxResponders: 2, independentFirst: false, smartPick: false })
+  assert.deepEqual(normalizeGroupSettings({ mode: 'weird' }), {
+    mode: 'mention', rounds: 2, maxResponders: 2, independentFirst: false, smartPick: false, independentDesktop: false,
+  })
 
   assert.deepEqual(rotateMembers(['a', 'b', 'c'], 1), ['b', 'c', 'a'])
   assert.deepEqual(pickFallbackResponders(members, [{ role: 'twin', speakerId: 'dr-wang' }], 2), ['dr-li', 'dr-zhao'])
