@@ -694,6 +694,11 @@ const rpEl = {
   toggleBtn: byId('btn-toggle-right-panel'),
   sessionSettingsBtn: byId('btn-rp-session-settings'),
   sessionBody: byId('rp-session-body'),
+  vmCard: byId('rp-vm-card'),
+  vmBadge: byId('rp-vm-badge'),
+  vmSwitch: byId('rp-vm-switch'),
+  vmSummary: byId('rp-vm-summary'),
+  vmList: byId('rp-vm-list'),
   memberCount: byId('rp-member-count'),
   addMemberBtn: byId('btn-rp-add-member'),
   memberList: byId('rp-member-list'),
@@ -789,6 +794,46 @@ function renderRightPanel(state) {
     }
 
     const artifacts = Array.isArray(detail.collab?.sharedArtifacts) ? detail.collab.sharedArtifacts : []
+    const desktops = Array.isArray(detail.collab?.personaDesktops) ? detail.collab.personaDesktops : []
+    const vmEnabled = Boolean(detail.independentDesktop)
+    const totalVms = desktops.length || memberIds.length
+    const runningVms = vmEnabled ? desktops.filter(d => d?.status === 'running').length : 0
+
+    rpEl.vmCard.hidden = false
+    rpEl.vmSwitch.checked = vmEnabled
+    rpEl.vmSwitch.disabled = locked || memberIds.length === 0
+    if (!vmEnabled) {
+      rpEl.vmBadge.className = 'dpm_rpVmBadge'
+      rpEl.vmBadge.textContent = '已关闭'
+      rpEl.vmSummary.textContent = '开启后每个成员拥有独立沙箱桌面，由 Manager 派发并行执行。'
+      rpEl.vmList.hidden = true
+    } else {
+      rpEl.vmBadge.className = `dpm_rpVmBadge ${runningVms > 0 ? 'is-running' : 'is-ready'}`
+      rpEl.vmBadge.textContent = `${runningVms}/${totalVms} 运行中`
+      rpEl.vmSummary.textContent = runningVms > 0
+        ? `当前有 ${runningVms} 个虚拟机正在执行任务`
+        : `共 ${totalVms} 个角色虚拟机待机就绪`
+      const rows = (desktops.length ? desktops : memberIds.map(mid => ({ personaId: mid, status: 'stopped', fileCount: 0 }))).map(d => {
+        const pid = d.personaId || d.id || ''
+        const name = getTwinNameById(pid)
+        const isRun = d.status === 'running'
+        const stateLabel = isRun
+          ? '运行中'
+          : (d.fileCount > 0 ? `待机 · ${d.fileCount} 文件` : '待机')
+        return `
+          <div class="dpm_rpVmItem">
+            <span class="dpm_rpVmItemName" title="${escapeHtml(name)}">
+              <span class="dpm_rpVmDot${isRun ? ' is-running' : ''}" aria-hidden="true"></span>
+              <span>${escapeHtml(name)}</span>
+            </span>
+            <span class="dpm_rpVmState${isRun ? ' is-running' : ''}">${escapeHtml(stateLabel)}</span>
+          </div>
+        `
+      }).join('')
+      rpEl.vmList.innerHTML = rows
+      rpEl.vmList.hidden = totalVms === 0
+    }
+
     const sources = collectMessageSources(detail.messages)
     const totalFiles = artifacts.length + sources.length
     rpEl.fileCount.hidden = totalFiles === 0
@@ -816,6 +861,7 @@ function renderRightPanel(state) {
   }
 
   // Single twin view
+  rpEl.vmCard.hidden = true
   const twin = state.twins.find(t => t.id === id) || { id, name: id, subtitle: '' }
   const session = store.ensureTwinSession(id)
   rpEl.sessionSettingsBtn.disabled = false
@@ -1236,6 +1282,36 @@ byId('btn-clear-group').addEventListener('click', () => {
 
 el.btnToggleMembers.addEventListener('click', toggleRightPanel)
 rpEl.toggleBtn.addEventListener('click', toggleRightPanel)
+rpEl.vmSwitch.addEventListener('change', async () => {
+  const { kind, id } = store.state.activeView
+  if (kind !== 'group') return
+  const detail = store.ensureGroupSession(id).detail
+  if (!detail) return
+  const nextEnabled = rpEl.vmSwitch.checked
+  if (groupActions.has(id)) return
+  groupActions.add(id)
+  render(store.state)
+  try {
+    await api.updateGroup(id, {
+      name: detail.name,
+      topic: detail.topic || '',
+      memberIds: detail.memberIds || [],
+      mode: detail.mode || 'mention',
+      rounds: detail.rounds || 2,
+      smartPick: Boolean(detail.smartPick),
+      independentFirst: Boolean(detail.independentFirst),
+      independentDesktop: nextEnabled,
+    })
+    await store.reloadGroupDetail(id)
+    showToast(nextEnabled ? '已开启独立虚拟机协作' : '已关闭独立虚拟机协作')
+  } catch (error) {
+    rpEl.vmSwitch.checked = !nextEnabled
+    showToast(`切换虚拟机状态失败：${error.message}`)
+  } finally {
+    groupActions.delete(id)
+    render(store.state)
+  }
+})
 rpEl.sessionSettingsBtn.addEventListener('click', e => {
   e.preventDefault()
   e.stopPropagation()

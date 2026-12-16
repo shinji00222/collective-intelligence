@@ -378,6 +378,24 @@
             <div id="rp-session-body" class="dpm_rpBody"></div>
           </details>
 
+          <div id="rp-vm-card" class="dpm_rpVmWrap" hidden>
+            <div class="dpm_rpVmCard">
+              <div class="dpm_rpVmHead">
+                <span class="dpm_rpVmTitle">
+                  <svg class="dpm_rpIcon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                    <rect x="2" y="3" width="14" height="9.5" rx="1.8" stroke="currentColor" stroke-width="1.35"/>
+                    <path d="M6.2 15h5.6M9 12.5V15" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+                  </svg>
+                  <span>虚拟机</span>
+                  <span id="rp-vm-badge" class="dpm_rpVmBadge">已关闭</span>
+                </span>
+                <input id="rp-vm-switch" class="dpm_switch" type="checkbox" role="switch" aria-label="开启或关闭独立虚拟机协作" />
+              </div>
+              <div id="rp-vm-summary" class="dpm_rpVmSummary"></div>
+              <div id="rp-vm-list" class="dpm_rpVmList" hidden></div>
+            </div>
+          </div>
+
           <details id="rp-sec-members" class="dpm_rpSection" open>
             <summary class="dpm_rpSummary">
               <span class="dpm_rpSummaryLeft">
