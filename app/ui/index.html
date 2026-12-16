@@ -123,6 +123,13 @@
                   <option value="starting">引擎启动中</option>
                 </select>
               </div>
+
+              <button id="btn-toggle-right-panel" class="dpm_iconBtn" type="button" title="展开或收起右侧栏" aria-label="展开或收起右侧栏" aria-expanded="false" aria-controls="right-panel">
+                <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <rect x="2.25" y="2.75" width="13.5" height="12.5" rx="2.25" stroke="currentColor" stroke-width="1.35"/>
+                  <path d="M11.25 3v12" stroke="currentColor" stroke-width="1.35"/>
+                </svg>
+              </button>
             </div>
           </header>
 
@@ -348,6 +355,77 @@
             </div>
           </section>
         </main>
+
+        <aside id="right-panel" class="dpm_rightPanel" aria-label="会话信息与成员侧栏" hidden>
+          <details id="rp-sec-session" class="dpm_rpSection">
+            <summary class="dpm_rpSummary">
+              <span class="dpm_rpSummaryLeft">
+                <span class="dpm_rpChevron" aria-hidden="true">›</span>
+                <svg class="dpm_rpIcon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <path d="M3 5h12M3 9h9M3 13h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                </svg>
+                <span class="dpm_rpTitle">会话</span>
+              </span>
+              <span class="dpm_rpSummaryRight">
+                <button id="btn-rp-session-settings" class="dpm_rpActionBtn" type="button" title="会话与成员设置" aria-label="会话与成员设置">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="m10 4-.6 2.3-1.5.9L5.7 6.5l-2 3.5 1.7 1.6v1L3.7 14l2 3.5 2.2-.7 1.5.9L10 20h4l.6-2.3 1.5-.9 2.2.7 2-3.5-1.7-1.4v-1l1.7-1.6-2-3.5-2.2.7-1.5-.9L14 4z"/>
+                    <circle cx="12" cy="12" r="2.6"/>
+                  </svg>
+                </button>
+              </span>
+            </summary>
+            <div id="rp-session-body" class="dpm_rpBody"></div>
+          </details>
+
+          <details id="rp-sec-members" class="dpm_rpSection" open>
+            <summary class="dpm_rpSummary">
+              <span class="dpm_rpSummaryLeft">
+                <span class="dpm_rpChevron" aria-hidden="true">›</span>
+                <svg class="dpm_rpIcon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <circle cx="6.8" cy="6.2" r="2.3" stroke="currentColor" stroke-width="1.35"/>
+                  <path d="M2.5 13.8c.5-2.2 2.1-3.5 4.3-3.5s3.8 1.3 4.3 3.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+                  <circle cx="12.6" cy="7" r="1.8" stroke="currentColor" stroke-width="1.25"/>
+                  <path d="M11.8 10.4c1.7.3 3 1.3 3.5 3.2" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/>
+                </svg>
+                <span class="dpm_rpTitle">成员</span>
+              </span>
+              <span class="dpm_rpSummaryRight">
+                <span id="rp-member-count" class="dpm_rpCount">0</span>
+                <button id="btn-rp-add-member" class="dpm_rpActionBtn" type="button" title="管理成员" aria-label="管理成员">
+                  <svg width="14" height="14" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                    <path d="M9 3.5v11M3.5 9h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  </svg>
+                </button>
+              </span>
+            </summary>
+            <div class="dpm_rpBody dpm_rpMembersBody">
+              <div class="dpm_rpSubhead">由你管理</div>
+              <div class="dpm_rpMemberRow is-self">
+                <span class="dpm_rpAvatar is-circle" aria-hidden="true">你</span>
+                <span class="dpm_rpMemberName">你</span>
+              </div>
+              <div id="rp-member-list" class="dpm_rpMemberList"></div>
+            </div>
+          </details>
+
+          <details id="rp-sec-files" class="dpm_rpSection dpm_rpSectionFooter">
+            <summary class="dpm_rpSummary">
+              <span class="dpm_rpSummaryLeft">
+                <span class="dpm_rpChevron" aria-hidden="true">›</span>
+                <svg class="dpm_rpIcon" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                  <path d="M5 2.5h5.5L14 6v9.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+                  <path d="M10.5 2.5V6H14" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+                </svg>
+                <span class="dpm_rpTitle">对话文件</span>
+              </span>
+              <span class="dpm_rpSummaryRight">
+                <span id="rp-file-count" class="dpm_rpCount" hidden>0</span>
+              </span>
+            </summary>
+            <div id="rp-file-list" class="dpm_rpBody"></div>
+          </details>
+        </aside>
       </div>
       </div>
     </div>
