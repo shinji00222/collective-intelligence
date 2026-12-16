@@ -799,7 +799,7 @@ export function createProductService({
           independentFirst: Boolean(g.settings?.independentFirst),
           independentDesktop: Boolean(g.settings?.independentDesktop),
           desktopMemberIds: Array.isArray(g.settings?.desktopMemberIds) ? g.settings.desktopMemberIds : null,
-          state: deriveGroupState(g.id, engine.groups.runStatus(g.id)),
+          state: deriveGroupState(g.id, engine.groups.detail(g.id)?.run || null),
         })),
       }
     },
