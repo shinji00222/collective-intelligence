@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createTwinEngine } from '../lib/twin/engine.js'
+import { TwinGroupStore } from '../lib/twin/group.js'
 import {
   GroupSharedBus,
   PersonaDesktopPool,
@@ -11,6 +12,7 @@ import {
   partitionBatchForConflicts,
   regionsOverlap,
   resolveSelfContainedInstruction,
+  runDesktopCollabTurn,
 } from '../lib/twin/desktop-collab.js'
 
 function createFakeLlm(handler) {
@@ -358,6 +360,66 @@ test('Manager verification catches unverified Fig. 4 style claim and retries ONL
     assert.equal(summaryMsg.collab.metrics.retriesAttempted, 1)
     assert.equal(summaryMsg.collab.metrics.verifiedCount, 2)
     assert.equal(summaryMsg.collab.metrics.failedCount, 0)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('ParaGUIBench regressions: disjoint-region merge, empty-file protection, wrong filename rejection, and global step budget cap', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-collab-paragui-reg-'))
+  try {
+    // 1. Disjoint-region writes to the same file preserve both regions (Alice Ch1 + Bob Ch2)
+    const bus = new GroupSharedBus(join(root, 'shared-1'), 'grp-reg-1')
+    bus.publishArtifact({ path: 'report.md', content: '第一章：背景分析', region: 'Chapter1', expectedBaseVersion: 0, producedBy: 'alice', round: 1, taskId: 't1', observation: '已写第一章' })
+    bus.publishArtifact({ path: 'report.md', content: '第二章：架构方案', region: 'Chapter2', expectedBaseVersion: 0, producedBy: 'bob', round: 1, taskId: 't2', observation: '已写第二章' })
+    const merged = bus.readArtifact('report.md')
+    assert.ok(merged.content.includes('第一章：背景分析'), 'Alice region must be preserved')
+    assert.ok(merged.content.includes('第二章：架构方案'), 'Bob region must be preserved')
+
+    // 2 & 3. Empty file does not overwrite existing valid artifact; wrong filename fails verification
+    const bus2 = new GroupSharedBus(join(root, 'shared-2'), 'grp-reg-2')
+    bus2.seedArtifact('deliverables/spec.md', '原有有效规范正文', { producedBy: 'user' })
+    const pool = new PersonaDesktopPool(join(root, 'desktops'))
+    const groupStore = new TwinGroupStore(join(root, 'groups'))
+    const group = groupStore.create({ name: '回归测试群', members: ['alice', 'bob'], settings: { independentDesktop: true } })
+    const makeRun = () => ({ controller: new AbortController(), typing: new Set(), plan: [] })
+
+    await runDesktopCollabTurn({
+      group,
+      members: [{ id: 'alice', displayName: 'Alice' }, { id: 'bob', displayName: 'Bob' }],
+      userTask: '更新规范并产出评审',
+      store: groupStore,
+      desktopPool: pool,
+      sharedBus: bus2,
+      run: makeRun(),
+      target: { provider: 'mock', model: 'mock' },
+      options: { maxRounds: 1, maxRetriesPerSubtask: 0, maxStepsPerSubtask: 5, globalStepBudget: 5 },
+      planRound: async ({ round }) => (round === 1 ? {
+        done: false,
+        tasks: [
+          { taskId: 'r1-t1-alice', assigneeId: 'alice', goal: '更新 spec', targetFile: 'deliverables/spec.md', targetRegion: '*' },
+          { taskId: 'r1-t2-bob', assigneeId: 'bob', goal: '写 review', targetFile: 'deliverables/review.md', targetRegion: '*' },
+        ],
+      } : { done: true, tasks: [] }),
+      executeWorker: async ({ memberId }) => {
+        if (memberId === 'alice') {
+          // Empty content + claims 5 steps
+          return JSON.stringify({ status: 'ok', stepsUsed: 5, summary: '空提交', deliverables: [{ path: 'deliverables/spec.md', region: '*', content: '   ', observation: 'empty' }] })
+        }
+        // Wrong filename + claims 5 steps
+        return JSON.stringify({ status: 'ok', stepsUsed: 5, summary: '错名提交', deliverables: [{ path: 'deliverables/wrong-name.md', region: '*', content: '误写文件', observation: 'wrong' }] })
+      },
+      synthesizeFinal: async () => 'done',
+    })
+
+    // Existing valid spec.md must remain intact (not overwritten by empty content)
+    assert.equal(bus2.readArtifact('deliverables/spec.md')?.content, '原有有效规范正文')
+    // Wrong filename must not be published or verified
+    assert.equal(bus2.readArtifact('deliverables/wrong-name.md'), null)
+    const lastSummary = groupStore.require(group.id).messages.at(-1)
+    assert.equal(lastSummary.collab.metrics.verifiedCount, 0)
+    // 5. Global step budget = 5 must NOT be exceeded by two parallel workers (was 10 before fix)
+    assert.ok(lastSummary.collab.metrics.totalSteps <= 5, `expected totalSteps <= 5, got ${lastSummary.collab.metrics.totalSteps}`)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
