@@ -860,10 +860,53 @@ function renderRightPanel(state) {
     return
   }
 
-  // Single twin view
-  rpEl.vmCard.hidden = true
+  // Single twin view: also show compact VM overview card so VM status is always visible
   const twin = state.twins.find(t => t.id === id) || { id, name: id, subtitle: '' }
   const session = store.ensureTwinSession(id)
+  rpEl.vmCard.hidden = false
+  const vmGroups = state.groups.filter(g => g.independentDesktop)
+  let totalRunningVms = 0
+  let totalEnabledVms = 0
+  for (const g of vmGroups) {
+    const gDetail = state.groupSessions.get(g.id)?.detail
+    const gDesktops = Array.isArray(gDetail?.collab?.personaDesktops) ? gDetail.collab.personaDesktops : []
+    totalRunningVms += gDesktops.filter(d => d?.status === 'running').length
+    totalEnabledVms += gDesktops.length || (g.memberIds?.length || 0)
+  }
+  const primaryGroup = state.groups.find(g => (g.memberIds || []).includes(id)) || state.groups[0] || null
+  rpEl.vmSwitch.checked = Boolean(primaryGroup?.independentDesktop)
+  rpEl.vmSwitch.disabled = !primaryGroup || primaryGroup.state === 'running' || groupActions.has(primaryGroup.id)
+  if (!primaryGroup) {
+    rpEl.vmBadge.className = 'dpm_rpVmBadge'
+    rpEl.vmBadge.textContent = '0 运行中'
+    rpEl.vmSummary.textContent = '新建或打开一个群聊即可开启独立虚拟机协作。'
+    rpEl.vmList.hidden = true
+  } else if (vmGroups.length === 0) {
+    rpEl.vmBadge.className = 'dpm_rpVmBadge'
+    rpEl.vmBadge.textContent = '已关闭'
+    rpEl.vmSummary.textContent = `切换开关可为「${primaryGroup.name}」开启独立虚拟机。`
+    rpEl.vmList.hidden = true
+  } else {
+    rpEl.vmBadge.className = `dpm_rpVmBadge ${totalRunningVms > 0 ? 'is-running' : 'is-ready'}`
+    rpEl.vmBadge.textContent = `${totalRunningVms}/${totalEnabledVms} 运行中`
+    rpEl.vmSummary.textContent = `已有 ${vmGroups.length} 个群聊开启独立虚拟机（当前控制：${primaryGroup.name}）`
+    rpEl.vmList.innerHTML = vmGroups.map(g => {
+      const gDetail = state.groupSessions.get(g.id)?.detail
+      const gDesktops = Array.isArray(gDetail?.collab?.personaDesktops) ? gDetail.collab.personaDesktops : []
+      const runCnt = gDesktops.filter(d => d?.status === 'running').length
+      const totCnt = gDesktops.length || (g.memberIds?.length || 0)
+      return `
+        <div class="dpm_rpVmItem" data-open-group="${escapeHtml(g.id)}" style="cursor:pointer" title="点击打开群聊查看详细虚拟机">
+          <span class="dpm_rpVmItemName">
+            <span class="dpm_rpVmDot${runCnt > 0 ? ' is-running' : ''}" aria-hidden="true"></span>
+            <span>${escapeHtml(g.name)}</span>
+          </span>
+          <span class="dpm_rpVmState${runCnt > 0 ? ' is-running' : ''}">${runCnt}/${totCnt} 运行中</span>
+        </div>
+      `
+    }).join('')
+    rpEl.vmList.hidden = false
+  }
   rpEl.sessionSettingsBtn.disabled = false
   rpEl.sessionSettingsBtn.title = '打开人设与记忆'
   rpEl.addMemberBtn.disabled = false
@@ -1284,15 +1327,23 @@ el.btnToggleMembers.addEventListener('click', toggleRightPanel)
 rpEl.toggleBtn.addEventListener('click', toggleRightPanel)
 rpEl.vmSwitch.addEventListener('change', async () => {
   const { kind, id } = store.state.activeView
-  if (kind !== 'group') return
-  const detail = store.ensureGroupSession(id).detail
-  if (!detail) return
+  let targetGroupId = kind === 'group' ? id : ''
+  if (!targetGroupId) {
+    const primary = store.state.groups.find(g => (g.memberIds || []).includes(id)) || store.state.groups[0]
+    targetGroupId = primary?.id || ''
+  }
+  if (!targetGroupId) return
   const nextEnabled = rpEl.vmSwitch.checked
-  if (groupActions.has(id)) return
-  groupActions.add(id)
+  if (groupActions.has(targetGroupId)) return
+  groupActions.add(targetGroupId)
   render(store.state)
   try {
-    await api.updateGroup(id, {
+    let detail = store.ensureGroupSession(targetGroupId).detail
+    if (!detail) {
+      detail = await store.reloadGroupDetail(targetGroupId)
+    }
+    if (!detail) throw new Error('无法读取群聊信息')
+    await api.updateGroup(targetGroupId, {
       name: detail.name,
       topic: detail.topic || '',
       memberIds: detail.memberIds || [],
@@ -1302,13 +1353,13 @@ rpEl.vmSwitch.addEventListener('change', async () => {
       independentFirst: Boolean(detail.independentFirst),
       independentDesktop: nextEnabled,
     })
-    await store.reloadGroupDetail(id)
-    showToast(nextEnabled ? '已开启独立虚拟机协作' : '已关闭独立虚拟机协作')
+    await store.reloadGroupDetail(targetGroupId)
+    showToast(nextEnabled ? `已为「${detail.name}」开启独立虚拟机` : `已关闭「${detail.name}」独立虚拟机`)
   } catch (error) {
     rpEl.vmSwitch.checked = !nextEnabled
     showToast(`切换虚拟机状态失败：${error.message}`)
   } finally {
-    groupActions.delete(id)
+    groupActions.delete(targetGroupId)
     render(store.state)
   }
 })
@@ -1335,6 +1386,11 @@ rpEl.addMemberBtn.addEventListener('click', e => {
   }
 })
 rpEl.panel.addEventListener('click', e => {
+  const openGroupEl = e.target.closest('[data-open-group]')
+  if (openGroupEl) {
+    store.openGroup(openGroupEl.dataset.openGroup)
+    return
+  }
   const openTwinBtn = e.target.closest('[data-rp-open-twin]')
   if (openTwinBtn) {
     store.openTwin(openTwinBtn.dataset.rpOpenTwin)
