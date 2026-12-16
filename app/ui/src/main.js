@@ -734,6 +734,96 @@ function collectMessageSources(messages) {
   return out
 }
 
+function getAuthorizedDesktopIds(groupLike) {
+  const members = Array.isArray(groupLike?.memberIds) ? groupLike.memberIds : []
+  if (!groupLike?.independentDesktop) return new Set()
+  if (Array.isArray(groupLike.desktopMemberIds)) {
+    const memberSet = new Set(members)
+    return new Set(groupLike.desktopMemberIds.filter(id => memberSet.has(id)))
+  }
+  return new Set(members)
+}
+
+function renderVmCardForGroup(groupLike, detail, locked, isTwinContext) {
+  rpEl.vmCard.hidden = false
+  if (!groupLike) {
+    rpEl.vmSwitch.checked = false
+    rpEl.vmSwitch.disabled = true
+    rpEl.vmBadge.className = 'dpm_rpVmBadge'
+    rpEl.vmBadge.textContent = '0 运行中'
+    rpEl.vmSummary.textContent = '新建群聊后可为全部或指定成员开启虚拟机权限。'
+    rpEl.vmList.hidden = true
+    return
+  }
+
+  const memberIds = Array.isArray(detail?.memberIds) && detail.memberIds.length
+    ? detail.memberIds
+    : (Array.isArray(groupLike.memberIds) ? groupLike.memberIds : [])
+  const sourceGroup = detail || groupLike
+  const allowedSet = getAuthorizedDesktopIds(sourceGroup)
+  const desktops = Array.isArray(detail?.collab?.personaDesktops) ? detail.collab.personaDesktops : []
+  const desktopById = new Map(desktops.map(d => [d.personaId || d.id, d]))
+  const runningCount = memberIds.filter(mid => allowedSet.has(mid) && desktopById.get(mid)?.status === 'running').length
+  const allowedCount = allowedSet.size
+  const totalCount = memberIds.length
+
+  rpEl.vmSwitch.checked = allowedCount > 0
+  rpEl.vmSwitch.disabled = locked || totalCount === 0
+  rpEl.vmSwitch.dataset.vmGroup = groupLike.id
+
+  if (runningCount > 0) {
+    rpEl.vmBadge.className = 'dpm_rpVmBadge is-running'
+    rpEl.vmBadge.textContent = `${runningCount} 运行 · ${allowedCount}/${totalCount}`
+  } else if (allowedCount > 0) {
+    rpEl.vmBadge.className = 'dpm_rpVmBadge is-ready'
+    rpEl.vmBadge.textContent = `${allowedCount}/${totalCount} 已授权`
+  } else {
+    rpEl.vmBadge.className = 'dpm_rpVmBadge'
+    rpEl.vmBadge.textContent = '已关闭'
+  }
+
+  const prefix = isTwinContext ? `当前群：${groupLike.name} · ` : ''
+  rpEl.vmSummary.textContent = allowedCount > 0
+    ? `${prefix}点小框按人授权，是否启动由主持人按需调度`
+    : `${prefix}总开关全员开启，或点击下方小框按人开启权限`
+
+  if (totalCount === 0) {
+    rpEl.vmList.hidden = true
+    return
+  }
+
+  rpEl.vmList.hidden = false
+  rpEl.vmList.innerHTML = memberIds.map(mid => {
+    const name = getTwinNameById(mid)
+    const shortName = name.split('·')[0].trim() || name
+    const allowed = allowedSet.has(mid)
+    const desk = desktopById.get(mid)
+    const running = allowed && desk?.status === 'running'
+    const cls = running ? 'is-running' : (allowed ? 'is-allowed' : '')
+    const stateText = running
+      ? '运行中'
+      : allowed
+        ? (desk?.fileCount > 0 ? `待命 · ${desk.fileCount}文件` : '已授权·待命')
+        : '未开'
+    return `
+      <button
+        type="button"
+        class="dpm_rpVmTile ${cls}"
+        data-toggle-vm-member="${escapeHtml(mid)}"
+        data-vm-group="${escapeHtml(groupLike.id)}"
+        ${locked ? 'disabled' : ''}
+        title="${escapeHtml(name)}（点击切换虚拟机权限）"
+      >
+        <span class="dpm_rpVmTileTop">
+          <span class="dpm_rpVmDot ${cls}" aria-hidden="true"></span>
+          <span class="dpm_rpVmTileName">${escapeHtml(shortName)}</span>
+        </span>
+        <span class="dpm_rpVmTileState">${escapeHtml(stateText)}</span>
+      </button>
+    `
+  }).join('')
+}
+
 function renderRightPanel(state) {
   const { kind, id } = state.activeView
   const hasView = kind === 'twin' || kind === 'group'
@@ -794,45 +884,7 @@ function renderRightPanel(state) {
     }
 
     const artifacts = Array.isArray(detail.collab?.sharedArtifacts) ? detail.collab.sharedArtifacts : []
-    const desktops = Array.isArray(detail.collab?.personaDesktops) ? detail.collab.personaDesktops : []
-    const vmEnabled = Boolean(detail.independentDesktop)
-    const totalVms = desktops.length || memberIds.length
-    const runningVms = vmEnabled ? desktops.filter(d => d?.status === 'running').length : 0
-
-    rpEl.vmCard.hidden = false
-    rpEl.vmSwitch.checked = vmEnabled
-    rpEl.vmSwitch.disabled = locked || memberIds.length === 0
-    if (!vmEnabled) {
-      rpEl.vmBadge.className = 'dpm_rpVmBadge'
-      rpEl.vmBadge.textContent = '已关闭'
-      rpEl.vmSummary.textContent = '开启后每个成员拥有独立沙箱桌面，由 Manager 派发并行执行。'
-      rpEl.vmList.hidden = true
-    } else {
-      rpEl.vmBadge.className = `dpm_rpVmBadge ${runningVms > 0 ? 'is-running' : 'is-ready'}`
-      rpEl.vmBadge.textContent = `${runningVms}/${totalVms} 运行中`
-      rpEl.vmSummary.textContent = runningVms > 0
-        ? `当前有 ${runningVms} 个虚拟机正在执行任务`
-        : `共 ${totalVms} 个角色虚拟机待机就绪`
-      const rows = (desktops.length ? desktops : memberIds.map(mid => ({ personaId: mid, status: 'stopped', fileCount: 0 }))).map(d => {
-        const pid = d.personaId || d.id || ''
-        const name = getTwinNameById(pid)
-        const isRun = d.status === 'running'
-        const stateLabel = isRun
-          ? '运行中'
-          : (d.fileCount > 0 ? `待机 · ${d.fileCount} 文件` : '待机')
-        return `
-          <div class="dpm_rpVmItem">
-            <span class="dpm_rpVmItemName" title="${escapeHtml(name)}">
-              <span class="dpm_rpVmDot${isRun ? ' is-running' : ''}" aria-hidden="true"></span>
-              <span>${escapeHtml(name)}</span>
-            </span>
-            <span class="dpm_rpVmState${isRun ? ' is-running' : ''}">${escapeHtml(stateLabel)}</span>
-          </div>
-        `
-      }).join('')
-      rpEl.vmList.innerHTML = rows
-      rpEl.vmList.hidden = totalVms === 0
-    }
+    renderVmCardForGroup(summary || detail, session.detail, locked, false)
 
     const sources = collectMessageSources(detail.messages)
     const totalFiles = artifacts.length + sources.length
@@ -860,53 +912,13 @@ function renderRightPanel(state) {
     return
   }
 
-  // Single twin view: also show compact VM overview card so VM status is always visible
+  // Single twin view: show compact VM tile grid for the twin's group (or first group)
   const twin = state.twins.find(t => t.id === id) || { id, name: id, subtitle: '' }
   const session = store.ensureTwinSession(id)
-  rpEl.vmCard.hidden = false
-  const vmGroups = state.groups.filter(g => g.independentDesktop)
-  let totalRunningVms = 0
-  let totalEnabledVms = 0
-  for (const g of vmGroups) {
-    const gDetail = state.groupSessions.get(g.id)?.detail
-    const gDesktops = Array.isArray(gDetail?.collab?.personaDesktops) ? gDetail.collab.personaDesktops : []
-    totalRunningVms += gDesktops.filter(d => d?.status === 'running').length
-    totalEnabledVms += gDesktops.length || (g.memberIds?.length || 0)
-  }
   const primaryGroup = state.groups.find(g => (g.memberIds || []).includes(id)) || state.groups[0] || null
-  rpEl.vmSwitch.checked = Boolean(primaryGroup?.independentDesktop)
-  rpEl.vmSwitch.disabled = !primaryGroup || primaryGroup.state === 'running' || groupActions.has(primaryGroup.id)
-  if (!primaryGroup) {
-    rpEl.vmBadge.className = 'dpm_rpVmBadge'
-    rpEl.vmBadge.textContent = '0 运行中'
-    rpEl.vmSummary.textContent = '新建或打开一个群聊即可开启独立虚拟机协作。'
-    rpEl.vmList.hidden = true
-  } else if (vmGroups.length === 0) {
-    rpEl.vmBadge.className = 'dpm_rpVmBadge'
-    rpEl.vmBadge.textContent = '已关闭'
-    rpEl.vmSummary.textContent = `切换开关可为「${primaryGroup.name}」开启独立虚拟机。`
-    rpEl.vmList.hidden = true
-  } else {
-    rpEl.vmBadge.className = `dpm_rpVmBadge ${totalRunningVms > 0 ? 'is-running' : 'is-ready'}`
-    rpEl.vmBadge.textContent = `${totalRunningVms}/${totalEnabledVms} 运行中`
-    rpEl.vmSummary.textContent = `已有 ${vmGroups.length} 个群聊开启独立虚拟机（当前控制：${primaryGroup.name}）`
-    rpEl.vmList.innerHTML = vmGroups.map(g => {
-      const gDetail = state.groupSessions.get(g.id)?.detail
-      const gDesktops = Array.isArray(gDetail?.collab?.personaDesktops) ? gDetail.collab.personaDesktops : []
-      const runCnt = gDesktops.filter(d => d?.status === 'running').length
-      const totCnt = gDesktops.length || (g.memberIds?.length || 0)
-      return `
-        <div class="dpm_rpVmItem" data-open-group="${escapeHtml(g.id)}" style="cursor:pointer" title="点击打开群聊查看详细虚拟机">
-          <span class="dpm_rpVmItemName">
-            <span class="dpm_rpVmDot${runCnt > 0 ? ' is-running' : ''}" aria-hidden="true"></span>
-            <span>${escapeHtml(g.name)}</span>
-          </span>
-          <span class="dpm_rpVmState${runCnt > 0 ? ' is-running' : ''}">${runCnt}/${totCnt} 运行中</span>
-        </div>
-      `
-    }).join('')
-    rpEl.vmList.hidden = false
-  }
+  const primaryDetail = primaryGroup ? state.groupSessions.get(primaryGroup.id)?.detail || null : null
+  const primaryLocked = primaryGroup ? (primaryGroup.state === 'running' || groupActions.has(primaryGroup.id)) : true
+  renderVmCardForGroup(primaryGroup, primaryDetail, primaryLocked, true)
   rpEl.sessionSettingsBtn.disabled = false
   rpEl.sessionSettingsBtn.title = '打开人设与记忆'
   rpEl.addMemberBtn.disabled = false
@@ -1325,24 +1337,15 @@ byId('btn-clear-group').addEventListener('click', () => {
 
 el.btnToggleMembers.addEventListener('click', toggleRightPanel)
 rpEl.toggleBtn.addEventListener('click', toggleRightPanel)
-rpEl.vmSwitch.addEventListener('change', async () => {
-  const { kind, id } = store.state.activeView
-  let targetGroupId = kind === 'group' ? id : ''
-  if (!targetGroupId) {
-    const primary = store.state.groups.find(g => (g.memberIds || []).includes(id)) || store.state.groups[0]
-    targetGroupId = primary?.id || ''
-  }
-  if (!targetGroupId) return
-  const nextEnabled = rpEl.vmSwitch.checked
-  if (groupActions.has(targetGroupId)) return
+async function updateGroupVmPermissions(targetGroupId, computeNext) {
+  if (!targetGroupId || groupActions.has(targetGroupId)) return
   groupActions.add(targetGroupId)
   render(store.state)
   try {
     let detail = store.ensureGroupSession(targetGroupId).detail
-    if (!detail) {
-      detail = await store.reloadGroupDetail(targetGroupId)
-    }
+    if (!detail) detail = await store.reloadGroupDetail(targetGroupId)
     if (!detail) throw new Error('无法读取群聊信息')
+    const { independentDesktop, desktopMemberIds, toastText } = computeNext(detail)
     await api.updateGroup(targetGroupId, {
       name: detail.name,
       topic: detail.topic || '',
@@ -1351,17 +1354,27 @@ rpEl.vmSwitch.addEventListener('change', async () => {
       rounds: detail.rounds || 2,
       smartPick: Boolean(detail.smartPick),
       independentFirst: Boolean(detail.independentFirst),
-      independentDesktop: nextEnabled,
+      independentDesktop,
+      desktopMemberIds,
     })
     await store.reloadGroupDetail(targetGroupId)
-    showToast(nextEnabled ? `已为「${detail.name}」开启独立虚拟机` : `已关闭「${detail.name}」独立虚拟机`)
+    if (toastText) showToast(toastText)
   } catch (error) {
-    rpEl.vmSwitch.checked = !nextEnabled
-    showToast(`切换虚拟机状态失败：${error.message}`)
+    showToast(`更新虚拟机权限失败：${error.message}`)
   } finally {
     groupActions.delete(targetGroupId)
     render(store.state)
   }
+}
+
+rpEl.vmSwitch.addEventListener('change', () => {
+  const targetGroupId = rpEl.vmSwitch.dataset.vmGroup || ''
+  const nextEnabled = rpEl.vmSwitch.checked
+  updateGroupVmPermissions(targetGroupId, detail => ({
+    independentDesktop: nextEnabled,
+    desktopMemberIds: nextEnabled ? null : [],
+    toastText: nextEnabled ? `已为「${detail.name}」全员开启虚拟机权限` : `已关闭「${detail.name}」全部虚拟机权限`,
+  }))
 })
 rpEl.sessionSettingsBtn.addEventListener('click', e => {
   e.preventDefault()
@@ -1386,6 +1399,24 @@ rpEl.addMemberBtn.addEventListener('click', e => {
   }
 })
 rpEl.panel.addEventListener('click', e => {
+  const vmTileBtn = e.target.closest('[data-toggle-vm-member]')
+  if (vmTileBtn) {
+    const memberId = vmTileBtn.dataset.toggleVmMember
+    const targetGroupId = vmTileBtn.dataset.vmGroup
+    updateGroupVmPermissions(targetGroupId, detail => {
+      const currentAllowed = getAuthorizedDesktopIds(detail)
+      if (currentAllowed.has(memberId)) currentAllowed.delete(memberId)
+      else currentAllowed.add(memberId)
+      const nextIds = Array.from(currentAllowed)
+      const name = getTwinNameById(memberId)
+      return {
+        independentDesktop: nextIds.length > 0,
+        desktopMemberIds: nextIds.length === (detail.memberIds || []).length ? null : nextIds,
+        toastText: currentAllowed.has(memberId) ? `已授权「${name}」使用虚拟机` : `已关闭「${name}」虚拟机权限`,
+      }
+    })
+    return
+  }
   const openGroupEl = e.target.closest('[data-open-group]')
   if (openGroupEl) {
     store.openGroup(openGroupEl.dataset.openGroup)

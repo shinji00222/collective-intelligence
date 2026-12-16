@@ -326,6 +326,7 @@ export function createApiClient(overrides = {}) {
             mode: g.mode === 'discuss' ? 'discuss' : 'mention',
             independentFirst: Boolean(g.independentFirst),
             independentDesktop: Boolean(g.independentDesktop),
+            desktopMemberIds: Array.isArray(g.desktopMemberIds) ? g.desktopMemberIds.map(String) : null,
             state: ['idle', 'running', 'interrupted', 'failed'].includes(g.state) ? g.state : 'idle',
           }))
         : []
@@ -364,6 +365,7 @@ export function createApiClient(overrides = {}) {
         mode: data?.mode === 'discuss' ? 'discuss' : 'mention',
         independentFirst: Boolean(data?.independentFirst),
         independentDesktop: Boolean(data?.independentDesktop),
+        desktopMemberIds: Array.isArray(data?.desktopMemberIds) ? data.desktopMemberIds.map(String) : null,
         collab: data?.collab && typeof data.collab === 'object' ? data.collab : null,
         state: ['idle', 'running', 'interrupted', 'failed'].includes(data?.state) ? data.state : 'idle',
         messages,

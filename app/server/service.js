@@ -793,7 +793,13 @@ export function createProductService({
         groups: res.groups.map(g => ({
           id: g.id,
           name: g.name,
+          memberIds: Array.isArray(g.members) ? g.members : [],
+          mode: g.settings?.mode || 'mention',
+          rounds: g.settings?.rounds,
+          independentFirst: Boolean(g.settings?.independentFirst),
           independentDesktop: Boolean(g.settings?.independentDesktop),
+          desktopMemberIds: Array.isArray(g.settings?.desktopMemberIds) ? g.settings.desktopMemberIds : null,
+          state: deriveGroupState(g.id, engine.groups.runStatus(g.id)),
         })),
       }
     },
@@ -854,6 +860,7 @@ export function createProductService({
         mode: detail.group.settings?.mode || 'mention',
         independentFirst: Boolean(detail.group.settings?.independentFirst),
         independentDesktop: Boolean(detail.group.settings?.independentDesktop),
+        desktopMemberIds: Array.isArray(detail.group.settings?.desktopMemberIds) ? detail.group.settings.desktopMemberIds : null,
         collab: detail.collab || null,
         state,
         ...(activeReq ? { activeRequestId: activeReq.requestId } : {}),
@@ -882,9 +889,15 @@ export function createProductService({
             smartPick: body.smartPick,
             independentFirst: body.independentFirst,
             ...(typeof body.independentDesktop === 'boolean' ? { independentDesktop: body.independentDesktop } : {}),
+            ...(body.desktopMemberIds === null || Array.isArray(body.desktopMemberIds) ? { desktopMemberIds: body.desktopMemberIds } : {}),
           },
         })
-        return { id: group.id, name: group.name, independentDesktop: Boolean(group.settings?.independentDesktop) }
+        return {
+          id: group.id,
+          name: group.name,
+          independentDesktop: Boolean(group.settings?.independentDesktop),
+          desktopMemberIds: Array.isArray(group.settings?.desktopMemberIds) ? group.settings.desktopMemberIds : null,
+        }
       } catch (error) {
         throw new ApiError(400, 'INVALID_INPUT', error.message)
       }

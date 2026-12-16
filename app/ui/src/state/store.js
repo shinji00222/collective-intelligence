@@ -168,7 +168,12 @@ export function createWorkspaceStore({ api, onChange }) {
       name: detail.name,
       memberIds: detail.memberIds,
       mode: detail.mode,
+      rounds: detail.rounds,
+      topic: detail.topic,
+      smartPick: detail.smartPick,
       independentFirst: detail.independentFirst,
+      independentDesktop: Boolean(detail.independentDesktop),
+      desktopMemberIds: Array.isArray(detail.desktopMemberIds) ? detail.desktopMemberIds : null,
       state: detail.state,
     }
     if (idx >= 0) {
