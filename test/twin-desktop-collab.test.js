@@ -434,3 +434,59 @@ test('ParaGUIBench regressions: disjoint-region merge, empty-file protection, wr
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('hung worker VM times out cleanly, releases lock, skips retry, and preserves healthy sibling worker results', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-collab-hung-vm-'))
+  try {
+    const bus = new GroupSharedBus(join(root, 'shared'), 'grp-hung')
+    const pool = new PersonaDesktopPool(join(root, 'desktops'))
+    const groupStore = new TwinGroupStore(join(root, 'groups'))
+    const group = groupStore.create({ name: '卡死容错群', members: ['alice', 'bob'], settings: { independentDesktop: true } })
+    const run = { controller: new AbortController(), typing: new Set(), plan: [] }
+
+    let bobAttempts = 0
+    const res = await runDesktopCollabTurn({
+      group,
+      members: [{ id: 'alice', displayName: 'Alice' }, { id: 'bob', displayName: 'Bob' }],
+      userTask: '并行核查两份报告',
+      store: groupStore,
+      desktopPool: pool,
+      sharedBus: bus,
+      run,
+      target: { provider: 'mock', model: 'mock' },
+      options: { maxRounds: 1, maxRetriesPerSubtask: 1, workerTimeoutMs: 80 },
+      planRound: async ({ round }) => (round === 1 ? {
+        done: false,
+        tasks: [
+          { taskId: 'r1-t1-alice', assigneeId: 'alice', goal: '写 A', targetFile: 'deliverables/a.md', targetRegion: 'A' },
+          { taskId: 'r1-t2-bob', assigneeId: 'bob', goal: '写 B', targetFile: 'deliverables/b.md', targetRegion: 'B' },
+        ],
+      } : { done: true, tasks: [] }),
+      executeWorker: async ({ memberId }) => {
+        if (memberId === 'alice') {
+          return JSON.stringify({
+            status: 'ok',
+            stepsUsed: 2,
+            summary: 'Alice 正常完成 A 报告',
+            deliverables: [{ path: 'deliverables/a.md', region: 'A', content: 'A 报告正文', observation: '已核对 A 报告' }],
+          })
+        }
+        bobAttempts += 1
+        // Simulate a completely hung VM that never resolves
+        return new Promise(() => {})
+      },
+      synthesizeFinal: async ({ sharedArtifacts }) => `汇总完成，共保留 ${sharedArtifacts.length} 份有效产物。`,
+    })
+
+    assert.equal(bobAttempts, 1, 'timed-out hung VM must not be retried')
+    assert.equal(res.metrics.verifiedCount, 1)
+    assert.equal(res.metrics.failedCount, 1)
+    assert.equal(bus.readArtifact('deliverables/a.md')?.content, 'A 报告正文')
+    assert.equal(pool.status('bob', { groupId: group.id }).status, 'stopped', 'hung VM lock must be released after kill')
+    const msgs = groupStore.require(group.id).messages
+    assert.ok(msgs.some(m => m.speakerId === 'bob' && m.collab?.failureKind === 'timeout'))
+    assert.ok(msgs.at(-1).text.includes('共保留 1 份有效产物'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
