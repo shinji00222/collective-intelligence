@@ -1,0 +1,74 @@
+name: Windows Desktop CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'lib/**'
+      - 'scripts/build-desktop.mjs'
+      - 'scripts/build-installer.mjs'
+      - 'scripts/verify-windows-desktop.mjs'
+      - 'test/windows-*.test.js'
+      - '.github/workflows/windows.yml'
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'lib/**'
+      - 'scripts/build-desktop.mjs'
+      - 'scripts/build-installer.mjs'
+      - 'scripts/verify-windows-desktop.mjs'
+      - 'test/windows-*.test.js'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-desktop:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax checks and unit tests
+        shell: pwsh
+        run: |
+          npm run check
+          npm test
+          npm --prefix app/ui run check
+          npm --prefix app/ui run test
+
+      - name: Locate or install NSIS
+        shell: pwsh
+        run: |
+          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path $nsis)) {
+            choco install nsis -y --no-progress
+          }
+          if (-not (Test-Path $nsis)) {
+            throw "makensis.exe not found after NSIS setup"
+          }
+          "NSIS_MAKENSIS=$nsis" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build and verify isolated Windows desktop and installer lifecycle
+        shell: pwsh
+        run: |
+          $verifyDir = Join-Path $env:RUNNER_TEMP "ci-windows-verify"
+          node scripts/verify-windows-desktop.mjs --work-dir $verifyDir --keep
+
+      - name: Upload verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-desktop-verification
+          path: |
+            ${{ runner.temp }}/ci-windows-verify/verification-report.json
+            ${{ runner.temp }}/ci-windows-verify/fictional-user-data/logs/desktop-startup.log
+          if-no-files-found: ignore
