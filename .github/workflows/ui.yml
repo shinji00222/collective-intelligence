@@ -1,0 +1,60 @@
+name: Standalone App UI & Server Quality
+
+on:
+  push:
+    paths:
+      - 'app/ui/**'
+      - 'app/server/**'
+      - 'test/app-*.test.js'
+      - 'test/standalone-backend.test.js'
+      - 'docs/app-quality.md'
+      - '.github/workflows/ui.yml'
+  pull_request:
+    paths:
+      - 'app/ui/**'
+      - 'app/server/**'
+      - 'test/app-*.test.js'
+      - 'test/standalone-backend.test.js'
+      - 'docs/app-quality.md'
+      - '.github/workflows/ui.yml'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'app/ui/package-lock.json'
+
+      - name: Install app/ui dev dependencies
+        run: npm --prefix app/ui ci
+
+      - name: Syntax check (root & split server modules)
+        run: |
+          npm run check
+          for f in app/server/errors.js app/server/mappers.js app/server/validators.js app/server/engine-service.js app/server/twin-service.js app/server/group-service.js; do
+            node --check "$f"
+          done
+
+      - name: UI syntax check & build
+        run: |
+          npm --prefix app/ui run check
+          npm --prefix app/ui run build
+
+      - name: Run server & UI module tests
+        run: |
+          node --test test/standalone-backend.test.js test/app-*.test.js
+          npm --prefix app/ui run test
+
+      - name: Install Chromium for E2E
+        run: npx --prefix app/ui playwright-core install chromium --with-deps
+
+      - name: Run isolated browser E2E tests
+        run: npm --prefix app/ui run test:e2e

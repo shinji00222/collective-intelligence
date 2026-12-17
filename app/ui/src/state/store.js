@@ -43,6 +43,9 @@ export function createGroupSession(groupId) {
     detail: null,
     draftInput: '',
     activeRequestId: '',
+    failedRequestId: '',
+    failedDraftText: '',
+    pollFailures: 0,
     sending: false,
     stopping: false,
     notice: null,
@@ -136,6 +139,10 @@ export function createWorkspaceStore({ api, onChange }) {
       session.detail = detail
       session.loaded = true
       session.loadError = null
+      if (session.pollFailures > 0) {
+        session.pollFailures = 0
+        session.notice = null
+      }
       if (detail.activeRequestId) {
         session.activeRequestId = detail.activeRequestId
       }
@@ -153,9 +160,17 @@ export function createWorkspaceStore({ api, onChange }) {
       }
     } catch (err) {
       const session = ensureGroupSession(groupId)
-      session.notice = { tone: 'error', text: `轮询群聊状态失败：${err.message}` }
-      stopGroupPolling()
-      emit()
+      session.pollFailures = (session.pollFailures || 0) + 1
+      const stillViewing = state.activeView.kind === 'group' && state.activeView.id === groupId
+      if (stillViewing && !disposed && session.pollFailures < 3) {
+        session.notice = { tone: 'warn', text: `群聊轮询连接波动，正在重试（${session.pollFailures}/2）…` }
+        emit()
+        scheduleGroupPoll(groupId)
+      } else {
+        session.notice = { tone: 'error', text: `轮询群聊状态失败：${err.message}` }
+        stopGroupPolling()
+        emit()
+      }
     } finally {
       groupPollInFlight = false
     }
@@ -310,13 +325,16 @@ export function createWorkspaceStore({ api, onChange }) {
     }
   }
 
-  async function sendTwinMessage(twinId, rawText) {
+  async function sendTwinMessage(twinId, rawText, options = {}) {
     const text = String(rawText || '').trim()
     if (!text) return
     const session = ensureTwinSession(twinId)
     if (session.streaming) return
 
-    const requestId = generateRequestId('twin')
+    const reusedReqId = typeof options.requestId === 'string' && options.requestId.trim()
+      ? options.requestId.trim()
+      : ''
+    const requestId = reusedReqId || generateRequestId('twin')
     const controller = new AbortController()
     const savedCountBefore = session.messages.length
 
@@ -521,6 +539,7 @@ export function createWorkspaceStore({ api, onChange }) {
       session.detail = detail
       session.loaded = true
       session.loadError = null
+      session.pollFailures = 0
       if (detail.activeRequestId) {
         session.activeRequestId = detail.activeRequestId
       }
@@ -545,13 +564,16 @@ export function createWorkspaceStore({ api, onChange }) {
     }
   }
 
-  async function sendGroupMessage(groupId, rawText) {
+  async function sendGroupMessage(groupId, rawText, options = {}) {
     const text = String(rawText || '').trim()
     if (!text) return
     const session = ensureGroupSession(groupId)
     if (session.sending || session.detail?.state === 'running') return
 
-    const requestId = generateRequestId('grp')
+    const reusedReqId = typeof options.requestId === 'string' && options.requestId.trim()
+      ? options.requestId.trim()
+      : (session.failedRequestId && session.failedDraftText === text ? session.failedRequestId : '')
+    const requestId = reusedReqId || generateRequestId('grp')
     session.sending = true
     session.activeRequestId = requestId
     session.notice = null
@@ -560,9 +582,13 @@ export function createWorkspaceStore({ api, onChange }) {
 
     try {
       await api.sendGroupMessage(groupId, { message: text, requestId })
+      session.failedRequestId = ''
+      session.failedDraftText = ''
       // Immediately fetch updated detail and start polling if running
       await reloadGroupDetail(groupId)
     } catch (err) {
+      session.failedRequestId = requestId
+      session.failedDraftText = text
       if (!session.draftInput) session.draftInput = text
       session.notice = { tone: 'error', text: err.message || '群聊发送失败' }
       emit()

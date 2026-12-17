@@ -114,7 +114,15 @@ export function createApiClient(overrides = {}) {
       throw await parseErrorResponse(response)
     }
     if (response.status === 204) return null
-    return response.json()
+    try {
+      return await response.json()
+    } catch {
+      throw new ApiError({
+        code: 'INVALID_RESPONSE',
+        message: '服务端返回了无效的响应格式',
+        status: response.status,
+      })
+    }
   }
 
   return {
@@ -347,6 +355,7 @@ export function createApiClient(overrides = {}) {
         mode: g?.mode === 'discuss' ? 'discuss' : 'mention',
         independentFirst: typeof g?.independentFirst === 'boolean' ? g.independentFirst : Boolean(settings.independentFirst),
         independentDesktop: typeof g?.independentDesktop === 'boolean' ? g.independentDesktop : Boolean(settings.independentDesktop),
+        desktopMemberIds: Array.isArray(g?.desktopMemberIds) ? g.desktopMemberIds.map(String) : null,
         state: ['idle', 'running', 'interrupted', 'failed'].includes(g?.state) ? g.state : 'idle',
       }
     },

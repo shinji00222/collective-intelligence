@@ -128,7 +128,7 @@ export function createApiServer({ service, maxBodyBytes = DEFAULT_MAX_BODY_BYTES
         return
       }
       if (method === 'GET' && pathname === '/api/search') {
-        sendJson(res, 200, service.search(new URL(req.url, 'http://127.0.0.1').searchParams.get('q')), origin)
+        sendJson(res, 200, service.search(parsedUrl.searchParams.get('q')), origin)
         return
       }
 
