@@ -42,6 +42,7 @@ export function buildComponentManifest(outputDir, { version, nodeVersion }) {
   const scanRoots = [
     join(outputDir, 'application', 'app', 'server'),
     join(outputDir, 'application', 'app', 'ui', 'server'),
+    join(outputDir, 'application', 'app', 'ui', 'dist'),
     join(outputDir, 'application', 'lib', 'twin'),
   ]
   for (const scanRoot of scanRoots) {

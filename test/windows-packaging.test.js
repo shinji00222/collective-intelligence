@@ -35,6 +35,7 @@ test('buildComponentManifest records all required components, node.exe, and lib/
       'application/app/server/index.js',
       'application/app/ui/server/dev-server.mjs',
       'application/app/ui/dist/index.html',
+      'application/app/ui/dist/src/main.js',
       'application/lib/extract.js',
       'application/lib/store.js',
       'application/lib/local-memory.js',
@@ -55,6 +56,7 @@ test('buildComponentManifest records all required components, node.exe, and lib/
     assert.ok(paths.has('application/node.exe'))
     assert.ok(paths.has('application/app/start.js'))
     assert.ok(paths.has('application/app/ui/dist/index.html'))
+    assert.ok(paths.has('application/app/ui/dist/src/main.js'))
     for (const name of sourceTwins) {
       assert.ok(paths.has('application/lib/twin/' + name), `missing twin module in manifest: ${name}`)
     }
