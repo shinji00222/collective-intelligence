@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.core.json",
+  "compilerOptions": {
+    "strict": false
+  },
+  "include": [
+    "lib/twin/desktop-collab.js"
+  ]
+}

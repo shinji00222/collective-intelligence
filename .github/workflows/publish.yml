@@ -34,10 +34,10 @@ jobs:
       - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing
         run: npm install -g npm@latest
 
-      - name: Validate syntax & unit tests
+      - name: Validate core and packed runtime
         run: |
-          npm run check
-          npm test
+          npm ci --ignore-scripts
+          npm run quality
 
       - name: Publish with OIDC Provenance
         run: |

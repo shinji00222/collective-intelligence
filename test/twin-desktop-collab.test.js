@@ -113,7 +113,7 @@ test('desktop-collab helpers: ParaGUI dependency tags, disjoint-region conflict 
     assert.match(resolved.instruction, /第一版核查结果/)
     assert.deepEqual(resolved.referencedPaths, ['deliverables/summary.md'])
   } finally {
-    rmSync(root, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
 
@@ -153,7 +153,7 @@ test('PersonaDesktopPool: dm/group scope isolation, non-blocking parallel DM+gro
     assert.equal(pool.status('alice').status, 'stopped')
     assert.equal(pool.status('alice', { groupId: 'grp-one1' }).status, 'stopped')
   } finally {
-    rmSync(root, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
 
@@ -286,7 +286,7 @@ test('v1 prototype: two personas inspect separate workbooks in parallel, persist
     assert.equal(summaryMsg.collab.metrics.criticalPathSteps, 5)
     assert.equal(summaryMsg.collab.metrics.parallelism, 1.8)
   } finally {
-    rmSync(root, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
 
@@ -371,7 +371,7 @@ test('Manager verification catches unverified Fig. 4 style claim and retries ONL
     assert.equal(summaryMsg.collab.metrics.verifiedCount, 2)
     assert.equal(summaryMsg.collab.metrics.failedCount, 0)
   } finally {
-    rmSync(root, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
 
@@ -403,7 +403,7 @@ test('ParaGUIBench regressions: disjoint-region merge, empty-file protection, wr
       sharedBus: bus2,
       run: makeRun(),
       target: { provider: 'mock', model: 'mock' },
-      options: { maxRounds: 1, maxRetriesPerSubtask: 0, maxStepsPerSubtask: 5, globalStepBudget: 5 },
+      options: { maxRounds: 1, maxRetriesPerSubtask: 0, maxStepsPerSubtask: 25, globalStepBudget: 5 },
       planRound: async ({ round }) => (round === 1 ? {
         done: false,
         tasks: [
@@ -431,7 +431,7 @@ test('ParaGUIBench regressions: disjoint-region merge, empty-file protection, wr
     // 5. Global step budget = 5 must NOT be exceeded by two parallel workers (was 10 before fix)
     assert.ok(lastSummary.collab.metrics.totalSteps <= 5, `expected totalSteps <= 5, got ${lastSummary.collab.metrics.totalSteps}`)
   } finally {
-    rmSync(root, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
 
@@ -487,7 +487,7 @@ test('hung worker VM times out cleanly, releases lock, skips retry, and preserve
     assert.ok(msgs.some(m => m.speakerId === 'bob' && m.collab?.failureKind === 'timeout'))
     assert.ok(msgs.at(-1).text.includes('共保留 1 份有效产物'))
   } finally {
-    rmSync(root, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
 
@@ -559,7 +559,7 @@ test('UFO3 health pool quarantines failing VM with backoff, excludes it from nex
     assert.equal(bus.readArtifact('deliverables/b.md')?.content, 'B 接管正文')
     assert.ok(carolPrompt.includes('异常改派接管'))
   } finally {
-    rmSync(root, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })
 
@@ -634,6 +634,6 @@ test('MACU mid-run check-in replaces slow worker and COLA task_mismatch reassign
     assert.equal(res.metrics.verifiedCount, 1)
     assert.equal(res.metrics.failedCount, 1)
   } finally {
-    rmSync(root, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 })
   }
 })

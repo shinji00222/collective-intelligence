@@ -26,7 +26,10 @@ flowchart TD
 | 前端应用层 | `app/ui/src/api/`（`config.js`、`client.js`、`sse.js`） | 集中维护 API/SSE 解析（处理任意 UTF-8 与分块边界）与 mock/real 切换 |
 | | `app/ui/src/state/store.js` | 单聊/群聊状态机、流式防串话、失败草稿保留、轮询生命周期控制 |
 | | `app/ui/src/main.js`、`twin-tools.js`、`model-settings.js` | 单聊、群聊、模型配置、右侧信息与虚拟机状态栏交互 |
-| 核心领域层 | `lib/twin/engine.js` | 数字孪生引擎总入口（单聊、群聊、回忆检索、评测与校准） |
+| 核心领域层 | `lib/twin/engine.js` | 组装模型、存储与服务，保留原有对外接口 |
+| | `recall-intent.js`、`evaluation.js`、`evaluation-jobs.js` | 回忆意图与改写、评测与校准、任务生命周期 |
+| | `group-service.js` | 注入群聊发言、主持与协作所需的模型和角色能力 |
+| | `workspace-files.js`、`collab-policy.js`、`collab-protocol.js` | 路径与原子写、版本和区域规则、模型消息编解码 |
 | | `lib/twin/storage.js`、`retriever.js`、`composer.js` | 角色包读写、时间折叠与按需检索、两步推演（D/E -> S）组装 |
 | | `lib/twin/calibrator.js`、`translator.js`、`web-search.js` | 留出集评测与校准、双语回译、联网与医学检索 |
 | | `lib/twin/group.js` | 群聊持久化、`@` 提及解析、先独立表态与主持选人 |
@@ -62,7 +65,7 @@ flowchart TD
 │   │       └── workspace/
 │   └── groups/
 │       └── <groupId>/
-│           └── <personaId>/          # 群聊私有工作区（Manager 汇总或清群后自动清理）
+│           └── <personaId>/          # 群聊私有工作区（成功汇总后清理，失败时保留供恢复）
 │               ├── state.json
 │               └── workspace/
 ├── group-runs.json                   # 【运行时状态区】重启后恢复 interrupted 状态
@@ -94,7 +97,7 @@ flowchart TD
 4. **COLA 风格显式异常分级**
    - `task_mismatch`：超出当前角色能力范围，自动转交其他健康成员。
    - `interrupt`：存在硬阻塞，立即终止该子任务，避免无意义重试。
-   - `verification_failed` / `write_conflict`：由原执行者带具体核验反馈定向修复重试。
+   - `verification_failed` 可带反馈重试。遇到 `write_conflict` 时停止该子任务，下一轮重新规划，避免旧内容按新版本写入。
 
 ---
 
@@ -112,3 +115,13 @@ flowchart TD
 ## 5. 后续演进路线（产品级存储升级）
 
 当前版本采用「JSON 文件 + 原子写 + 物理分区目录」，适合单机个人场景（零外部依赖、便携可备份）。若后续需要支持万级历史消息分页、全文索引（FTS5）或多进程并发事务，可在不改动 `lib/twin/*` 上层接口的前提下，将 `twin-chats/`、`twin-groups/`、`twin-registry.json` 下沉替换为 **SQLite（WAL 模式 + `schema_version` 迁移表）**，而 `secrets/` 与 `persona-desktops/` 继续保持独立文件系统隔离。
+
+## 6. 核心验收与恢复
+
+在仓库根目录运行 `npm ci --ignore-scripts` 和 `npm run quality`。ESLint 检查插件入口、核心库和孪生测试。Prettier 检查本轮拆分模块和新增检查脚本。类型检查严格覆盖协作策略，渐进式检查调度及其依赖。覆盖率门槛仅用于协作相关六个文件，行 85%、函数 80%、分支 55%。包验收会解压实际 npm 包并在临时目录初始化引擎。
+
+每个群共享目录只支持单进程写入。提交前检查文件名、区域、正文、复查说明和基准版本。只有可追溯的全部中间修改均不重叠时才允许合并。区域按文本标签判断，不能验证电子表格单元格几何重叠或工作内容是否正确。
+
+写入前在群目录暂存 `pending-write.json`，以清单原子替换为提交点。重新打开时回退未提交内容，保留已提交版本。若检测到外部改动，应先备份整个群共享目录，再比对清单、暂存记录与实际文件，禁止直接清空清单。暂存记录可能包含原文，不应附在公开问题中。
+
+本地工作区提供目录隔离。执行端仍在本机进程内运行，无法提供虚拟机的系统级隔离。步数以执行端报告为依据。

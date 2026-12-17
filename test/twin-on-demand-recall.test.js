@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { createTwinEngine } from '../lib/twin/engine.js'
-import { TwinStorage, normalizeStanceChanges, parseEpisodicCard } from '../lib/twin/storage.js'
+import { normalizeStanceChanges, parseEpisodicCard } from '../lib/twin/storage.js'
 
 function createFakeLlm(handler) {
   const calls = []
