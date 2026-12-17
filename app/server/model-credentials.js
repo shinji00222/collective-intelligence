@@ -47,7 +47,9 @@ export function writePrivateJson(path, value) {
 }
 
 export function createCredentialVault(root) {
-  const keyFile = join(root, '.model-key')
+  const secretsDir = join(root, 'secrets')
+  const keyFile = join(secretsDir, '.model-key')
+  const legacyKeyFile = join(root, '.model-key')
   let cachedLocalKey = null
   const openCache = new Map()
   const MAX_CACHE_ENTRIES = 64
@@ -63,7 +65,11 @@ export function createCredentialVault(root) {
 
   function localKey() {
     if (cachedLocalKey) return cachedLocalKey
-    mkdirSync(root, { recursive: true, mode: 0o700 })
+    if (existsSync(legacyKeyFile) && !existsSync(keyFile)) {
+      cachedLocalKey = readFileSync(legacyKeyFile)
+      return cachedLocalKey
+    }
+    mkdirSync(secretsDir, { recursive: true, mode: 0o700 })
     if (!existsSync(keyFile)) {
       try { writeFileSync(keyFile, randomBytes(32), { mode: 0o600, flag: 'wx' }) }
       catch (error) { if (error.code !== 'EEXIST') throw error }
@@ -73,11 +79,8 @@ export function createCredentialVault(root) {
   }
   return {
     seal(value) {
-      if (process.platform === 'win32') {
-        const record = { scheme: 'dpapi', data: dpapi('seal', value) }
-        remember(`${record.scheme}:${record.data}`, value)
-        return record
-      }
+      // Always use native Node.js AES-256-GCM with an isolated secrets/.model-key
+      // so Windows never spawns hidden PowerShell child processes (eliminating AV false positives).
       const iv = randomBytes(12)
       const cipher = createCipheriv('aes-256-gcm', localKey(), iv)
       const data = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
@@ -88,16 +91,17 @@ export function createCredentialVault(root) {
     open(record) {
       const cacheKey = `${record?.scheme || ''}:${record?.data || ''}`
       if (openCache.has(cacheKey)) return openCache.get(cacheKey)
-      if (record.scheme === 'dpapi' && process.platform === 'win32') {
-        const plain = dpapi('open', record.data)
-        remember(cacheKey, plain)
-        return plain
-      }
-      if (record.scheme === 'aes-gcm' && process.platform !== 'win32') {
+      if (record?.scheme === 'aes-gcm') {
         const bytes = Buffer.from(record.data, 'base64')
         const decipher = createDecipheriv('aes-256-gcm', localKey(), bytes.subarray(0, 12))
         decipher.setAuthTag(bytes.subarray(12, 28))
         const plain = Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString()
+        remember(cacheKey, plain)
+        return plain
+      }
+      if (record?.scheme === 'dpapi' && process.platform === 'win32') {
+        // Legacy read-only fallback for pre-migration DPAPI records
+        const plain = dpapi('open', record.data)
         remember(cacheKey, plain)
         return plain
       }

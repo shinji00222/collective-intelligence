@@ -187,17 +187,17 @@ data: {"code":"CANCELLED","message":"已取消本轮生成"}
 
 - `GET /api/twins/:id/profile` 读取 `bde`、`revision`、对话设置及最多 50 条记忆卡的日期和标题。
 - `POST /api/twins/:id/profile` 提交 `{ originalBde, revision, bde, settings }`。画像已修改时返回 `PROFILE_CHANGED`，回到页面重新打开后再编辑。
-- `POST /api/twins/:id/chat/clear` 清空单聊历史。已经生成的群聊记录独立保存。
-- `POST /api/groups/:id` 编辑 `{ name, topic, memberIds, mode, independentFirst, rounds, smartPick }`。群详情返回对应设置。
+- `POST /api/twins/:id/chat/clear` 清空单聊历史，并自动清理该角色在 `dm` 作用域下的独立虚拟机工作区。已经生成的群聊记录与群聊虚拟机独立保存。
+- `POST /api/groups/:id` 编辑 `{ name, topic, memberIds, mode, independentFirst, rounds, smartPick, independentDesktop, desktopMemberIds }`。群详情返回对应设置与 `memberVms`（各成员群聊虚拟机状态与健康度）。
 - `POST /api/groups/:id/summarize` 使用当前模型生成纪要并保存到当前群聊，返回 `{ message }`。
-- `POST /api/groups/:id/clear` 清空当前群聊历史。群设置与成员继续保存在原群。
+- `POST /api/groups/:id/clear` 清空当前群聊历史，并自动清理该群所有成员在 `groups/<groupId>` 作用域下的独立虚拟机工作区。群设置与成员继续保存在原群。
 - 单聊或群聊正在执行时，影响同一对话的写操作可返回 HTTP 409。清空操作由前端要求确认。
 
 ## 6. 对话开关、测试与 API 配置
 
-- 孪生详情返回 `settings` 和 `language`。`POST /api/twins/:id/settings` 只更新请求所带的对话开关。
+- 孪生详情返回 `settings`、`language` 与 `vm`（单聊作用域虚拟机状态与健康度）。`POST /api/twins/:id/settings` 只更新请求所带的对话开关（含 `independentDesktop`）。
 - `GET /api/twins/:id/evaluation` 返回题量、最近报告摘要和任务状态。`POST /api/twins/:id/evaluation/dataset` 接收 `{ split, content }`，题集格式与插件相同。
 - `POST /api/twins/:id/evaluation/start` 接收 `{ kind, split?, pureBde? }`，支持 `eval`、`ablation`、`calibration`。`POST /api/twins/:id/evaluation/cancel` 取消任务并保留已完成的报告。
 - `GET /api/engine/setup` 返回 `direct | mock | dsh` 模式和相应配置路径。
 - `GET /api/engine/providers` 列出提供商、协议、模型目录和密钥配置状态。`POST /api/engine/providers` 从同源设置页面接收提供商、API 地址、协议、重试策略、模型目录、可选新密钥和配置修订号。读接口只返回密钥是否已配置。
-- 独立模式用本地加密存储和供应商 API。DSH 模式使用其设置和凭据服务。模拟预览不接受真实密钥。`POST /api/engine/providers/open` 可在当前机器打开所选模式的配置文件。
+- 独立模式使用本地 AES-256-GCM 加密存储（密钥隔离于 `<data-dir>/secrets/.model-key`，不拉起外部子进程）和供应商 API。DSH 模式使用其设置和凭据服务。模拟预览不接受真实密钥。`POST /api/engine/providers/open` 可在当前机器打开所选模式的配置文件。
