@@ -1,550 +1,647 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>群体智能 — 开源数字孪生工作台</title>
-  <meta name="description" content="群体智能提供 Windows 独立版和 DeepSeek Harness 插件，支持数字孪生对话、情景记忆溯源和多人格群聊。" />
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
-  <link rel="canonical" href="https://shinji00222.github.io/collective-intelligence/" />
-  <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="Collective Intelligence" />
-  <meta property="og:title" content="群体智能 — 开源数字孪生工作台" />
-  <meta property="og:description" content="BDES 决策内核、本地 Markdown 记忆、逐字原话溯源、离线盲测校准与多人格群聊协作。" />
-  <meta property="og:url" content="https://shinji00222.github.io/collective-intelligence/" />
-  <meta property="og:image" content="https://shinji00222.github.io/collective-intelligence/og-card.png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Collective Intelligence — Open-source Digital Twin Workspace" />
-  <meta name="twitter:description" content="BDES decision cores, local Markdown memory, verbatim evidence traceability, holdout calibration, and blind-first multi-twin groups." />
-  <meta name="twitter:image" content="https://shinji00222.github.io/collective-intelligence/og-card.png" />
-  <link rel="stylesheet" href="./style.css" />
-  <link rel="stylesheet" href="./edition.css" />
-</head>
-<body>
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="#top">
-        <svg class="brand-mark" width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <path d="M21 23L45 23M21 23L33 44M45 23L33 44" stroke="#0021CC" stroke-width="3.6" stroke-linecap="round" stroke-opacity="0.72"/>
-          <circle cx="21" cy="23" r="10" fill="#0021CC"/>
-          <circle cx="45" cy="23" r="7" fill="#0021CC" fill-opacity="0.62"/>
-          <circle cx="33" cy="44" r="8.5" fill="#0021CC" fill-opacity="0.88"/>
-        </svg>
-        <span>Collective Intelligence</span>
-      </a>
-      <nav class="site-nav" aria-label="主导航">
-        <a href="#scenarios" data-i18n="nav.scenarios">场景</a>
-        <a href="#architecture" data-i18n="nav.architecture">工作原理</a>
-        <a href="#showcase" data-i18n="nav.showcase">实机界面</a>
-        <a href="#windows-desktop" data-i18n="nav.install">安装</a>
-        <a href="#faq" data-i18n="nav.faq">常见问题</a>
-      </nav>
-      <div class="header-actions">
-        <div class="lang-switch" role="group" aria-label="语言切换">
-          <button class="lang-btn is-active" type="button" data-lang="zh" aria-pressed="true">中</button>
-          <button class="lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
-        </div>
-        <a class="btn btn-ghost" href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener">GitHub ↗</a>
-      </div>
-    </div>
-  </header>
-
-  <main id="top">
-    <!-- Desktop demo -->
-    <section class="hero">
-      <div class="container">
-        <div class="spread">
-          <div class="intro">
-            <h1 data-en="Collective Intelligence">群体智能</h1>
-            <p data-en="An open-source workspace for digital twins. Build a persona from someone’s experiences and decisions, trace a reply to the original quote, or bring several twins into a group.">开源数字孪生工作台。用一个人的经历和判断习惯创建角色，聊完能翻回当时的原话，也能让几个角色一起讨论。</p>
-            <div class="intro-actions">
-              <a class="btn btn-primary btn-lg" href="#windows-desktop"><span data-en="Get started">开始使用</span> ↓</a>
-              <a href="#demo" id="play-film"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2v12l11-6z" fill="currentColor"/></svg><span data-en="Watch demo">看演示</span><time datetime="PT1M10S">1:10</time></a>
-            </div>
-          </div>
-          <img class="voices" alt="" src="./voices.png" width="1280" height="980">
-        </div>
-        <section id="demo" class="demo" aria-label="演示 Demo">
-          <button type="button" id="cover" aria-label="播放数字孪生演示 Play digital twin demo" hidden><img width="1600" height="900" src="./launch.png" alt="小舟的回答和引用的试用记录"><span aria-hidden="true">▶</span></button>
-          <video id="film" poster="./launch.png" src="./launch.mp4" preload="none" controls playsinline muted aria-label="数字孪生演示 Digital twin demo" aria-describedby="demo-note"></video>
-          <nav class="chapters" aria-label="演示章节 Demo chapters" hidden>
-            <button type="button" data-seconds="4"><time datetime="PT4S">00:04</time><span data-en="Persona & memory">人设与记忆</span></button>
-            <button type="button" data-seconds="19"><time datetime="PT19S">00:19</time><span data-en="One-on-one chat">单人对话</span></button>
-            <button type="button" data-seconds="30"><time datetime="PT30S">00:30</time><span data-en="Trace a quote">原话溯源</span></button>
-            <button type="button" data-seconds="38"><time datetime="PT38S">00:38</time><span data-en="Similarity test">相似度测试</span></button>
-            <button type="button" data-seconds="48"><time datetime="PT48S">00:48</time><span data-en="Group discussion">群聊讨论</span></button>
-          </nav>
-          <p class="demo-note" id="demo-note" data-en="This silent demo uses a fictional case and scripted replies. Memory retrieval and test import run locally. No similarity score is reported.">无声演示。角色和对话为虚构示例，记忆检索与考题导入在本机实际运行，未进行相似度评分。</p>
-          <details>
-            <summary data-en="Read the demo transcript">查看演示文字版</summary>
-          <div class="opinions">
-            <article><div><strong data-en="Persona">人设</strong></div><p data-en="Zhou is a user researcher. Before release she asks five returning users to try the feature and watches for places they get stuck.">小舟做用户研究。新功能上线前，她习惯先看五位老用户能不能独立完成操作。</p></article>
-            <article><div><strong data-en="Question">单人提问</strong></div><p data-en="Should we ship the new feature on Friday?">新功能要不要在周五上线？</p></article>
-            <article><div><strong data-en="Zhou">小舟</strong><small data-en="Research">用户研究</small></div><p data-en="Let five longtime users try it first. I want to see where they get stuck.">先让五位老用户试一试。我想知道他们会在哪一步停下来。</p></article>
-            <article><div><strong data-en="Source">原话溯源</strong></div><p data-en="Opening the recalled memory reveals the May 15 trial note. “Everyone said they would use it. When we tried it, three out of five couldn’t find the import button.”">展开「本轮翻到的记忆」，查看 5 月 15 日的试用记录。“上次大家都说会用，真上手时，五个人里有三个没找到导入按钮。”</p></article>
-            <article><div><strong data-en="Test question">正式考题</strong></div><p data-en="We import a new question. “If everyone says it’s useful, is a trial still necessary?” The reference answer is “Yes. Let users complete the task on their own and see where they get stuck.”">导入一道正式考题。“如果用户都说新功能很有用，还要再做试用吗？”参考回答是“要。请用户自己完成一次操作，看看卡在哪一步。”</p></article>
-            <article><div><strong data-en="Group discussion">群聊讨论</strong></div><p data-en="Three personas independently answer the same release question. Zhou still favors testing with five returning users first.">把周五上线的问题带进群，三人先独立表态。小舟仍建议先让五位老用户试用。</p></article>
-            <article><div><strong data-en="Lin">林川</strong><small data-en="Engineering">工程开发</small></div><p data-en="Wait until Monday. We haven’t rehearsed a rollback, and only one person is on call this weekend.">我会等到周一。回滚还没演练过，周末又只有一个人值班。</p></article>
-            <article><div><strong data-en="He">阿禾</strong><small data-en="Operations">产品运营</small></div><p data-en="Open the waitlist on Friday. Keep the campaign on schedule, then invite people in batches.">周五先开放预约吧。活动照常发，等确认稳定了再分批邀请。</p></article>
-            <article><div><strong data-en="Lin">林川</strong><small data-en="Round two">第二轮讨论</small></div><p data-en="Let’s take reservations on Friday. I’ll rehearse the rollback, then invite five people on Monday.">那就周五只开预约。我来做回滚演练，周一再给五位用户开通。</p></article>
-          </div>
-          </details>
-        </section>
-        <div class="workspace-title"><h2 data-en="Plugin workspace">插件工作台</h2><a class="btn btn-outline" href="#showcase" data-i18n="nav.showcase">实机界面</a></div>
-
-        <div class="hero-stage">
-          <div class="stage-bar">
-            <div class="segmented" role="tablist" aria-label="实机界面切换">
-              <button class="seg-btn is-active" type="button" role="tab" aria-selected="true" data-hero-demo="chat" data-i18n="hero.demoChat">单人对话与溯源</button>
-              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hero-demo="editor" data-i18n="hero.demoEditor">人设与记忆</button>
-              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hero-demo="calib" data-i18n="hero.demoCalib">校准与 4 组消融</button>
-              <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hero-demo="group" data-i18n="hero.demoGroup">多人格群聊</button>
-            </div>
-            <span class="stage-caption" id="hero-demo-caption">DSH 实机界面：两步推演、按需回忆与逐字原话溯源</span>
-          </div>
-          <div class="media-frame">
-            <img
-              id="hero-demo-img"
-              src="./media/screenshots/twin-chat-bdes.png"
-              alt="个人数字孪生工作台单人对话与溯源实机界面"
-              width="1280"
-              height="800"
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>群体智能 · Windows 独立版</title>
+    <meta
+      name="description"
+      content="群体智能是开源的 Windows 独立应用，支持数字孪生对话、情景记忆溯源和多人格群聊。"
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
+    <link rel="canonical" href="https://shinji00222.github.io/collective-intelligence/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Collective Intelligence" />
+    <meta property="og:title" content="群体智能 · Windows 独立版" />
+    <meta
+      property="og:description"
+      content="在 Windows 上创建角色、核对记忆原话，让不同角色先独立表态再一起讨论。"
+    />
+    <meta property="og:url" content="https://shinji00222.github.io/collective-intelligence/" />
+    <meta
+      property="og:image"
+      content="https://shinji00222.github.io/collective-intelligence/media/screenshots/desktop-group.png"
+    />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="800" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Collective Intelligence for Windows" />
+    <meta
+      name="twitter:description"
+      content="Build personas on Windows and compare independent answers in one group chat."
+    />
+    <meta
+      name="twitter:image"
+      content="https://shinji00222.github.io/collective-intelligence/media/screenshots/desktop-group.png"
+    />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./edition.css?v=46" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top">
+          <svg class="brand-mark" width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path
+              d="M21 23L45 23M21 23L33 44M45 23L33 44"
+              stroke="#0021CC"
+              stroke-width="3.6"
+              stroke-linecap="round"
+              stroke-opacity="0.72"
             />
+            <circle cx="21" cy="23" r="10" fill="#0021CC" />
+            <circle cx="45" cy="23" r="7" fill="#0021CC" fill-opacity="0.62" />
+            <circle cx="33" cy="44" r="8.5" fill="#0021CC" fill-opacity="0.88" />
+          </svg>
+          <span>Collective Intelligence</span>
+        </a>
+        <nav class="site-nav" aria-label="主导航">
+          <a href="#showcase" data-en="Screenshots">界面</a>
+          <a href="#scenarios" data-en="Discussion">讨论示例</a>
+          <a href="#architecture" data-en="Memory">记忆</a>
+          <a href="#windows-desktop" data-en="Get started">开始使用</a>
+          <a href="#faq" data-en="FAQ">常见问题</a>
+        </nav>
+        <div class="header-actions">
+          <div class="lang-switch" role="group" aria-label="语言切换">
+            <button class="lang-btn is-active" type="button" data-lang="zh" aria-pressed="true">中</button>
+            <button class="lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
           </div>
+          <a
+            class="btn btn-ghost"
+            href="https://github.com/shinji00222/collective-intelligence"
+            target="_blank"
+            rel="noopener"
+            >GitHub ↗</a
+          >
         </div>
       </div>
-    </section>
+    </header>
 
-    <!-- Sample conversations -->
-    <section class="section-cobalt" id="scenarios">
-      <div class="container">
-        <div class="cobalt-head">
-          <h2 data-i18n="scen.heading">试读几段对话</h2>
-          <p data-i18n="scen.sub">切换场景，看看角色的哪段经历影响了回答。</p>
-        </div>
-
-        <div class="scenario-tabs" role="tablist" aria-label="核心应用场景">
-          <button class="scenario-tab is-active" type="button" role="tab" aria-selected="true" data-scenario="twin" data-i18n="scen.t1">单人决策孪生</button>
-          <button class="scenario-tab" type="button" role="tab" aria-selected="false" data-scenario="group" data-i18n="scen.t2">孪生群聊盲测</button>
-          <button class="scenario-tab" type="button" role="tab" aria-selected="false" data-scenario="memory" data-i18n="scen.t3">跨会话本地记忆</button>
-          <button class="scenario-tab" type="button" role="tab" aria-selected="false" data-scenario="medical" data-i18n="scen.t4">医学文献循证</button>
-        </div>
-
-        <div class="scenario-sheet">
-          <p class="scenario-prompt" id="scen-query">
-            “如果把核心存储从本地文件迁移到托管云数据库，按你一贯的架构红线会怎么拍板？”
-          </p>
-          <div class="scenario-divider" aria-hidden="true"></div>
-          <p class="scenario-answer" id="scen-answer">
-            先算清退出成本再谈省事。如果核心状态必须离开本地磁盘、且停服就无法离线读取，这条直接踩中我的 E 层红线——可以做可选同步，但主库必须保留纯本地可读格式。
-          </p>
-          <p class="scenario-source" id="scen-source">
-            依据（2025-11，storage-principle）：“宁可多写两百行本地索引，也绝不把用户长期记忆锁进外部黑盒。”
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Core Architecture: 3 Clean Editorial Rows with Real Artifacts -->
-    <section class="section" id="architecture">
-      <div class="container">
-        <div class="section-head">
-          <h2 data-i18n="arch.heading">回答里的记忆从哪里来？</h2>
-          <p data-i18n="arch.sub">不靠玄学提示词硬凑“像本人”，而是把核心决策、情景原话、盲测校准和群体讨论拆成清晰的本地文件与可复现流程。</p>
-        </div>
-
-        <div class="feature-rows">
-          <!-- Row 1: Local Markdown & BDES -->
-          <div class="feature-row">
-            <div class="feature-copy">
-              <h3 data-i18n="arch.r1.title">决策内核与记忆都写在本地 Markdown 里</h3>
-              <p data-i18n="arch.r1.desc">
-                没有黑盒向量库，也不要求初始化 Git。数字孪生用 B（背景边界）、D（决策步骤）、E（四槽位硬红线）、S（口吻锚点）把“怎么想”和“怎么说”分开，关掉 RAG 也能独立拍板；普通对话里的长期笔记同样落盘为纯文本，随时打开修改或回滚快照。
+    <main id="top">
+      <!-- Desktop demo -->
+      <section class="hero">
+        <div class="container">
+          <div class="spread">
+            <div class="intro">
+              <h1 data-en="Collective Intelligence">群体智能</h1>
+              <p
+                data-en="An open-source Windows app for digital twins. Ask one persona a question or let several answer independently before they discuss it. Connect your own model directly."
+              >
+                开源的 Windows
+                数字孪生工作台。写下一个人的经历和判断习惯，单独追问，或让几个角色先各自回答，再一起讨论。独立运行，自选模型。
               </p>
-              <ul class="detail-list">
-                <li data-i18n="arch.r1.l1">两步隐式生成：先按 D/E 推演立场，再按 S 原声锚点转成自然口语</li>
-                <li data-i18n="arch.r1.l2">按需混合 RAG：明确问经历、年份或强关联时才召回，附带逐字原话</li>
-                <li data-i18n="arch.r1.l3">入库前自动过滤 sk-、ghp_、Bearer 等常见凭据</li>
-              </ul>
-            </div>
-
-            <div class="feature-media">
-              <div class="file-viewer" aria-label="本地目录文件示例">
-                <div class="file-tabs" role="tablist" aria-label="切换本地文件">
-                  <button class="file-btn is-active" type="button" role="tab" aria-selected="true" data-file="bde">core/bde.md</button>
-                  <button class="file-btn" type="button" role="tab" aria-selected="false" data-file="episodic">episodic/2025-arch.md</button>
-                  <button class="file-btn" type="button" role="tab" aria-selected="false" data-file="memory">MEMORY.md</button>
-                </div>
-                <pre><code id="mem-content">## B · Background &amp; Boundary
-- 10 年基础架构与本地工具开发背景，不评论未接触过的闭源商业方案。
-
-## D · Decision Procedure
-1. 先核对数据归属与离线可用性；
-2. 再算长期维护复杂度，优先用纯文件替代重服务。
-
-## E · Evaluation &amp; Redlines
-- 红线：绝不把用户核心记忆锁进不可导出的外部黑盒。
-
-## S · Style &amp; Voice
-- 先给结论，短句直说，不用客服客套和清单体。</code></pre>
+              <div class="intro-actions">
+                <a class="btn btn-primary btn-lg" href="#windows-desktop"
+                  ><span data-en="Build for Windows">构建独立版</span> ↓</a
+                >
+                <a href="#demo" id="play-film"
+                  ><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M3 2v12l11-6z" fill="currentColor" /></svg
+                  ><span data-en="Watch demo">看演示</span><time datetime="PT1M10S">1:10</time></a
+                >
               </div>
             </div>
+            <img class="voices" alt="" src="./voices.png" width="1280" height="980" />
           </div>
-
-          <!-- Row 2: Calibration & Holdout Gate (Real Screenshot) -->
-          <div class="feature-row is-flipped">
-            <div class="feature-copy">
-              <h3 data-i18n="arch.r2.title">靠盲测门禁打磨，不靠手感改词</h3>
-              <p data-i18n="arch.r2.desc">
-                测试集与人格目录解耦。开启纯 BDES 离线校准后，优化器按区块生成结构化补丁，绝不静默删改已有 E 层红线；只有盲测分数提升、且没有任何一道老题退化时才允许自动合并。
-              </p>
-              <ul class="detail-list">
-                <li data-i18n="arch.r2.l1">支持裁判模型分离、决策选择题计分与二轮反驳追问压测</li>
-                <li data-i18n="arch.r2.l2">同屏运行 4 组消融对照（裸模型、Free-form、纯 BDES、BDES+RAG）</li>
-                <li data-i18n="arch.r2.l3">默认开启母语自动翻译，回译时保留角色原有口吻</li>
-              </ul>
-            </div>
-
-            <div class="feature-media">
-              <div class="media-frame">
-                <img
-                  src="./media/screenshots/twin-calibration.png"
-                  alt="离线校准与 4 组消融对照实机界面"
-                  width="1024"
-                  height="640"
-                />
+          <div id="showcase" class="hero-stage">
+            <div class="stage-bar">
+              <div class="segmented">
+                <button type="button" class="seg-btn is-active" data-shot="group" aria-pressed="true">
+                  <span data-en="Group chat">群聊讨论</span>
+                </button>
+                <button type="button" class="seg-btn" data-shot="chat" aria-pressed="false">
+                  <span data-en="Private chat">单人对话</span>
+                </button>
+                <button type="button" class="seg-btn" data-shot="persona" aria-pressed="false">
+                  <span data-en="New persona">创建角色</span>
+                </button>
+                <button type="button" class="seg-btn" data-shot="create" aria-pressed="false">
+                  <span data-en="Group setup">组建群聊</span>
+                </button>
               </div>
+              <a
+                class="stage-caption"
+                id="original"
+                href="./media/screenshots/desktop-group.png"
+                target="_blank"
+                rel="noopener"
+                ><span data-en="Full size ↗">查看原图 ↗</span></a
+              >
             </div>
-          </div>
-
-          <!-- Row 3: Blind-First Twin Groups & Bot Mode (Real Screenshot) -->
-          <div class="feature-row">
-            <div class="feature-copy">
-              <h3 data-i18n="arch.r3.title">从单人对话，延伸到多角色群聊协作</h3>
-              <p data-i18n="arch.r3.desc">
-                批量挂载本地孪生目录即可拉群讨论。开启“先独立表态”后，成员先并发隔离给出各自立场，再把真实分歧带入多轮自由交锋，避免所有人顺着第一个发言者附和。在完整 Bot 合并包里，还能把本地项目目录一次性授权给全群协同干活。
-              </p>
-              <ul class="detail-list">
-                <li data-i18n="arch.r3.l1">支持 @点名、主持模型自动挑人，随时停止本轮发言</li>
-                <li data-i18n="arch.r3.l2">可选按角色开启 PubMed 医学文献摘要检索，全程锁定编号引文</li>
-                <li data-i18n="arch.r3.l3">后端 TwinRegistry 与前端工作台标签页均可按需扩展</li>
-              </ul>
-            </div>
-
-            <div class="feature-media">
-              <div class="media-frame">
-                <img
-                  src="./media/screenshots/group-chat.png"
-                  alt="多人格群聊协作实机界面"
-                  width="1120"
-                  height="700"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Verified Screenshots Gallery (All 9 Real Captures) -->
-    <section class="section section-bordered" id="showcase">
-      <div class="container">
-        <div class="gallery-top">
-          <div class="section-head">
-            <h2 data-i18n="showcase.heading">插件截图</h2>
-            <p data-i18n="showcase.sub">采集自隔离运行的 DSH 0.2.2-rc.3，示例人物均为虚构。</p>
-          </div>
-          <div class="segmented" role="tablist" aria-label="截图分类">
-            <button class="seg-btn is-active" type="button" role="tab" aria-selected="true" data-filter="twin" data-i18n="showcase.fTwin">数字孪生工作台</button>
-            <button class="seg-btn" type="button" role="tab" aria-selected="false" data-filter="bot" data-i18n="showcase.fBot">Bot 与本地记忆</button>
-          </div>
-        </div>
-
-        <div class="gallery-shell">
-          <div class="gallery-nav" role="tablist" aria-label="界面场景切换">
-            <button class="tab-btn is-active" role="tab" aria-selected="true" data-group="twin" data-scene="twinBdes">
-              <strong data-i18n="scene.twinBdes.tab">纯对话与 BDES 独立决策</strong>
-              <span data-i18n="scene.twinBdes.short">零工具守住边界，母语思考自动翻译</span>
-            </button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-group="twin" data-scene="twinRag">
-              <strong data-i18n="scene.twinRag.tab">混合 RAG 与逐字溯源</strong>
-              <span data-i18n="scene.twinRag.short">气泡底部展示命中年份、主题与原话</span>
-            </button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-group="twin" data-scene="twinEditor">
-              <strong data-i18n="scene.twinEditor.tab">BDES 编辑与快照回滚</strong>
-              <span data-i18n="scene.twinEditor.short">在线维护四层认知，一键恢复历史版本</span>
-            </button>
-            <button class="tab-btn" role="tab" aria-selected="false" data-group="twin" data-scene="twinCalib">
-              <strong data-i18n="scene.twinCalib.tab">离线校准与 4 组消融</strong>
-              <span data-i18n="scene.twinCalib.short">独立裁判打分与盲测防退化门禁</span>
-            </button>
-
-            <button class="tab-btn is-hidden" role="tab" aria-selected="false" data-group="bot" data-scene="picker">
-              <strong data-i18n="scene.picker.tab">普通模式直选人格</strong>
-              <span data-i18n="scene.picker.short">不进 Bot 模式也能养出长期记忆</span>
-            </button>
-            <button class="tab-btn is-hidden" role="tab" aria-selected="false" data-group="bot" data-scene="workbench">
-              <strong data-i18n="scene.workbench.tab">人格工作台</strong>
-              <span data-i18n="scene.workbench.short">改设定、开关自动记忆、导入旧对话</span>
-            </button>
-            <button class="tab-btn is-hidden" role="tab" aria-selected="false" data-group="bot" data-scene="timeline">
-              <strong data-i18n="scene.timeline.tab">私聊工作过程时间轴</strong>
-              <span data-i18n="scene.timeline.short">dot 查普通历史，工具步骤与耗时透明</span>
-            </button>
-            <button class="tab-btn is-hidden" role="tab" aria-selected="false" data-group="bot" data-scene="group">
-              <strong data-i18n="scene.group.tab">多人格群聊</strong>
-              <span data-i18n="scene.group.short">默认立即响应，多角色分工接话</span>
-            </button>
-            <button class="tab-btn is-hidden" role="tab" aria-selected="false" data-group="bot" data-scene="drawer">
-              <strong data-i18n="scene.drawer.tab">群聊信息抽屉</strong>
-              <span data-i18n="scene.drawer.short">头像宫格、批量拉人、群设置与解散</span>
-            </button>
-          </div>
-
-          <div class="gallery-stage">
-            <div class="media-frame">
+            <a
+              class="media-frame"
+              id="preview"
+              href="./media/screenshots/desktop-group.png"
+              target="_blank"
+              rel="noopener"
+            >
               <img
-                id="scene-image"
-                src="./media/screenshots/twin-chat-bdes.png"
-                alt="数字孪生纯对话与 BDES 独立决策界面"
-                width="1024"
-                height="640"
+                id="product-shot"
+                width="1280"
+                height="800"
+                src="./media/screenshots/desktop-group.png"
+                alt="三位成员先独立表态，再一起讨论周五的发布计划。"
               />
+            </a>
+            <div class="stage-bar">
+              <p id="shot-caption" aria-live="polite">三位成员先独立表态，再一起讨论周五的发布计划。</p>
+              <span class="stage-caption"
+                ><span data-en="Desktop preview.46 · Fictional personas and scripted replies"
+                  >独立版 preview.46 · 虚构角色与脚本回复</span
+                ></span
+              >
             </div>
-            <div class="gallery-meta">
-              <h3 id="scene-title">纯对话与 BDES 独立决策</h3>
-            </div>
-            <p class="gallery-desc" id="scene-desc">
-              数字孪生纯聊默认不暴露外部工具，守住知识边界；提问自动译为角色母语思考并保留原声，关闭 RAG 也能按常驻 BDES 独立决策。
+          </div>
+        </div>
+      </section>
+      <section id="scenarios" class="section-cobalt">
+        <div class="container">
+          <div class="cobalt-head">
+            <h2>
+              <span data-en="Should we roll out to everyone on Friday?">周五要不要把新版开放给所有人？</span>
+            </h2>
+            <p>
+              <span
+                data-en="There’s half a day left to test. Switch perspectives to see what matters to each person."
+                >只剩半天做验证。切换角色，看看谁最关心哪一步。</span
+              >
             </p>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Cobalt Comparison Table -->
-    <section class="section-cobalt" id="compare">
-      <div class="container">
-        <div class="cobalt-head">
-          <h2 data-i18n="cmp.heading">记忆是怎么保存的？</h2>
-          <p data-i18n="cmp.sub">把可控性、可验证性和数据归属留在本地。</p>
-        </div>
-
-        <div class="compare-wrap">
-          <table class="compare-table">
-            <thead>
-              <tr>
-                <th data-i18n="cmp.col0">维度</th>
-                <th data-i18n="cmp.col1">普通 System Prompt</th>
-                <th data-i18n="cmp.col2">云端黑盒记忆</th>
-                <th class="is-highlight" data-i18n="cmp.col3">群体智能</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td data-i18n="cmp.r1.k">数据归属</td>
-                <td data-i18n="cmp.r1.a">仅存当前会话</td>
-                <td data-i18n="cmp.r1.b">托管黑盒向量库</td>
-                <td class="is-highlight" data-i18n="cmp.r1.c">纯本地 Markdown，随时编辑与回滚</td>
-              </tr>
-              <tr>
-                <td data-i18n="cmp.r2.k">决策红线</td>
-                <td data-i18n="cmp.r2.a">容易被追问带偏</td>
-                <td data-i18n="cmp.r2.b">只拼零散事实片段</td>
-                <td class="is-highlight" data-i18n="cmp.r2.c">常驻 BDES、两步推演与二轮反驳压测</td>
-              </tr>
-              <tr>
-                <td data-i18n="cmp.r3.k">原话溯源</td>
-                <td data-i18n="cmp.r3.a">无出处，容易脑补</td>
-                <td data-i18n="cmp.r3.b">新旧观点容易混杂</td>
-                <td class="is-highlight" data-i18n="cmp.r3.c">逐字原话、年份锚定与立场演变记录</td>
-              </tr>
-              <tr>
-                <td data-i18n="cmp.r4.k">迭代防退化</td>
-                <td data-i18n="cmp.r4.a">凭手感改词</td>
-                <td data-i18n="cmp.r4.b">缺少盲测门禁</td>
-                <td class="is-highlight" data-i18n="cmp.r4.c">结构化 Diff 补丁加 holdout 逐题门禁</td>
-              </tr>
-              <tr>
-                <td data-i18n="cmp.r5.k">多角色群聊</td>
-                <td data-i18n="cmp.r5.a">仅限单角色</td>
-                <td data-i18n="cmp.r5.b">容易跟风趋同</td>
-                <td class="is-highlight" data-i18n="cmp.r5.c">先独立盲测再讨论，支持全群工作区授权</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- Install -->
-    <section class="section" id="windows-desktop">
-      <div class="container">
-        <div class="section-head">
-          <h2 data-i18n="desktop.heading">Windows 独立版</h2>
-          <p data-i18n="desktop.body">适用于 Windows 10 / 11 x64。可以先编辑虚构示例，再填入自己的模型 API。也可以导入角色目录，改动会写回原文件。</p>
-          <a class="btn btn-outline" href="https://github.com/shinji00222/collective-intelligence#windows-desktop" data-i18n="desktop.source">查看源码构建步骤</a> <a class="btn btn-outline" href="#install">DeepSeek Harness ↘</a>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="install">
-      <div class="container-reading">
-        <div class="section-head">
-          <h2 data-i18n="inst.heading">安装 DeepSeek Harness 插件</h2>
-          <p data-i18n-html="inst.sub">需要 DeepSeek Harness 0.2.x（桌面版或 Web 宿主）与 Node.js ≥ 22.13（支持 <code>node:sqlite</code>）。</p>
-        </div>
-
-        <div class="segmented" role="tablist" aria-label="选择安装方式">
-          <button class="seg-btn is-active" role="tab" aria-selected="true" data-install="plugin" data-i18n="inst.tab1">纯插件包（推荐）</button>
-          <button class="seg-btn" role="tab" aria-selected="false" data-install="bundle" data-i18n="inst.tab2">完整 Bot 合并包</button>
-        </div>
-
-        <div class="install-panel is-active" data-panel="plugin">
-          <div class="code-box">
-            <div class="code-head">
-              <span data-i18n="inst.p.codeTitle">从 npm 直接安装</span>
-              <button class="copy-btn" type="button" data-copy="dsh plugin --profile web add dsh-persona-twin" data-i18n="inst.copy">复制命令</button>
-            </div>
-            <pre><code>dsh plugin --profile web add dsh-persona-twin</code></pre>
+          <div class="scenario-tabs">
+            <button type="button" class="scenario-tab is-active" data-role="0" aria-pressed="true">
+              <span data-en="Zhou · Research">小舟 · 用户研究</span>
+            </button>
+            <button type="button" class="scenario-tab" data-role="1" aria-pressed="false">
+              <span data-en="Lin · Engineering">林川 · 工程</span>
+            </button>
+            <button type="button" class="scenario-tab" data-role="2" aria-pressed="false">
+              <span data-en="Ahe · Operations">阿禾 · 运营</span>
+            </button>
           </div>
-          <ol class="steps-list">
-            <li data-i18n-html="inst.p.s1">运行后重启对应 profile 即可生效（自定义 profile 请把 <code>web</code> 换成你的 profile 名）。</li>
-            <li data-i18n-html="inst.p.s2">左侧栏可直接打开 <strong>人格工作台</strong>（跨会话记忆）与 <strong>数字孪生</strong>（BDES 决策、RAG 溯源、校准与孪生群聊）。</li>
-            <li data-i18n-html="inst.p.s3">新开普通会话直接说“继续上次”，即可召回该人格的本地 Markdown 笔记。</li>
-          </ol>
-        </div>
-
-        <div class="install-panel" data-panel="bundle">
-          <div class="code-box">
-            <div class="code-head">
-              <span data-i18n="inst.b.codeTitle">构建完整 Bot 合并包</span>
-              <button class="copy-btn" type="button" data-copy="npm run pack:tobs" data-i18n="inst.copy">复制命令</button>
-            </div>
-            <pre><code id="bundle-cmd"># 先构建好 Bot 层桌面产物（默认位于 dist/continuity-desktop/）
-npm run pack:tobs   # 可用 TOBS_DIST=&lt;目录&gt; 指定桌面产物位置</code></pre>
+          <div class="scenario-sheet" aria-live="polite">
+            <p class="scenario-answer" id="answer">
+              先请五位老用户试一下，别发操作说明。看他们能不能自己找到导入入口，卡住时先记下原话。
+            </p>
+            <div class="scenario-divider"></div>
+            <p class="scenario-source" id="source">她想知道用户能否自己完成第一次导入。</p>
           </div>
-          <ol class="steps-list">
-            <li data-i18n-html="inst.b.s1">生成自包含单文件包 <code>dist/dsh-persona-twin-&lt;版本&gt;-with-tobs.tgz</code>，通过 DSH 插件管理器安装。</li>
-            <li data-i18n-html="inst.b.s2">安装前请先从目标 profile 卸掉旧的同类 Bot 插件，避免重复加载。</li>
-            <li data-i18n-html="inst.b.s3">插件 ID 保持不变，从纯插件升级到合并包后，已有人格、孪生目录与本地记忆全部保留。</li>
-          </ol>
         </div>
+      </section>
+      <section class="section" id="architecture">
+        <div class="container">
+          <div class="section-head">
+            <h2 data-en="Where do memories come from?">回答里的记忆从哪里来？</h2>
+            <p
+              data-en="Open a persona’s files to see its decision rules and past experiences. Here’s a fictional example from Zhou’s research notes."
+            >
+              打开角色的本地文件，就能看到它的判断习惯和过去的经历。下面用小舟的试用记录举例。
+            </p>
+          </div>
 
-        <p class="forge-inline" data-i18n-html="inst.forge">
-          需要把原始访谈或长文语料清洗成标准 BDES 与情景卡片目录？可搭配开源工具 <a href="https://github.com/shinji00222/bde-persona-forge" target="_blank" rel="noopener">bde-persona-forge</a> 导出后直接挂载。
-        </p>
-      </div>
-    </section>
+          <div class="feature-rows">
+            <!-- Row 1: Local Markdown & BDES -->
+            <div class="feature-row">
+              <div class="feature-copy">
+                <h3 data-en="Keep habits and experiences separate">把判断习惯和具体经历分开写</h3>
+                <p
+                  data-en="Zhou likes to watch users try a task first. In one trial, three of five people missed the import button. Keeping that observation separate from her general rule makes the advice easier to check."
+                >
+                  “先看用户怎么操作”是小舟的习惯。“五个人里有三个没找到导入按钮”是她的一次观察。把两者分开，日后就能查清她为什么给出这个建议。
+                </p>
+                <ul class="detail-list">
+                  <li data-en="Describe background, decision rules, limits and voice in the persona.">
+                    在人设里写背景、判断步骤、底线和表达方式。
+                  </li>
+                  <li data-en="Save dates, events and quotes in memory cards.">
+                    在记忆卡里记录日期、事件和原话。
+                  </li>
+                  <li data-en="Expand sources under a reply to check recalled quotes.">
+                    回答引用了记忆时，展开来源核对原文。
+                  </li>
+                </ul>
+              </div>
 
-    <!-- FAQ -->
-    <section class="section section-bordered" id="faq">
-      <div class="container-reading">
+              <div class="feature-media">
+                <div class="file-viewer" aria-label="本地目录文件示例">
+                  <div class="file-tabs" role="tablist" aria-label="切换本地文件">
+                    <button
+                      class="file-btn is-active"
+                      type="button"
+                      role="tab"
+                      aria-selected="true"
+                      data-file="bde"
+                    >
+                      core/bde.md
+                    </button>
+                    <button
+                      class="file-btn"
+                      type="button"
+                      role="tab"
+                      aria-selected="false"
+                      data-file="episodic"
+                    >
+                      episodic/2026-trial.md
+                    </button>
+                  </div>
+                  <pre><code id="mem-content">## 背景
+小舟，产品研究员。
+
+## 决策习惯
+先观察真实操作，再做一次低成本验证。
+
+## 评估标准
+不把口头兴趣当作真实需求。
+
+## 表达方式
+用短句追问具体步骤。</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="container">
         <div class="section-head">
-          <h2 data-i18n="faq.heading">常见问题</h2>
+          <h2><span data-en="A product review in 70 seconds">70 秒看完一次产品评审</span></h2>
         </div>
-
-        <div class="faq-list">
-          <details open>
-            <summary>
-              <span data-i18n="faq.q1">记忆和数字孪生数据存在哪里？会上传吗？</span>
-              <svg class="faq-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
-            </summary>
-            <p data-i18n-html="faq.a1">角色文件保存在本机。模型服务商会收到提问、人设和相关记忆。启用向量检索后，向量接口也会收到记忆文本和查询。网页或 PubMed 检索会发送相应查询。</p>
-          </details>
-          <details>
-            <summary>
-              <span data-i18n="faq.q2">纯插件包和完整 Bot 合并包怎么选？</span>
-              <svg class="faq-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
-            </summary>
-            <p data-i18n="faq.a2">纯插件包已经自带普通会话跨会话记忆和完整的数字孪生工作台与孪生群聊；如果你还需要微信直觉多 Bot 协作群、私聊工作过程时间轴和一键全群工作区文件授权，再打合并包即可。</p>
-          </details>
-          <details>
-            <summary>
-              <span data-i18n="faq.q3">数字孪生怎么避免瞎编经历或越改越差？</span>
-              <svg class="faq-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
-            </summary>
-            <p data-i18n="faq.a3">三道约束：纯对话默认不暴露搜索工具，按 B 层知识边界拒答超纲内容；情景记忆卡片必须附带逐字原话与年份，缺失原因证据时禁止脑补；离线校准使用结构化 Diff 补丁，必须通过 holdout 盲测防退化门禁才会合并。</p>
-          </details>
-          <details>
-            <summary>
-              <span data-i18n="faq.q4">普通会话、子会话和无痕会话会被记住吗？</span>
-              <svg class="faq-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
-            </summary>
-            <p data-i18n="faq.a4">不会。只有主动绑定了人格的会话才会提炼和召回记忆；未绑定的普通会话、子会话和无痕会话默认完全隔离。</p>
-          </details>
-          <details>
-            <summary>
-              <span data-i18n="faq.q5">如何本地开发和验收？</span>
-              <svg class="faq-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
-            </summary>
-            <p data-i18n-html="faq.a5">运行 <code>npm run check</code> 做语法检查、<code>npm test</code> 跑单元测试；功能验收建议用隔离的 <code>DSH_HOME</code> 启动独立 profile。</p>
-          </details>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <div class="footer-directory">
-      <div class="container footer-grid">
-        <div>
-          <a class="brand" href="#top">
-            <svg class="brand-mark" width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-              <path d="M21 23L45 23M21 23L33 44M45 23L33 44" stroke="#0021CC" stroke-width="3.6" stroke-linecap="round" stroke-opacity="0.72"/>
-              <circle cx="21" cy="23" r="10" fill="#0021CC"/>
-              <circle cx="45" cy="23" r="7" fill="#0021CC" fill-opacity="0.62"/>
-              <circle cx="33" cy="44" r="8.5" fill="#0021CC" fill-opacity="0.88"/>
-            </svg>
-            <span data-i18n="brand">群体智能</span>
-          </a>
-          <p class="footer-desc" data-i18n="footer.desc">
-            开源数字孪生工作台，提供 Windows 独立版和 DeepSeek Harness 插件。
+        <section id="demo" class="demo" aria-label="演示 Demo">
+          <button type="button" id="cover" aria-label="播放数字孪生演示 Play digital twin demo" hidden>
+            <img width="1600" height="900" src="./launch.png" alt="小舟的回答和引用的试用记录" /><span
+              aria-hidden="true"
+              >▶</span
+            >
+          </button>
+          <video
+            id="film"
+            poster="./launch.png"
+            src="./launch.mp4"
+            preload="none"
+            controls
+            playsinline
+            muted
+            aria-label="数字孪生演示 Digital twin demo"
+            aria-describedby="demo-note"
+          ></video>
+          <nav class="chapters" aria-label="演示章节 Demo chapters" hidden>
+            <button type="button" data-seconds="4">
+              <time datetime="PT4S">00:04</time><span data-en="Persona & memory">人设与记忆</span>
+            </button>
+            <button type="button" data-seconds="19">
+              <time datetime="PT19S">00:19</time><span data-en="One-on-one chat">单人对话</span>
+            </button>
+            <button type="button" data-seconds="30">
+              <time datetime="PT30S">00:30</time><span data-en="Trace a quote">原话溯源</span>
+            </button>
+            <button type="button" data-seconds="38">
+              <time datetime="PT38S">00:38</time><span data-en="Similarity test">相似度测试</span>
+            </button>
+            <button type="button" data-seconds="48">
+              <time datetime="PT48S">00:48</time><span data-en="Group discussion">群聊讨论</span>
+            </button>
+          </nav>
+          <p
+            class="demo-note"
+            id="demo-note"
+            data-en="This earlier desktop demo uses a fictional case and scripted replies. Memory retrieval and test import run locally. No similarity score is reported."
+          >
+            早期独立版无声演示。角色和对话为虚构示例，记忆检索与考题导入在本机实际运行，未进行相似度评分。
           </p>
+          <details>
+            <summary data-en="Read the demo transcript">查看演示文字版</summary>
+            <div class="opinions">
+              <article>
+                <div><strong data-en="Persona">人设</strong></div>
+                <p
+                  data-en="Zhou is a user researcher. Before release she asks five returning users to try the feature and watches for places they get stuck."
+                >
+                  小舟做用户研究。新功能上线前，她习惯先看五位老用户能不能独立完成操作。
+                </p>
+              </article>
+              <article>
+                <div><strong data-en="Question">单人提问</strong></div>
+                <p data-en="Should we ship the new feature on Friday?">新功能要不要在周五上线？</p>
+              </article>
+              <article>
+                <div><strong data-en="Zhou">小舟</strong><small data-en="Research">用户研究</small></div>
+                <p data-en="Let five longtime users try it first. I want to see where they get stuck.">
+                  先让五位老用户试一试。我想知道他们会在哪一步停下来。
+                </p>
+              </article>
+              <article>
+                <div><strong data-en="Source">原话溯源</strong></div>
+                <p
+                  data-en="Opening the recalled memory reveals the May 15 trial note. “Everyone said they would use it. When we tried it, three out of five couldn’t find the import button.”"
+                >
+                  展开「本轮翻到的记忆」，查看 5 月 15
+                  日的试用记录。“上次大家都说会用，真上手时，五个人里有三个没找到导入按钮。”
+                </p>
+              </article>
+              <article>
+                <div><strong data-en="Test question">正式考题</strong></div>
+                <p
+                  data-en="We import a new question. “If everyone says it’s useful, is a trial still necessary?” The reference answer is “Yes. Let users complete the task on their own and see where they get stuck.”"
+                >
+                  导入一道正式考题。“如果用户都说新功能很有用，还要再做试用吗？”参考回答是“要。请用户自己完成一次操作，看看卡在哪一步。”
+                </p>
+              </article>
+              <article>
+                <div><strong data-en="Group discussion">群聊讨论</strong></div>
+                <p
+                  data-en="Three personas independently answer the same release question. Zhou still favors testing with five returning users first."
+                >
+                  把周五上线的问题带进群，三人先独立表态。小舟仍建议先让五位老用户试用。
+                </p>
+              </article>
+              <article>
+                <div><strong data-en="Lin">林川</strong><small data-en="Engineering">工程开发</small></div>
+                <p
+                  data-en="Wait until Monday. We haven’t rehearsed a rollback, and only one person is on call this weekend."
+                >
+                  我会等到周一。回滚还没演练过，周末又只有一个人值班。
+                </p>
+              </article>
+              <article>
+                <div><strong data-en="Ahe">阿禾</strong><small data-en="Operations">产品运营</small></div>
+                <p
+                  data-en="Open the waitlist on Friday. Keep the campaign on schedule, then invite people in batches."
+                >
+                  周五先开放预约吧。活动照常发，等确认稳定了再分批邀请。
+                </p>
+              </article>
+              <article>
+                <div><strong data-en="Lin">林川</strong><small data-en="Round two">第二轮讨论</small></div>
+                <p
+                  data-en="Let’s take reservations on Friday. I’ll rehearse the rollback, then invite five people on Monday."
+                >
+                  那就周五只开预约。我来做回滚演练，周一再给五位用户开通。
+                </p>
+              </article>
+            </div>
+          </details>
+        </section>
+      </div>
+      <section class="section" id="windows-desktop">
+        <div class="container-reading">
+          <div class="section-head">
+            <h2><span data-en="Run the Windows desktop app">在 Windows 上运行独立版</span></h2>
+            <p>
+              <span
+                data-en="Build the preview from source on Windows 10 or 11 x64 with Git, WebView2 and Node.js 22.13 or later. Run these commands in PowerShell."
+                >当前预览版从源码构建。准备 Windows 10 / 11 x64、Git、WebView2 和 Node.js 22.13 或更新版本，在
+                PowerShell 运行以下命令。</span
+              >
+            </p>
+          </div>
+          <div class="build-code">
+            <pre><code>git clone https://github.com/shinji00222/collective-intelligence.git
+cd collective-intelligence
+npm run build:desktop
+.\dist\windows-desktop\CollectiveIntelligence.exe</code></pre>
+            <button id="copy-build" type="button" class="btn btn-outline">
+              <span data-en="Copy commands">复制命令</span>
+            </button>
+          </div>
+          <p>
+            <span
+              data-en="Try the sample persona and set up your API in Settings → Model providers. Connection tests may incur charges. Keep the portable folder together."
+              >启动后点「使用示例人设」，再到「设置 → 模型提供商」配置自己的
+              API。测试连接可能计费。移动程序时请保留整个文件夹。</span
+            >
+          </p>
+          <a href="https://github.com/shinji00222/collective-intelligence/blob/main/docs/windows-release.md"
+            ><span data-en="Build and troubleshooting guide ↗">打包与故障排查 ↗</span></a
+          >
         </div>
-
-        <div class="footer-col">
-          <h4 data-i18n="footer.c1">导航</h4>
-          <ul>
-            <li><a href="#scenarios" data-i18n="nav.scenarios">场景</a></li>
-            <li><a href="#architecture" data-i18n="nav.architecture">工作原理</a></li>
-            <li><a href="#showcase" data-i18n="nav.showcase">实机界面</a></li>
-            <li><a href="#windows-desktop" data-i18n="nav.install">安装</a></li>
-          </ul>
+      </section>
+      <section id="faq" class="section section-bordered">
+        <div class="container-reading">
+          <div class="section-head">
+            <h2><span data-en="FAQ">常见问题</span></h2>
+          </div>
+          <div class="faq-list">
+            <details open id="install">
+              <summary>
+                <span data-en="Do I need DeepSeek Harness?">需要安装 DeepSeek Harness 吗？</span
+                ><svg
+                  class="faq-icon"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path d="M10 4v12M4 10h12" />
+                </svg>
+              </summary>
+              <p>
+                <span
+                  data-en="The desktop app connects directly to your model. The plugin remains available for existing DSH users."
+                  >独立版直接连接你配置的模型。已有 DSH 环境的用户仍可使用插件。</span
+                >
+                <a href="https://github.com/shinji00222/collective-intelligence#install"
+                  ><span data-en="Plugin instructions ↗">插件安装说明 ↗</span></a
+                >
+              </p>
+            </details>
+            <details>
+              <summary>
+                <span data-en="What goes to the model?">哪些内容会发给模型？</span
+                ><svg
+                  class="faq-icon"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path d="M10 4v12M4 10h12" />
+                </svg>
+              </summary>
+              <p>
+                <span
+                  data-en="Files stay on your device. Requests may include prompts, persona details, memories and authorized file excerpts. Optional embedding, web and PubMed services receive text or queries."
+                  >角色和记忆文件保存在本机。请求可能包含问题、人设、召回的记忆和已授权的文件片段。开启向量检索、网页或
+                  PubMed 检索会向相应服务发送文本或查询。</span
+                >
+              </p>
+            </details>
+            <details>
+              <summary>
+                <span data-en="What can a workspace do?">独立工作区能做什么？</span
+                ><svg
+                  class="faq-icon"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path d="M10 4v12M4 10h12" />
+                </svg>
+              </summary>
+              <p>
+                <span
+                  data-en="Personas can read and write text in authorized directories. Private and group chats have separate permissions. The current backend uses local folders and does not provide an OS-level VM or GUI control."
+                  >角色可以在授权的目录里读写文本。单聊和群聊分别授权。当前版本使用本地目录隔离，不提供系统级虚拟机或图形桌面控制。</span
+                >
+              </p>
+            </details>
+            <details>
+              <summary>
+                <span data-en="Why are components missing after moving the app?"
+                  >移动便携版后提示组件缺失怎么办？</span
+                ><svg
+                  class="faq-icon"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                >
+                  <path d="M10 4v12M4 10h12" />
+                </svg>
+              </summary>
+              <p>
+                <span
+                  data-en="Copy the entire portable folder, including application. If it still fails, check startup diagnostics or rebuild the folder."
+                  >请复制整个便携版文件夹，包括 application
+                  目录。若仍然失败，请查看启动页的诊断信息，或重新构建完整目录。</span
+                >
+              </p>
+            </details>
+          </div>
         </div>
+      </section>
+    </main>
+    <footer>
+      <div class="footer-directory">
+        <div class="container footer-grid">
+          <div>
+            <a class="brand" href="#top">
+              <svg
+                class="brand-mark"
+                width="26"
+                height="26"
+                viewBox="0 0 64 64"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M21 23L45 23M21 23L33 44M45 23L33 44"
+                  stroke="#0021CC"
+                  stroke-width="3.6"
+                  stroke-linecap="round"
+                  stroke-opacity="0.72"
+                />
+                <circle cx="21" cy="23" r="10" fill="#0021CC" />
+                <circle cx="45" cy="23" r="7" fill="#0021CC" fill-opacity="0.62" />
+                <circle cx="33" cy="44" r="8.5" fill="#0021CC" fill-opacity="0.88" />
+              </svg>
+              <span data-en="Collective Intelligence">群体智能</span>
+            </a>
+            <p class="footer-desc" data-en="An open-source digital twin workspace for Windows.">
+              开源的 Windows 数字孪生工作台。
+            </p>
+          </div>
 
-        <div class="footer-col">
-          <h4 data-i18n="footer.c2">文档</h4>
-          <ul>
-            <li><a href="https://github.com/shinji00222/collective-intelligence/blob/main/docs/single-twin-spec.md" target="_blank" rel="noopener" data-i18n="footer.spec">数字孪生规范</a></li>
-            <li><a href="https://github.com/shinji00222/collective-intelligence/blob/main/README.md" target="_blank" rel="noopener">README (ZH)</a></li>
-            <li><a href="https://github.com/shinji00222/collective-intelligence/blob/main/README.en.md" target="_blank" rel="noopener">README (EN)</a></li>
-            <li><a href="https://www.npmjs.com/package/dsh-persona-twin" target="_blank" rel="noopener">npm</a></li>
-          </ul>
-        </div>
+          <div class="footer-col">
+            <h4 data-en="Explore">探索</h4>
+            <ul>
+              <li><a href="#scenarios" data-en="Discussion">讨论示例</a></li>
+              <li><a href="#architecture" data-en="Memory">记忆</a></li>
+              <li><a href="#showcase" data-en="Screenshots">界面</a></li>
+              <li><a href="#windows-desktop" data-en="Get started">开始使用</a></li>
+            </ul>
+          </div>
 
-        <div class="footer-col">
-          <h4 data-i18n="footer.c3">社区</h4>
-          <ul>
-            <li><a href="https://github.com/shinji00222/collective-intelligence" target="_blank" rel="noopener" data-i18n="footer.repo">GitHub 仓库</a></li>
-            <li><a href="https://github.com/shinji00222/bde-persona-forge" target="_blank" rel="noopener">bde-persona-forge</a></li>
-            <li><a href="https://github.com/shinji00222/collective-intelligence/discussions" target="_blank" rel="noopener" data-i18n="footer.discussions">讨论区</a></li>
-            <li><a href="https://github.com/shinji00222/collective-intelligence/issues" target="_blank" rel="noopener" data-i18n="footer.issues">提交反馈</a></li>
-          </ul>
+          <div class="footer-col">
+            <h4 data-en="Docs">文档</h4>
+            <ul>
+              <li>
+                <a
+                  href="https://github.com/shinji00222/collective-intelligence/blob/main/docs/single-twin-spec.md"
+                  target="_blank"
+                  rel="noopener"
+                  data-en="Digital twin spec"
+                  >数字孪生规范</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/shinji00222/collective-intelligence/blob/main/README.md"
+                  target="_blank"
+                  rel="noopener"
+                  >README (ZH)</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/shinji00222/collective-intelligence/blob/main/README.en.md"
+                  target="_blank"
+                  rel="noopener"
+                  >README (EN)</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/shinji00222/collective-intelligence#install"
+                  target="_blank"
+                  rel="noopener"
+                  >DSH plugin</a
+                >
+              </li>
+            </ul>
+          </div>
+
+          <div class="footer-col">
+            <h4 data-en="Community">社区</h4>
+            <ul>
+              <li>
+                <a
+                  href="https://github.com/shinji00222/collective-intelligence"
+                  target="_blank"
+                  rel="noopener"
+                  data-en="Repository"
+                  >GitHub 仓库</a
+                >
+              </li>
+              <li>
+                <a href="https://github.com/shinji00222/bde-persona-forge" target="_blank" rel="noopener"
+                  >bde-persona-forge</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/shinji00222/collective-intelligence/discussions"
+                  target="_blank"
+                  rel="noopener"
+                  data-en="Discussions"
+                  >讨论区</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/shinji00222/collective-intelligence/issues"
+                  target="_blank"
+                  rel="noopener"
+                  data-en="Issues"
+                  >提交反馈</a
+                >
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="footer-band">
-      <div class="container">
-        <p class="footer-wordmark">Collective Intelligence</p>
-        <p class="footer-footnote" data-i18n="footer.footnote">MIT 开源，角色和记忆文件在本地保存。</p>
+      <div class="footer-band">
+        <div class="container">
+          <p class="footer-wordmark">Collective Intelligence</p>
+          <p class="footer-footnote" data-en="MIT licensed · Windows desktop">MIT 开源 · Windows 独立版</p>
+        </div>
       </div>
-    </div>
-  </footer>
+    </footer>
 
-  <script src="./main.js"></script>
-</body>
+    <script src="./main.js?v=46"></script>
+  </body>
 </html>
