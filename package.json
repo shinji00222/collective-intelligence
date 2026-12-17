@@ -1,6 +1,6 @@
 {
   "name": "dsh-persona-twin",
-  "version": "0.2.0-preview.45",
+  "version": "0.2.0-preview.46",
   "type": "module",
   "publishConfig": {
     "access": "public"
@@ -73,10 +73,11 @@
     "README.md",
     "LICENSE",
     "lib/twin/collab-policy.js",
-    "lib/twin/workspace-files.js"
+    "lib/twin/workspace-files.js",
+    "lib/twin/dm-workspace.js"
   ],
   "scripts": {
-    "check": "node --check index.js && node --check client.js && node --check lib/store.js && node --check lib/local-memory.js && node --check lib/extract.js && node --check lib/web.js && node --check lib/history.js && node --check lib/simulation.js && node --check lib/twin/registry.js && node --check lib/twin/storage.js && node --check lib/twin/retriever.js && node --check lib/twin/composer.js && node --check lib/twin/calibrator.js && node --check lib/twin/translator.js && node --check lib/twin/web-search.js && node --check lib/twin/group.js && node --check lib/twin/desktop-pool.js && node --check lib/twin/shared-bus.js && node --check lib/twin/desktop-collab.js && node --check lib/twin/collab-policy.js && node --check lib/twin/collab-protocol.js && node --check lib/twin/workspace-files.js && node --check lib/twin/recall-intent.js && node --check lib/twin/evaluation.js && node --check lib/twin/evaluation-jobs.js && node --check lib/twin/group-service.js && node --check lib/twin/engine.js && node --check scripts/pack-with-tobs.mjs && node --check scripts/check-core-package.mjs && node --check app/server/errors.js && node --check app/server/mappers.js && node --check app/server/validators.js && node --check app/server/engine-service.js && node --check app/server/twin-service.js && node --check app/server/group-service.js && node --check app/server/direct-runtime.js && node --check app/server/direct-model-stream.js && node --check app/server/model-credentials.js && node --check app/server/model-settings.mjs && node --check app/server/dsh-bridge-plugin.mjs && node --check app/server/dsh-runtime.js && node --check app/server/service.js && node --check app/server/http.js && node --check app/server/index.js && node --check app/start.js && node --check scripts/build-desktop.mjs && node --check scripts/build-installer.mjs && node --check scripts/verify-windows-desktop.mjs",
+    "check": "node --check index.js && node --check client.js && node --check lib/store.js && node --check lib/local-memory.js && node --check lib/extract.js && node --check lib/web.js && node --check lib/history.js && node --check lib/simulation.js && node --check lib/twin/registry.js && node --check lib/twin/storage.js && node --check lib/twin/retriever.js && node --check lib/twin/composer.js && node --check lib/twin/calibrator.js && node --check lib/twin/translator.js && node --check lib/twin/web-search.js && node --check lib/twin/group.js && node --check lib/twin/desktop-pool.js && node --check lib/twin/shared-bus.js && node --check lib/twin/desktop-collab.js && node --check lib/twin/collab-policy.js && node --check lib/twin/collab-protocol.js && node --check lib/twin/workspace-files.js && node --check lib/twin/dm-workspace.js && node --check lib/twin/recall-intent.js && node --check lib/twin/evaluation.js && node --check lib/twin/evaluation-jobs.js && node --check lib/twin/group-service.js && node --check lib/twin/engine.js && node --check scripts/pack-with-tobs.mjs && node --check scripts/check-core-package.mjs && node --check app/server/errors.js && node --check app/server/mappers.js && node --check app/server/validators.js && node --check app/server/engine-service.js && node --check app/server/twin-service.js && node --check app/server/group-service.js && node --check app/server/direct-runtime.js && node --check app/server/direct-model-stream.js && node --check app/server/model-credentials.js && node --check app/server/model-settings.mjs && node --check app/server/dsh-bridge-plugin.mjs && node --check app/server/dsh-runtime.js && node --check app/server/service.js && node --check app/server/http.js && node --check app/server/index.js && node --check app/start.js && node --check scripts/build-desktop.mjs && node --check scripts/build-installer.mjs && node --check scripts/verify-windows-desktop.mjs",
     "test": "node --test \"test/*.test.js\" \"app/ui/test/*.test.js\"",
     "build:installer": "node scripts/build-installer.mjs",
     "build:desktop": "node scripts/build-desktop.mjs",
@@ -84,11 +85,11 @@
     "start:preview": "npm run start:app -- --engine-mode mock",
     "start:server": "node app/server/index.js",
     "pack:tobs": "node scripts/pack-with-tobs.mjs",
-    "lint": "eslint index.js lib \"test/twin*.js\"",
+    "lint": "eslint index.js lib \"test/twin*.js\" \"app/server/**/*.{js,mjs}\" \"scripts/**/*.mjs\" \"test/app-*.test.js\" \"test/windows-*.test.js\" test/standalone-backend.test.js",
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.collab.json",
-    "format:check": "prettier --check lib/twin/collab-policy.js test/twin-artifact-integrity.test.js scripts/check-core-package.mjs eslint.config.js \"lib/twin/{desktop-collab,desktop-pool,shared-bus,workspace-files,collab-protocol,engine,recall-intent,evaluation,evaluation-jobs,group-service}.js\"",
+    "format:check": "prettier --check lib/twin/collab-policy.js lib/twin/dm-workspace.js test/twin-artifact-integrity.test.js test/twin-dm-desktop.test.js test/app-dm-desktop.test.js scripts/check-core-package.mjs scripts/build-installer.mjs eslint.config.js \"lib/twin/{desktop-collab,desktop-pool,shared-bus,workspace-files,collab-protocol,engine,recall-intent,evaluation,evaluation-jobs,group-service}.js\"",
     "quality": "npm run check && npm run lint && npm run typecheck && npm run format:check && npm test && npm run test:coverage && npm run test:package",
-    "test:coverage": "node --experimental-test-coverage --test-coverage-lines=85 --test-coverage-functions=80 --test-coverage-branches=55 --test-coverage-include=\"lib/twin/collab-policy.js\" --test-coverage-include=\"lib/twin/shared-bus.js\" --test-coverage-include=\"lib/twin/desktop-pool.js\" --test-coverage-include=\"lib/twin/desktop-collab.js\" --test-coverage-include=\"lib/twin/collab-protocol.js\" --test-coverage-include=\"lib/twin/workspace-files.js\" --test test/twin-artifact-integrity.test.js test/twin-desktop-collab.test.js",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-lines=85 --test-coverage-functions=80 --test-coverage-branches=55 --test-coverage-include=\"lib/twin/collab-policy.js\" --test-coverage-include=\"lib/twin/shared-bus.js\" --test-coverage-include=\"lib/twin/desktop-pool.js\" --test-coverage-include=\"lib/twin/desktop-collab.js\" --test-coverage-include=\"lib/twin/collab-protocol.js\" --test-coverage-include=\"lib/twin/workspace-files.js\" --test-coverage-include=\"lib/twin/dm-workspace.js\" --test test/twin-artifact-integrity.test.js test/twin-desktop-collab.test.js test/twin-dm-desktop.test.js",
     "test:package": "node scripts/check-core-package.mjs"
   },
   "dsh": {

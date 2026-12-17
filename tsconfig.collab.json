@@ -4,6 +4,14 @@
     "strict": false
   },
   "include": [
-    "lib/twin/desktop-collab.js"
+    "lib/twin/desktop-collab.js",
+    "lib/twin/desktop-pool.js",
+    "lib/twin/shared-bus.js",
+    "lib/twin/collab-protocol.js",
+    "lib/twin/workspace-files.js",
+    "app/server/errors.js",
+    "app/server/mappers.js",
+    "app/server/validators.js",
+    "app/server/engine-service.js"
   ]
 }

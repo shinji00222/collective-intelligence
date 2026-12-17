@@ -429,6 +429,9 @@ export function createWorkspaceStore({ api, onChange }) {
       const detail = await reloadTwinDetail(twinId)
       if (!detail) {
         // Fallback if detail refresh temporarily failed after done
+        if (completedTurn?.vm && typeof completedTurn.vm === 'object') {
+          session.vm = completedTurn.vm
+        }
         session.messages = [
           ...session.messages,
           normalizeTwinMessage(completedTurn?.userMessage)

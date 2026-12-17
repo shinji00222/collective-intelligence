@@ -33,7 +33,7 @@ flowchart TD
 | | `lib/twin/storage.js`、`retriever.js`、`composer.js` | 角色包读写、时间折叠与按需检索、两步推演（D/E -> S）组装 |
 | | `lib/twin/calibrator.js`、`translator.js`、`web-search.js` | 留出集评测与校准、双语回译、联网与医学检索 |
 | | `lib/twin/group.js` | 群聊持久化、`@` 提及解析、先独立表态与主持选人 |
-| | `lib/twin/desktop-pool.js` | **独立桌面池**：DM 与 Group 物理分目录沙盒、全局并发上限、UFO³ 健康监测与指数退避隔离 |
+| | `lib/twin/desktop-pool.js`、`dm-workspace.js` | **独立桌面池与单聊工作区**：DM 与 Group 物理分目录沙盒、全局并发上限、UFO³ 健康监测、重启恢复与单聊真实文本文件读写边界 |
 | | `lib/twin/shared-bus.js` | **群共享产物总线**：原子版本发布、不重叠区域自动合并、SHA-256 校验与交付核验 |
 | | `lib/twin/desktop-collab.js` | **协作编排器**：SCD 依赖解析、写冲突分波、MACU 运行中途巡检与故障改派、COLA 异常分级 |
 

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync } from 'node:fs'
 import { writePrivateJson } from './model-credentials.js'
 import { ApiError } from './errors.js'
 import { classifyEngineError } from './engine-service.js'
@@ -60,14 +59,7 @@ export function createTwinService({
   }
 
   function readTwinMeta(dir) {
-    const meta = engine.storage.readPersonaMeta(dir)
-    try {
-      const raw = JSON.parse(readFileSync(join(dir, 'persona.json'), 'utf8'))
-      if (typeof raw?.independentDesktop === 'boolean') {
-        return { ...meta, independentDesktop: raw.independentDesktop }
-      }
-    } catch {}
-    return meta
+    return engine.storage.readPersonaMeta(dir)
   }
 
   function saveTwinSettings(id, switches = {}) {
@@ -395,6 +387,7 @@ export function createTwinService({
               turnId: result.turn.id,
               userMessage,
               message: assistantMessage,
+              vm: engine.desktopPool.status(entry.id),
             }
             recordCompletedTwinRequest(entry.id, requestId, donePayload)
             return donePayload

@@ -67,6 +67,7 @@ export function mapTurnToMessages(turn) {
     ...companionText(turn.assistantOriginal),
     createdAt: turn.at || null,
     ...(sources ? { sources } : {}),
+    ...(turn.desktopWorkspace ? { desktopWorkspace: turn.desktopWorkspace } : {}),
   }
   return [userMsg, assistantMsg]
 }

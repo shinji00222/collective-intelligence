@@ -229,6 +229,8 @@ export function createRightPanelController({
     rpEl.vmSwitch.dataset.vmTarget = id
     delete rpEl.vmSwitch.dataset.vmGroup
 
+    const dmIsRealVm = Boolean(session.vm?.isRealVm)
+    const dmBackendLabel = dmIsRealVm ? '独立虚拟机' : '独立工作区（本地目录沙盒）'
     if (dmRunning) {
       rpEl.vmBadge.className = 'dpm_rpVmBadge is-running'
       rpEl.vmBadge.textContent = '1 运行中'
@@ -239,7 +241,9 @@ export function createRightPanelController({
       rpEl.vmBadge.className = 'dpm_rpVmBadge'
       rpEl.vmBadge.textContent = '已关闭'
     }
-    rpEl.vmSummary.textContent = '私聊独立虚拟机与群聊完全隔离，清空对话时自动清空。'
+    rpEl.vmSummary.textContent = dmIsRealVm
+      ? '私聊独立虚拟机与群聊完全隔离，清空对话时自动清空。'
+      : '私聊独立工作区（本地目录沙盒，仅支持文本文件读写，非系统级虚拟机），与群聊完全隔离，清空对话时自动清空。'
     rpEl.vmList.hidden = false
     const dmCls = dmRunning ? 'is-running' : (dmAllowed ? 'is-allowed' : '')
     const dmState = dmRunning
@@ -253,7 +257,7 @@ export function createRightPanelController({
         class="dpm_rpVmTile ${dmCls}"
         data-toggle-dm-vm="${escapeHtml(id)}"
         ${dmLocked ? 'disabled' : ''}
-        title="${escapeHtml(twin.name)}（私聊独立虚拟机）"
+        title="${escapeHtml(twin.name)}（私聊${dmBackendLabel}）"
       >
         <span class="dpm_rpVmTileTop">
           <span class="dpm_rpVmDot ${dmCls}" aria-hidden="true"></span>
@@ -292,15 +296,22 @@ export function createRightPanelController({
       lastRpMembersHtml = nextMembersHtml
     }
 
+    const dmFiles = dmAllowed && Array.isArray(session.vm?.files) ? session.vm.files : []
     const sources = collectMessageSources(session.messages)
-    rpEl.fileCount.hidden = sources.length === 0
-    rpEl.fileCount.textContent = String(sources.length)
-    const nextFilesHtml = sources.length > 0
-      ? sources.map(src => {
-        const title = src.title || src.id || '召回记忆'
-        const meta = [src.date, src.excerpt].filter(Boolean).join(' · ')
-        return `<div class="dpm_rpFileItem"><span class="dpm_rpFileTitle">${escapeHtml(title)}</span>${meta ? `<span class="dpm_rpFileMeta">${escapeHtml(meta)}</span>` : ''}</div>`
-      }).join('')
+    const totalFiles = dmFiles.length + sources.length
+    rpEl.fileCount.hidden = totalFiles === 0
+    rpEl.fileCount.textContent = String(totalFiles)
+    const fileItems = []
+    for (const relPath of dmFiles) {
+      fileItems.push(`<div class="dpm_rpFileItem"><span class="dpm_rpFileTitle">${escapeHtml(relPath)}</span><span class="dpm_rpFileMeta">私聊本地沙盒工作区</span></div>`)
+    }
+    for (const src of sources) {
+      const title = src.title || src.id || '召回记忆'
+      const meta = [src.date, src.excerpt].filter(Boolean).join(' · ')
+      fileItems.push(`<div class="dpm_rpFileItem"><span class="dpm_rpFileTitle">${escapeHtml(title)}</span>${meta ? `<span class="dpm_rpFileMeta">${escapeHtml(meta)}</span>` : ''}</div>`)
+    }
+    const nextFilesHtml = fileItems.length > 0
+      ? fileItems.join('')
       : '<p class="dpm_hint">暂无对话文件或召回记忆。</p>'
     if (nextFilesHtml !== lastRpFilesHtml) {
       rpEl.fileList.innerHTML = nextFilesHtml
@@ -346,7 +357,7 @@ export function createRightPanelController({
     try {
       await api.saveTwinSettings(twinId, { independentDesktop: nextEnabled })
       await store.reloadTwinDetail(twinId)
-      showToast(nextEnabled ? '已开启该角色私聊虚拟机权限' : '已关闭该角色私聊虚拟机权限')
+      showToast(nextEnabled ? '已开启该角色私聊独立工作区（本地目录沙盒）' : '已关闭该角色私聊独立工作区')
     } catch (error) {
       showToast(`切换私聊虚拟机权限失败：${error.message}`)
     } finally {

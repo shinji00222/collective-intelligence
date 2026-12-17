@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildComponentManifest } from '../scripts/build-desktop.mjs'
-import { generateUninstallCommands, toWindowsFileVersion } from '../scripts/build-installer.mjs'
+import {
+  classifyMakensisFailure,
+  generateUninstallCommands,
+  resolveStagingBaseDir,
+  toWindowsFileVersion,
+} from '../scripts/build-installer.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -84,16 +89,54 @@ test('generateUninstallCommands deletes files before parent directories and esca
   }
 })
 
-test('NSIS installer enforces upgrade cleanup, file lock checks, /ISOLATED mode, and preserves user data on uninstall', () => {
+test('NSIS installer enforces upgrade backup/rollback, file lock checks, /ISOLATED mode, and preserves user data on uninstall', () => {
   const nsi = readFileSync(join(root, 'app', 'desktop', 'installer.nsi'), 'utf8')
   assert.match(nsi, /\/ISOLATED/)
+  assert.match(nsi, /\/SIMULATE_UPGRADE_FAIL/)
   assert.match(nsi, /CheckFileUnlocked/)
   assert.match(nsi, /EnsureNotRunning/)
-  assert.match(nsi, /RMDir \/r "\$INSTDIR\\application"/)
+  assert.match(nsi, /Function BackupExistingInstall/)
+  assert.match(nsi, /Function RollbackUpgrade/)
+  assert.match(nsi, /\.upgrade-backup/)
+  assert.match(nsi, /Call BackupExistingInstall/)
+  assert.match(nsi, /Call RollbackUpgrade/)
+  assert.match(nsi, /IfErrors missing_component 0/)
   assert.match(nsi, /IfFileExists "\$INSTDIR\\component-manifest\.json"/)
   const uninstallSection = nsi.slice(nsi.indexOf('Section "Uninstall"'))
   assert.doesNotMatch(uninstallSection, /RMDir \/r "\$INSTDIR"/i, 'Uninstall must not recursively wipe $INSTDIR')
   assert.doesNotMatch(uninstallSection, /\.collective-intelligence/i, 'Uninstall must never touch user data directory')
+})
+
+test('resolveStagingBaseDir honors explicit options, env vars, and output fallback', () => {
+  const explicit = resolveStagingBaseDir({ stagingDir: 'C:\\custom-stage' }, 'C:\\out\\setup.exe', {})
+  assert.match(explicit, /custom-stage$/i)
+
+  const fromEnv = resolveStagingBaseDir({}, 'C:\\out\\setup.exe', { NSIS_TEMP_DIR: 'C:\\env-stage' })
+  assert.match(fromEnv, /env-stage$/i)
+
+  const fallback = resolveStagingBaseDir({}, 'C:\\out\\setup.exe', {})
+  assert.match(fallback, /out$/i)
+})
+
+test('classifyMakensisFailure diagnoses NSIS #12345 mmap error and Windows 0xC0000142', () => {
+  const mmap = classifyMakensisFailure({
+    status: 1,
+    stderr: 'Internal compiler error #12345: error creating mmap the size of 146143113.',
+    makensis: 'makensis.exe',
+    staging: 'C:\\Users\\test\\AppData\\Local\\Temp\\installer-build-1',
+  })
+  assert.equal(mmap.kind, 'NSIS_MMAP_ERROR')
+  assert.equal(mmap.retryable, true)
+  assert.match(mmap.diagnosis, /--staging-dir/)
+
+  const dllInit = classifyMakensisFailure({
+    status: 3221225794,
+    makensis: 'C:\\Users\\test\\Desktop\\中文\\makensis.exe',
+    staging: 'C:\\stage',
+  })
+  assert.equal(dllInit.kind, 'WINDOWS_DLL_INIT_FAILED')
+  assert.equal(dllInit.retryable, true)
+  assert.equal(dllInit.hexCode, '0xc0000142')
 })
 
 test('Desktop C# sources include component integrity pre-flight, --diagnose mode, recovery, and retry UI', () => {

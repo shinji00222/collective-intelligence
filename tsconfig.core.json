@@ -11,6 +11,7 @@
     ]
   },
   "include": [
-    "lib/twin/collab-policy.js"
+    "lib/twin/collab-policy.js",
+    "lib/twin/dm-workspace.js"
   ]
 }

@@ -44,6 +44,7 @@ export function validateProviderDraft(body) {
     throw invalid('提供商 ID 无效，请用小写字母开头，只包含小写字母、数字和连字符或下划线。')
   }
   const key = typeof body.apiKey === 'string' ? body.apiKey.trim() : ''
+  // eslint-disable-next-line no-control-regex
   if (key.length > 1024 || /\s|[\u0000-\u001f\u007f]/.test(key)) throw invalid('API 密钥格式无效。')
   const baseURL = typeof body.baseURL === 'string' ? body.baseURL.trim() : ''
   if (baseURL) {
@@ -64,6 +65,7 @@ export function validateProviderDraft(body) {
   const models = body.models.map(row => {
     const modelId = typeof row?.id === 'string' ? row.id.trim() : ''
     const modelName = typeof row?.name === 'string' ? row.name.trim() : ''
+    // eslint-disable-next-line no-control-regex
     if (!modelId || modelId.length > 160 || /\s|[\u0000-\u001f\u007f]/.test(modelId) || modelName.length > 100) {
       throw invalid('请检查模型 ID 和名称。')
     }
@@ -173,7 +175,8 @@ export function createDshModelSettings(ctx) {
       const existing = new Map((Array.isArray(current.models) ? current.models : []).map(model => [model.id, model]))
       if (!draft.models.length) unset('models')
       else set('models', draft.models.map(({ id, name }) => {
-        const { name: previousName, ...other } = existing.get(id) || {}
+        const other = { ...(existing.get(id) || {}) }
+        delete other.name
         return { ...other, id, ...(name ? { name } : {}) }
       }))
     }

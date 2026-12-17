@@ -3,7 +3,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { resolveMakensis } from './build-installer.mjs'
 
 if (process.platform !== 'win32' || process.arch !== 'x64') {
@@ -18,6 +18,7 @@ function option(name) {
 }
 const keep = args.includes('--keep')
 const workDir = resolve(option('--work-dir') || join(tmpdir(), 'ci-win-verify-' + Date.now()))
+const stagingDir = option('--staging-dir') ? resolve(option('--staging-dir')) : join(workDir, 'nsis-staging')
 const sdk = option('--sdk') ? resolve(option('--sdk')) : undefined
 const makensis = option('--makensis') || resolveMakensis()
 
@@ -341,10 +342,21 @@ async function main() {
     const setupV2 = join(installerDir, 'CollectiveIntelligence-0.2.0-preview.46-v2-Setup.exe')
     const envWithNsis = { ...process.env, NSIS_MAKENSIS: makensis }
 
-    const buildV1Args = [join(root, 'scripts', 'build-installer.mjs'), '--output', setupV1, '--version', '0.2.0-preview.45-v1', '--payload', portableDir]
+    const buildV1Args = [
+      join(root, 'scripts', 'build-installer.mjs'),
+      '--output', setupV1,
+      '--version', '0.2.0-preview.45-v1',
+      '--payload', portableDir,
+      '--staging-dir', stagingDir,
+    ]
     mustRun(process.execPath, buildV1Args, { env: envWithNsis })
 
-    const buildV2Args = [join(root, 'scripts', 'build-installer.mjs'), '--output', setupV2, '--version', '0.2.0-preview.46-v2']
+    const buildV2Args = [
+      join(root, 'scripts', 'build-installer.mjs'),
+      '--output', setupV2,
+      '--version', '0.2.0-preview.46-v2',
+      '--staging-dir', stagingDir,
+    ]
     if (sdk) buildV2Args.push('--sdk', sdk)
     mustRun(process.execPath, buildV2Args, { env: envWithNsis })
 
@@ -359,12 +371,28 @@ async function main() {
     const diagV1 = runDiagnose(installedExe, join(workDir, 'diag-installed-v1.json'))
     assert(diagV1.status === 0 && diagV1.payload.Ok === true, 'v1 installed app failed diagnose')
 
+    // 4a-rollback: Simulated mid-upgrade failure must roll back cleanly without damaging v1
+    const rollbackResult = runSync(setupV2, ['/S', '/ISOLATED', '/SIMULATE_UPGRADE_FAIL', '/D=' + installTarget])
+    assert(rollbackResult.status !== 0, 'Simulated failed upgrade must exit non-zero, got ' + rollbackResult.status)
+    assert(!existsSync(join(installTarget, '.upgrade-backup')), '.upgrade-backup directory must be cleaned after rollback')
+    const afterRollbackManifest = JSON.parse(readFileSync(installedManifestPath, 'utf8'))
+    assert(
+      afterRollbackManifest.version === '0.2.0-preview.45-v1',
+      'v1 manifest version must remain intact after failed upgrade rollback, got ' + afterRollbackManifest.version,
+    )
+    const diagAfterRollback = runDiagnose(installedExe, join(workDir, 'diag-after-rollback.json'))
+    assert(
+      diagAfterRollback.status === 0 && diagAfterRollback.payload.Ok === true,
+      'v1 installation must remain healthy and pass diagnose after failed upgrade rollback',
+    )
+
     // Plant a simulated obsolete module from older version to verify upgrade cleans stale runtime files
     const staleFile = join(installTarget, 'application', 'lib', 'twin', '__obsolete_v1_module__.js')
     writeFileSync(staleFile, 'export const obsolete = true\n', 'utf8')
 
     // 4b: Isolated silent upgrade to v2
     mustRun(setupV2, ['/S', '/ISOLATED', '/D=' + installTarget])
+    assert(!existsSync(join(installTarget, '.upgrade-backup')), '.upgrade-backup directory must be cleaned after successful upgrade')
     const v2Manifest = JSON.parse(readFileSync(installedManifestPath, 'utf8'))
     assert(v2Manifest.version === '0.2.0-preview.46-v2', 'Expected v2 manifest version after upgrade, got ' + v2Manifest.version)
     assert(!existsSync(staleFile), 'Stale v1 runtime file was not cleaned during upgrade')

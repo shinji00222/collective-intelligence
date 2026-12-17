@@ -335,10 +335,6 @@ export function validateUpdateGroupPayload(body = {}, existingSettings = {}) {
     throw new ApiError(400, 'INVALID_INPUT', 'independentDesktop 必须为布尔值')
   }
 
-  const nextIndependentDesktop = typeof body?.independentDesktop === 'boolean'
-    ? body.independentDesktop
-    : Boolean(existingSettings?.independentDesktop)
-
   let desktopMemberIds = validateDesktopMemberIds(body?.desktopMemberIds, memberIds)
   if (desktopMemberIds === undefined) {
     if (body?.independentDesktop === false) {

@@ -5,6 +5,7 @@ on:
     paths:
       - 'app/ui/**'
       - 'app/server/**'
+      - 'lib/twin/**'
       - 'test/app-*.test.js'
       - 'test/standalone-backend.test.js'
       - 'docs/app-quality.md'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'app/ui/**'
       - 'app/server/**'
+      - 'lib/twin/**'
       - 'test/app-*.test.js'
       - 'test/standalone-backend.test.js'
       - 'docs/app-quality.md'
@@ -34,14 +36,10 @@ jobs:
           cache-dependency-path: 'app/ui/package-lock.json'
 
       - name: Install app/ui dev dependencies
-        run: npm --prefix app/ui ci
+        run: npm --prefix app/ui ci --ignore-scripts
 
       - name: Syntax check (root & split server modules)
-        run: |
-          npm run check
-          for f in app/server/errors.js app/server/mappers.js app/server/validators.js app/server/engine-service.js app/server/twin-service.js app/server/group-service.js; do
-            node --check "$f"
-          done
+        run: npm run check
 
       - name: UI syntax check & build
         run: |
