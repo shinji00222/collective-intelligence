@@ -454,7 +454,7 @@ test('hung worker VM times out cleanly, releases lock, skips retry, and preserve
       sharedBus: bus,
       run,
       target: { provider: 'mock', model: 'mock' },
-      options: { maxRounds: 1, maxRetriesPerSubtask: 1, workerTimeoutMs: 80 },
+      options: { maxRounds: 1, maxRetriesPerSubtask: 1, workerTimeoutMs: 80, allowReassign: false },
       planRound: async ({ round }) => (round === 1 ? {
         done: false,
         tasks: [
@@ -486,6 +486,153 @@ test('hung worker VM times out cleanly, releases lock, skips retry, and preserve
     const msgs = groupStore.require(group.id).messages
     assert.ok(msgs.some(m => m.speakerId === 'bob' && m.collab?.failureKind === 'timeout'))
     assert.ok(msgs.at(-1).text.includes('共保留 1 份有效产物'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('UFO3 health pool quarantines failing VM with backoff, excludes it from next round, and MACU reassigns timed-out task to healthy member', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-collab-ufo3-macu-'))
+  try {
+    const bus = new GroupSharedBus(join(root, 'shared'), 'grp-ufo3')
+    const pool = new PersonaDesktopPool(join(root, 'desktops'), { quarantineBaseMs: 5000 })
+    const groupStore = new TwinGroupStore(join(root, 'groups'))
+    const group = groupStore.create({ name: '容错改派群', members: ['alice', 'bob', 'carol'], settings: { independentDesktop: true } })
+    const run = { controller: new AbortController(), typing: new Set(), plan: [] }
+
+    const roundMembersSeen = []
+    let carolPrompt = ''
+    const res = await runDesktopCollabTurn({
+      group,
+      members: [
+        { id: 'alice', displayName: 'Alice' },
+        { id: 'bob', displayName: 'Bob' },
+        { id: 'carol', displayName: 'Carol' },
+      ],
+      userTask: '并行核查并在超时时自动接管',
+      store: groupStore,
+      desktopPool: pool,
+      sharedBus: bus,
+      run,
+      target: { provider: 'mock', model: 'mock' },
+      options: { maxRounds: 2, maxRetriesPerSubtask: 0, maxReassignsPerSubtask: 1, workerTimeoutMs: 70 },
+      planRound: async ({ round, members }) => {
+        roundMembersSeen.push({ round, ids: members.map(m => m.id) })
+        if (round === 1) {
+          return {
+            done: false,
+            tasks: [
+              { taskId: 'r1-t1-alice', assigneeId: 'alice', goal: '写 A', targetFile: 'deliverables/a.md', targetRegion: 'A' },
+              { taskId: 'r1-t2-bob', assigneeId: 'bob', goal: '写 B', targetFile: 'deliverables/b.md', targetRegion: 'B' },
+            ],
+          }
+        }
+        return { done: true, answer: '两份报告均已交付。', tasks: [] }
+      },
+      executeWorker: async ({ memberId, prompt }) => {
+        if (memberId === 'alice') {
+          return JSON.stringify({
+            status: 'ok', stepsUsed: 1, summary: 'Alice 完成 A',
+            deliverables: [{ path: 'deliverables/a.md', region: 'A', content: 'A 正文', observation: '已核对 A' }],
+          })
+        }
+        if (memberId === 'bob') {
+          return new Promise(() => {}) // Hung VM
+        }
+        carolPrompt = prompt
+        return JSON.stringify({
+          status: 'ok', stepsUsed: 2, summary: 'Carol 接管完成 B',
+          deliverables: [{ path: 'deliverables/b.md', region: 'B', content: 'B 接管正文', observation: '已核对 B' }],
+        })
+      },
+      synthesizeFinal: async () => 'ok',
+    })
+
+    // Bob was quarantined and excluded from round 2 planner members (UFO3)
+    assert.equal(pool.isAvailable('bob', { groupId: group.id }), false)
+    assert.equal(pool.status('bob', { groupId: group.id }).health, 'quarantined')
+    assert.deepEqual(roundMembersSeen[1].ids, ['alice', 'carol'])
+    // Carol took over Bob's timed-out task (MACU failover reassignment)
+    assert.equal(res.metrics.verifiedCount, 2)
+    assert.equal(res.metrics.reassignmentsAttempted, 1)
+    assert.ok(res.metrics.quarantinedNodes.includes('bob'))
+    assert.equal(bus.readArtifact('deliverables/b.md')?.content, 'B 接管正文')
+    assert.ok(carolPrompt.includes('异常改派接管'))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('MACU mid-run check-in replaces slow worker and COLA task_mismatch reassigns while interrupt stops immediately', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsh-collab-cola-checkin-'))
+  try {
+    const bus = new GroupSharedBus(join(root, 'shared'), 'grp-cola')
+    const pool = new PersonaDesktopPool(join(root, 'desktops'))
+    const groupStore = new TwinGroupStore(join(root, 'groups'))
+    const group = groupStore.create({ name: '巡检分级群', members: ['alice', 'bob', 'carol'], settings: { independentDesktop: true } })
+    const run = { controller: new AbortController(), typing: new Set(), plan: [] }
+
+    let carolInterruptCalls = 0
+    let bobGoalSeen = ''
+    const res = await runDesktopCollabTurn({
+      group,
+      members: [
+        { id: 'alice', displayName: 'Alice' },
+        { id: 'bob', displayName: 'Bob' },
+        { id: 'carol', displayName: 'Carol' },
+      ],
+      userTask: '测试中途巡检与异常分级',
+      store: groupStore,
+      desktopPool: pool,
+      sharedBus: bus,
+      run,
+      target: { provider: 'mock', model: 'mock' },
+      options: {
+        maxRounds: 1,
+        maxRetriesPerSubtask: 2,
+        maxReassignsPerSubtask: 1,
+        workerTimeoutMs: 500,
+        checkInAfterMs: 40,
+        onMidRunCheckIn: ({ assigneeId }) => {
+          if (assigneeId === 'alice') {
+            return { action: 'replace', reassignTo: 'bob', revisedGoal: '改用 CLI 快速路径完成 X', reason: 'GUI 进度停滞' }
+          }
+          return { action: 'continue' }
+        },
+      },
+      planRound: async ({ round }) => (round === 1 ? {
+        done: false,
+        tasks: [
+          { taskId: 'r1-t1-alice', assigneeId: 'alice', goal: 'GUI 慢路径完成 X', targetFile: 'deliverables/x.md', targetRegion: 'X' },
+          { taskId: 'r1-t2-carol', assigneeId: 'carol', goal: '危险不可行任务 Y', targetFile: 'deliverables/y.md', targetRegion: 'Y' },
+        ],
+      } : { done: true, tasks: [] }),
+      executeWorker: async ({ memberId, task }) => {
+        if (memberId === 'alice') {
+          return new Promise(() => {}) // Stall until mid-run check-in replaces it
+        }
+        if (memberId === 'bob') {
+          bobGoalSeen = task.goal
+          return JSON.stringify({
+            status: 'ok', stepsUsed: 1, summary: 'Bob 通过 CLI 路径完成 X',
+            deliverables: [{ path: 'deliverables/x.md', region: 'X', content: 'CLI 结果 X', observation: '已核对 X' }],
+          })
+        }
+        carolInterruptCalls += 1
+        return JSON.stringify({
+          status: 'fail', failureKind: 'interrupt', stepsUsed: 1, summary: '权限阻塞，拒绝继续', deliverables: [],
+        })
+      },
+      synthesizeFinal: async () => 'done',
+    })
+
+    assert.equal(res.metrics.midRunInterventions, 1)
+    assert.equal(res.metrics.reassignmentsAttempted, 1)
+    assert.equal(bobGoalSeen, '改用 CLI 快速路径完成 X')
+    assert.equal(bus.readArtifact('deliverables/x.md')?.content, 'CLI 结果 X')
+    assert.equal(carolInterruptCalls, 1, 'COLA interrupt must stop immediately without retrying or reassigning')
+    assert.equal(res.metrics.verifiedCount, 1)
+    assert.equal(res.metrics.failedCount, 1)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

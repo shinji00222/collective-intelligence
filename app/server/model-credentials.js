@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 const protectScript = String.raw`
 Add-Type -AssemblyName System.Security
-$data = [Console]::In.ReadToEnd()
+$data = $env:CI_KEY_DATA
 $scope = [System.Security.Cryptography.DataProtectionScope]::CurrentUser
 if ($env:CI_KEY_OPERATION -eq 'seal') {
   $bytes = [Text.Encoding]::UTF8.GetBytes($data)
@@ -15,12 +15,20 @@ if ($env:CI_KEY_OPERATION -eq 'seal') {
   [Console]::Write([Text.Encoding]::UTF8.GetString([System.Security.Cryptography.ProtectedData]::Unprotect($bytes, $null, $scope)))
 }
 `
+const encodedProtectScript = Buffer.from(protectScript, 'utf16le').toString('base64')
 
 function dpapi(operation, input) {
-  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', protectScript], {
-    input, encoding: 'utf8', windowsHide: true,
-    env: { ...process.env, CI_KEY_OPERATION: operation },
-  })
+  const result = spawnSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodedProtectScript],
+    {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 15000,
+      env: { ...process.env, CI_KEY_OPERATION: operation, CI_KEY_DATA: String(input ?? '') },
+    },
+  )
   if (result.error || result.status !== 0 || !result.stdout) {
     throw new Error('Windows 无法访问当前用户的凭据存储。')
   }
