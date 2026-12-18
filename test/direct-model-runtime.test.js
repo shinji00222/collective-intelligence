@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startBackend } from '../app/server/index.js'
@@ -98,6 +99,61 @@ test('the standalone default connects directly, persists encrypted credentials a
     const removed = await api(manage, { id: 'chat', revision: 3, action: 'remove' })
     assert.equal(removed.providers.some(p => p.id === 'chat'), false)
     assert.equal((await api('/api/engine/status')).provider, 'claude')
+  } finally {
+    if (app) await app.close()
+    await new Promise(resolve => upstream.close(resolve))
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('legacy dpapi credentials auto-migrate to aes-gcm on first unlock', { skip: process.platform !== 'win32' }, async () => {
+  const root = mkdtempSync(join(tmpdir(), 'ci-dpapi-migrate-'))
+  const protectedRes = spawnSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', 'Add-Type -AssemblyName System.Security; $b=[Text.Encoding]::UTF8.GetBytes($env:CI_TEST_KEY); [Console]::Write([Convert]::ToBase64String([System.Security.Cryptography.ProtectedData]::Protect($b,$null,[System.Security.Cryptography.DataProtectionScope]::CurrentUser)))'],
+    { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', windowsHide: true, env: { ...process.env, CI_TEST_KEY: secret } },
+  )
+  assert.equal(protectedRes.status, 0, protectedRes.stderr)
+  let seenAuth = ''
+  const upstream = createServer((req, res) => {
+    seenAuth = req.headers.authorization || ''
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    res.end('data: ' + JSON.stringify({ choices: [{ delta: { content: 'ok' } }] }) + '\r\n\r\ndata: ' + JSON.stringify({ choices: [{ finish_reason: 'stop' }] }) + '\r\n\r\n')
+  })
+  await new Promise(resolve => upstream.listen(0, '127.0.0.1', resolve))
+  const host = 'http://127.0.0.1:' + upstream.address().port
+  writeFileSync(join(root, 'model-providers.json'), JSON.stringify({
+    providers: [{
+      id: 'legacy-dpapi',
+      displayName: 'Legacy',
+      baseURL: host + '/v1',
+      protocol: 'openai-completions',
+      retryMode: 'never',
+      models: [{ id: 'demo-model', name: 'Demo' }],
+      revision: 1,
+      sealedKey: { scheme: 'dpapi', data: protectedRes.stdout },
+    }],
+    selected: { provider: 'legacy-dpapi', model: 'demo-model' },
+  }, null, 2))
+
+  let app
+  try {
+    app = await startBackend({
+      port: 0, dataDir: root, dshBin: 'must-not-start-dsh.exe',
+      waitForEngine: true, logger: { info() {}, warn() {} },
+    })
+    const output = await Array.fromAsync(app.runtime.llm.stream({
+      provider: 'legacy-dpapi', model: 'demo-model',
+      messages: [{ role: 'user', content: 'hi' }],
+    }))
+    assert.equal(seenAuth, 'Bearer ' + secret)
+    assert.deepEqual(output, [
+      { type: 'text-delta', text: 'ok' },
+      { type: 'finish', reason: { kind: 'stop' } },
+    ])
+    const saved = JSON.parse(readFileSync(join(root, 'model-providers.json'), 'utf8'))
+    assert.equal(saved.providers[0].sealedKey.scheme, 'aes-gcm')
+    assert(!readFileSync(join(root, 'model-providers.json'), 'utf8').includes(secret))
   } finally {
     if (app) await app.close()
     await new Promise(resolve => upstream.close(resolve))

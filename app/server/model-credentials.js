@@ -3,30 +3,23 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
-const protectScript = String.raw`
-Add-Type -AssemblyName System.Security
-$data = $env:CI_KEY_DATA
-$scope = [System.Security.Cryptography.DataProtectionScope]::CurrentUser
-if ($env:CI_KEY_OPERATION -eq 'seal') {
-  $bytes = [Text.Encoding]::UTF8.GetBytes($data)
-  [Console]::Write([Convert]::ToBase64String([System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, $scope)))
-} else {
-  $bytes = [Convert]::FromBase64String($data)
-  [Console]::Write([Text.Encoding]::UTF8.GetString([System.Security.Cryptography.ProtectedData]::Unprotect($bytes, $null, $scope)))
-}
-`
-const encodedProtectScript = Buffer.from(protectScript, 'utf16le').toString('base64')
+const dpapiUnprotectCommand = [
+  'Add-Type -AssemblyName System.Security',
+  '$bytes = [Convert]::FromBase64String($env:CI_KEY_DATA)',
+  '$scope = [System.Security.Cryptography.DataProtectionScope]::CurrentUser',
+  '[Console]::Write([Text.Encoding]::UTF8.GetString([System.Security.Cryptography.ProtectedData]::Unprotect($bytes, $null, $scope)))',
+].join('; ')
 
-function dpapi(operation, input) {
+function dpapiOpen(input) {
   const result = spawnSync(
     'powershell.exe',
-    ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodedProtectScript],
+    ['-NoProfile', '-NonInteractive', '-Command', dpapiUnprotectCommand],
     {
       stdio: ['ignore', 'pipe', 'pipe'],
       encoding: 'utf8',
       windowsHide: true,
       timeout: 15000,
-      env: { ...process.env, CI_KEY_OPERATION: operation, CI_KEY_DATA: String(input ?? '') },
+      env: { ...process.env, CI_KEY_DATA: String(input ?? '') },
     },
   )
   if (result.error || result.status !== 0 || !result.stdout) {
@@ -101,7 +94,7 @@ export function createCredentialVault(root) {
       }
       if (record?.scheme === 'dpapi' && process.platform === 'win32') {
         // Legacy read-only fallback for pre-migration DPAPI records
-        const plain = dpapi('open', record.data)
+        const plain = dpapiOpen(record.data)
         remember(cacheKey, plain)
         return plain
       }

@@ -139,13 +139,28 @@ export function createDirectRuntime({ dataRoot }) {
     return getStatus()
   }
 
+  function openProviderKey(provider) {
+    if (!provider.sealedKey) return ''
+    const key = vault.open(provider.sealedKey)
+    if (provider.sealedKey.scheme && provider.sealedKey.scheme !== 'aes-gcm') {
+      try {
+        const migrated = vault.seal(key)
+        const providers = config.providers.map(item => item.id === provider.id ? { ...item, sealedKey: migrated } : item)
+        persist({ ...config, providers })
+      } catch {
+        // Non-fatal: keep working with the unlocked key in memory
+      }
+    }
+    return key
+  }
+
   const llm = {
     async *stream(options) {
       const provider = config.providers.find(item => item.id === options.provider)
       if (!provider || !usable(provider) || !provider.models.some(item => item.id === options.model)) {
         throw error('当前模型不可用，请检查提供商设置。', 'MODEL_NOT_AVAILABLE', 503)
       }
-      const key = provider.sealedKey ? vault.open(provider.sealedKey) : ''
+      const key = openProviderKey(provider)
       const signal = options.signal ? AbortSignal.any([options.signal, lifetime.signal]) : lifetime.signal
       yield* streamModelApi(provider, key, { ...options, signal })
     },
