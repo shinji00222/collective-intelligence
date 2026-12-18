@@ -84,6 +84,9 @@ test('generateUninstallCommands deletes files before parent directories and esca
     const libDirIdx = cmds.indexOf('RMDir "$INSTDIR\\application\\lib"')
     const appDirIdx = cmds.indexOf('RMDir "$INSTDIR\\application"')
     assert.ok(fileIdx >= 0 && libDirIdx > fileIdx && appDirIdx > libDirIdx)
+    for (const cmd of cmds) {
+      assert.doesNotMatch(cmd, /\//, `NSIS uninstall command must use Windows backslashes: ${cmd}`)
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -109,13 +112,16 @@ test('NSIS installer enforces upgrade backup/rollback, file lock checks, /ISOLAT
 
 test('resolveStagingBaseDir honors explicit options, env vars, and output fallback', () => {
   const explicit = resolveStagingBaseDir({ stagingDir: 'C:\\custom-stage' }, 'C:\\out\\setup.exe', {})
-  assert.match(explicit, /custom-stage$/i)
+  assert.equal(explicit, 'C:\\custom-stage')
 
   const fromEnv = resolveStagingBaseDir({}, 'C:\\out\\setup.exe', { NSIS_TEMP_DIR: 'C:\\env-stage' })
-  assert.match(fromEnv, /env-stage$/i)
+  assert.equal(fromEnv, 'C:\\env-stage')
 
   const fallback = resolveStagingBaseDir({}, 'C:\\out\\setup.exe', {})
-  assert.match(fallback, /out$/i)
+  assert.equal(fallback, 'C:\\out')
+
+  const posixFallback = resolveStagingBaseDir({}, '/tmp/ci-out/setup.exe', {})
+  assert.match(posixFallback, /ci-out$/)
 })
 
 test('classifyMakensisFailure diagnoses NSIS #12345 mmap error and Windows 0xC0000142', () => {

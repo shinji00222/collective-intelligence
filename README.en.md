@@ -67,7 +67,7 @@ npm --prefix app/ui ci --ignore-scripts
 npm --prefix app/ui run test:e2e
 ```
 
-[Architecture](docs/architecture.md) · [Windows builds](docs/windows-release.md) · [UI tests](docs/app-quality.md) · [Digital twin spec](docs/single-twin-spec.md)
+[Contributing & Onboarding](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Decisions (ADR)](docs/decisions/README.md) · [Windows builds](docs/windows-release.md) · [UI tests](docs/app-quality.md) · [Digital twin spec](docs/single-twin-spec.md)
 
 <a id="install"></a>
 

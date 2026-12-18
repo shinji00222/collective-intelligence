@@ -42,3 +42,13 @@ node scripts/build-installer.mjs --output dist/CollectiveIntelligence-Windows-x6
 
 - **覆盖升级**：安装程序先检查目标目录的 `CollectiveIntelligence.exe` 和 `application\node.exe` 是否被占用，避免运行中覆盖造成文件残缺；随后仅清理旧版 `$INSTDIR\application` 再写入新版本，不触碰 `%USERPROFILE%\.collective-intelligence*` 用户数据目录。
 - **卸载**：仅移除安装清单中的应用文件、`Uninstall.exe`、开始菜单快捷方式与卸载注册表项，保留全部角色人设、记忆、聊天记录与模型配置数据。
+
+## 5. 构建与跨平台测试排错
+
+| 现象 / 错误 | 常见原因 | 处理方式 |
+|---|---|---|
+| `Internal compiler error #12345: error creating mmap` | 32 位 NSIS 映射大体积 datablock 时，`%TEMP%` 空间不足、杀毒软件锁定或地址空间碎片 | 传入 `--staging-dir <可写非TEMP目录>` 或设置 `NSIS_TEMP_DIR`；`build-installer.mjs` 也会自动切换备用 staging 目录重试 |
+| `makensis.exe` 退出码 `0xC0000142` | 受限 Windows 环境下，位于 `Desktop` 或含中文/非 ASCII 路径中的 32 位工具链 DLL 初始化失败 | 将便携版 NSIS 放到纯英文短路径（如 `C:\nsis`），或依赖 `build-installer.mjs` 自动复制到临时 ASCII 目录重试 |
+| `Insufficient free disk space in NSIS staging directory` | 暂存目录可用空间低于 `512 MiB` | 清理磁盘或通过 `--staging-dir` / `CI_INSTALLER_STAGING_DIR` 指定剩余空间充足的分区 |
+| 启动提示“无法验证发布者” | 当前安装包与便携版尚未做代码签名 | 属于预期提示；本地隔离验收请使用 `--acceptance --data-dir <目录> --cache-dir <目录>` 或 `/S /ISOLATED` |
+| Ubuntu / Linux 下运行 Windows 打包单测 | 宿主系统路径分隔符为 `/` | `scripts/build-installer.mjs` 的 `generateUninstallCommands` 与 `resolveStagingBaseDir` 已显式保持 Windows `\` 与盘符语义，可直接运行 `npm test` |

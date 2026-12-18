@@ -67,7 +67,7 @@ npm --prefix app/ui ci --ignore-scripts
 npm --prefix app/ui run test:e2e
 ```
 
-[架构](docs/architecture.md) · [Windows 打包与恢复](docs/windows-release.md) · [界面测试](docs/app-quality.md) · [数字孪生规范](docs/single-twin-spec.md)
+[贡献与新人路线](CONTRIBUTING.md) · [架构](docs/architecture.md) · [架构决策 (ADR)](docs/decisions/README.md) · [Windows 打包与恢复](docs/windows-release.md) · [界面测试](docs/app-quality.md) · [数字孪生规范](docs/single-twin-spec.md)
 
 <a id="install"></a>
 

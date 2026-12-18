@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve, win32 } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
@@ -46,13 +46,22 @@ export function resolveMakensis(env = process.env) {
   return 'makensis.exe'
 }
 
+function isWindowsPath(target) {
+  return /^[a-zA-Z]:[\\/]/.test(target) || target.startsWith('\\\\')
+}
+
 export function resolveStagingBaseDir(options = {}, outputPath = '', env = process.env) {
   const configured =
     options.stagingDir || options.workDir || env.NSIS_TEMP_DIR || env.CI_INSTALLER_STAGING_DIR || ''
   if (configured && String(configured).trim()) {
-    return resolve(String(configured).trim())
+    const value = String(configured).trim()
+    return isWindowsPath(value) ? win32.resolve(value) : resolve(value)
   }
-  return dirname(resolve(outputPath || join(root, 'dist', 'installer.exe')))
+  const target = outputPath ? String(outputPath).trim() : ''
+  if (target && isWindowsPath(target)) {
+    return win32.dirname(win32.resolve(target))
+  }
+  return dirname(resolve(target || join(root, 'dist', 'installer.exe')))
 }
 
 export function classifyMakensisFailure({ status, stdout = '', stderr = '', makensis = '', staging = '' }) {
@@ -148,7 +157,7 @@ export function generateUninstallCommands(folder, relative = '') {
   const commands = []
   for (const entry of readdirSync(join(folder, relative), { withFileTypes: true })) {
     const path = join(relative, entry.name)
-    const installPath = '$INSTDIR\\' + path.replaceAll('$', '$$$$')
+    const installPath = '$INSTDIR\\' + path.replaceAll('/', '\\').replaceAll('$', '$$$$')
     if (entry.isDirectory()) {
       commands.push(...generateUninstallCommands(folder, path), 'RMDir "' + installPath + '"')
     } else {
