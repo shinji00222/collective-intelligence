@@ -27,6 +27,8 @@ flowchart TD
 | | `app/ui/src/state/store.js` | 单聊/群聊状态机、流式防串话、失败草稿保留、轮询生命周期控制 |
 | | `app/ui/src/main.js`、`twin-tools.js`、`model-settings.js` | 单聊、群聊、模型配置、右侧信息与虚拟机状态栏交互 |
 | 核心领域层 | `lib/twin/engine.js` | 组装模型、存储与服务，保留原有对外接口 |
+| | `chat-service.js`、`workspace-reply.js` | 单聊流程与消息记录、授权工作区的获取、超时、写入与释放 |
+| | `calibration-runner.js`、`calibration-candidates.js` | 校准轮次与版本提交、练习集候选生成和筛选 |
 | | `recall-intent.js`、`evaluation.js`、`evaluation-jobs.js` | 回忆意图与改写、评测与校准、任务生命周期 |
 | | `group-service.js` | 注入群聊发言、主持与协作所需的模型和角色能力 |
 | | `workspace-files.js`、`collab-policy.js`、`collab-protocol.js` | 路径与原子写、版本和区域规则、模型消息编解码 |
@@ -36,6 +38,12 @@ flowchart TD
 | | `lib/twin/desktop-pool.js`、`dm-workspace.js` | **独立桌面池与单聊工作区**：DM 与 Group 物理分目录沙盒、全局并发上限、UFO³ 健康监测、重启恢复与单聊真实文本文件读写边界 |
 | | `lib/twin/shared-bus.js` | **群共享产物总线**：原子版本发布、不重叠区域自动合并、SHA-256 校验与交付核验 |
 | | `lib/twin/desktop-collab.js` | **协作编排器**：SCD 依赖解析、写冲突分波、MACU 运行中途巡检与故障改派、COLA 异常分级 |
+
+### 1.2 修改核心流程时从哪里开始
+
+- **单聊** 从 `engine.js` 进入 `chat-service.js` 的 `chat`，依次准备角色、收集证据、生成回复、处理展示文本和构造历史记录。仅授权时进入 `workspace-reply.js`。工作区的取消、超时和释放集中在这里，模型迟到的回复不能触发文件写入。修改文件解析或写入限制时看 `dm-workspace.js`。
+- **校准** 从 `evaluation.js` 进入 `calibration-runner.js` 的 `runCalibration`。每次任务独立维护基线和版本。`calibration-candidates.js` 只用练习集比较候选，盲测题留在执行器内。拒绝后可复用练习集分数，接受后在 `recordRound` 检查取消状态并带原目录、版本和原文保存，随后清空旧分数。
+- **回归** 用 `node --test test/twin-core-maintenance.test.js` 检查边界，提交前用 `npm run quality` 同时检查类型、完整测试与包内模块。新增运行时文件时同步更新 `package.json` 的发布清单和检查脚本。
 
 ---
 
