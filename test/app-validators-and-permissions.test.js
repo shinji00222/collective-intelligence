@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { ApiError } from '../app/server/errors.js'
 import {
   normalizeRequestId,
+  resolveUpdatedDesktopMemberIds,
   validateChatMessage,
   validateCreateGroupPayload,
   validateCreateTwinPayload,
@@ -263,4 +264,27 @@ test('app/server: DM and group desktop permissions are isolated, validated, and 
   assert.equal(groupsAfter.groups.length, 1)
   assert.equal(groupsAfter.groups[0].name, '权限验证群-更新')
   assert.deepEqual(groupsAfter.groups[0].desktopMemberIds, [])
+})
+
+test('app/server/validators: resolveUpdatedDesktopMemberIds handles explicit null, subset pruning, and toggle transitions', () => {
+  assert.equal(
+    resolveUpdatedDesktopMemberIds(null, { memberIds: ['a', 'b'], independentDesktop: true, existingSettings: { desktopMemberIds: ['a'] } }),
+    null,
+  )
+  assert.deepEqual(
+    resolveUpdatedDesktopMemberIds(['a', 'removed'], { memberIds: ['a', 'b'], independentDesktop: true, existingSettings: {} }),
+    ['a'],
+  )
+  assert.deepEqual(
+    resolveUpdatedDesktopMemberIds(undefined, { memberIds: ['b'], independentDesktop: true, existingSettings: { independentDesktop: true, desktopMemberIds: ['a', 'b'] } }),
+    ['b'],
+  )
+  assert.deepEqual(
+    resolveUpdatedDesktopMemberIds(undefined, { memberIds: ['a', 'b'], independentDesktop: false, existingSettings: { independentDesktop: true, desktopMemberIds: ['a'] } }),
+    [],
+  )
+  assert.equal(
+    resolveUpdatedDesktopMemberIds(undefined, { memberIds: ['a', 'b'], independentDesktop: true, existingSettings: { independentDesktop: false, desktopMemberIds: [] } }),
+    null,
+  )
 })

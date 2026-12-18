@@ -198,56 +198,72 @@ modals.bindEvents()
 rightPanel.bindEvents()
 appMenu.bindEvents()
 
-// Top bar & sidebar events
-el.btnRefreshAll.addEventListener('click', () => store.refreshEngineAndWorkspace())
-el.engineStatusPill.addEventListener('click', () => (
-  store.state.engine.status === 'unconfigured' ? byId('app-settings').click() : store.refreshEngineAndWorkspace()
-))
-el.btnRetryEngine.addEventListener('click', () => store.refreshEngineAndWorkspace())
+function syncTwinSendButton(twinId, value) {
+  const session = store.ensureTwinSession(twinId)
+  el.btnTwinSend.disabled = session.streaming
+    || !String(value || '').trim()
+    || store.state.engine.status !== 'ready'
+}
 
-el.btnSidebarPrimaryAction.addEventListener('click', () => {
-  if (store.state.navTab === 'groups') modals.openCreateGroupModal()
-  else modals.openImportModal()
-})
+function syncGroupSendButton(groupId, value) {
+  const session = store.ensureGroupSession(groupId)
+  const detail = session.detail
+  el.btnGroupSend.disabled = detail?.state === 'running'
+    || session.sending
+    || !String(value || '').trim()
+    || (detail?.memberIds?.length ?? 0) === 0
+    || groupActions.has(groupId)
+    || store.state.engine.status !== 'ready'
+}
 
-el.modelSelect.addEventListener('change', async () => {
-  const value = el.modelSelect.value
-  if (!value) return
-  const [provider, ...rest] = value.split('::')
-  const model = rest.join('::')
-  const res = await store.selectModel(provider, model)
-  if (res?.ok) showToast(`已切换模型：${provider} / ${model}`)
-  else showToast(`切换模型失败：${res?.error?.message || '未知错误'}`)
-})
+function bindNavigationEvents() {
+  el.btnRefreshAll.addEventListener('click', () => store.refreshEngineAndWorkspace())
+  el.engineStatusPill.addEventListener('click', () => (
+    store.state.engine.status === 'unconfigured' ? byId('app-settings').click() : store.refreshEngineAndWorkspace()
+  ))
+  el.btnRetryEngine.addEventListener('click', () => store.refreshEngineAndWorkspace())
 
-el.mockScenarioSelect.addEventListener('change', async () => {
-  try {
-    await store.switchMockScenario(el.mockScenarioSelect.value)
-    showToast(`模拟场景已切换：${el.mockScenarioSelect.selectedOptions[0]?.textContent || el.mockScenarioSelect.value}`)
-  } catch (err) {
-    showToast(`切换场景失败：${err.message}`)
-  }
-})
+  el.btnSidebarPrimaryAction.addEventListener('click', () => {
+    if (store.state.navTab === 'groups') modals.openCreateGroupModal()
+    else modals.openImportModal()
+  })
 
-el.tabTwins.addEventListener('click', () => store.setNavTab('twins'))
-el.tabGroups.addEventListener('click', () => store.setNavTab('groups'))
-el.sidebarFilter.addEventListener('input', e => store.setFilterText(e.target.value))
+  el.modelSelect.addEventListener('change', async () => {
+    const value = el.modelSelect.value
+    if (!value) return
+    const [provider, ...rest] = value.split('::')
+    const model = rest.join('::')
+    const res = await store.selectModel(provider, model)
+    if (res?.ok) showToast(`已切换模型：${provider} / ${model}`)
+    else showToast(`切换模型失败：${res?.error?.message || '未知错误'}`)
+  })
 
-el.twinList.addEventListener('click', e => {
-  const btn = e.target.closest('[data-open-twin]')
-  if (btn) store.openTwin(btn.dataset.openTwin)
-})
+  el.mockScenarioSelect.addEventListener('change', async () => {
+    try {
+      await store.switchMockScenario(el.mockScenarioSelect.value)
+      showToast(`模拟场景已切换：${el.mockScenarioSelect.selectedOptions[0]?.textContent || el.mockScenarioSelect.value}`)
+    } catch (err) {
+      showToast(`切换场景失败：${err.message}`)
+    }
+  })
 
-el.groupList.addEventListener('click', e => {
-  const btn = e.target.closest('[data-open-group]')
-  if (btn) store.openGroup(btn.dataset.openGroup)
-})
+  el.tabTwins.addEventListener('click', () => store.setNavTab('twins'))
+  el.tabGroups.addEventListener('click', () => store.setNavTab('groups'))
+  el.sidebarFilter.addEventListener('input', e => store.setFilterText(e.target.value))
 
-el.btnWelcomeImport.addEventListener('click', () => modals.openImportModal())
-el.btnEmptyCreateGroup.addEventListener('click', () => modals.openCreateGroupModal())
+  el.twinList.addEventListener('click', e => {
+    const btn = e.target.closest('[data-open-twin]')
+    if (btn) store.openTwin(btn.dataset.openTwin)
+  })
+  el.groupList.addEventListener('click', e => {
+    const btn = e.target.closest('[data-open-group]')
+    if (btn) store.openGroup(btn.dataset.openGroup)
+  })
+  el.btnWelcomeImport.addEventListener('click', () => modals.openImportModal())
+  el.btnEmptyCreateGroup.addEventListener('click', () => modals.openCreateGroupModal())
+}
 
-// Global delegated click actions (modal close, failed draft retry/dismiss, @mention)
-document.addEventListener('click', e => {
+function handleDelegatedClick(e) {
   const closeBtn = e.target.closest('[data-close-modal]')
   if (closeBtn) {
     const target = byId(closeBtn.dataset.closeModal)
@@ -277,80 +293,57 @@ document.addEventListener('click', e => {
     if (store.state.activeView.kind === 'group') {
       const groupId = store.state.activeView.id
       store.setGroupDraft(groupId, el.groupInput.value)
-      const session = store.ensureGroupSession(groupId)
-      const detail = session.detail
-      el.btnGroupSend.disabled = detail?.state === 'running'
-        || session.sending
-        || !el.groupInput.value.trim()
-        || (detail?.memberIds?.length ?? 0) === 0
-        || groupActions.has(groupId)
-        || store.state.engine.status !== 'ready'
+      syncGroupSendButton(groupId, el.groupInput.value)
     }
     el.groupInput.focus()
   }
-})
-
-for (const backdrop of [el.modalImport, el.modalCreateGroup, appMenu.appModal]) {
-  backdrop.addEventListener('click', e => {
-    if (e.target === backdrop) closeModal(backdrop)
-  })
 }
 
-// Single-twin chat actions
-byId('btn-clear-twin').addEventListener('click', async () => {
-  const { kind, id } = store.state.activeView
-  const lockKey = `clear-twin:${id}`
-  if (kind !== 'twin' || groupActions.has(lockKey) || !window.confirm('清空这个孪生的对话记录？')) return
-  groupActions.add(lockKey)
-  render(store.state)
-  try {
-    await api.clearTwinChat(id)
-    store.dismissFailedDraft(id)
-    await store.reloadTwinDetail(id)
-    showToast('对话已清空')
-  } catch (error) {
-    showToast(error.message)
-  } finally {
-    groupActions.delete(lockKey)
+function bindTwinChatEvents() {
+  byId('btn-clear-twin').addEventListener('click', async () => {
+    const { kind, id } = store.state.activeView
+    const lockKey = `clear-twin:${id}`
+    if (kind !== 'twin' || groupActions.has(lockKey) || !window.confirm('清空这个孪生的对话记录？')) return
+    groupActions.add(lockKey)
     render(store.state)
-  }
-})
+    try {
+      await api.clearTwinChat(id)
+      store.dismissFailedDraft(id)
+      await store.reloadTwinDetail(id)
+      showToast('对话已清空')
+    } catch (error) {
+      showToast(error.message)
+    } finally {
+      groupActions.delete(lockKey)
+      render(store.state)
+    }
+  })
 
-el.btnRefreshTwin.addEventListener('click', () => {
-  if (store.state.activeView.kind === 'twin') store.reloadTwinDetail(store.state.activeView.id)
-})
-el.twinInput.addEventListener('input', e => {
-  syncComposerHeight(e.target)
-  if (store.state.activeView.kind === 'twin') {
-    store.setTwinDraft(store.state.activeView.id, e.target.value)
-    const session = store.ensureTwinSession(store.state.activeView.id)
-    el.btnTwinSend.disabled = session.streaming
-      || !e.target.value.trim()
-      || store.state.engine.status !== 'ready'
-  }
-})
-el.btnTwinSend.addEventListener('click', () => {
-  if (store.state.activeView.kind !== 'twin') return
-  store.sendTwinMessage(store.state.activeView.id, el.twinInput.value)
-})
-el.btnTwinStop.addEventListener('click', () => {
-  if (store.state.activeView.kind !== 'twin') return
-  store.cancelTwinMessage(store.state.activeView.id)
-})
-el.twinInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-    e.preventDefault()
-    if (!el.btnTwinSend.disabled) store.sendTwinMessage(store.state.activeView.id, el.twinInput.value)
-  }
-})
-
-// Group chat actions
-byId('btn-edit-group').addEventListener('click', () => {
-  const { kind, id } = store.state.activeView
-  if (kind !== 'group') return
-  const detail = store.ensureGroupSession(id).detail
-  if (detail) modals.openCreateGroupModal(detail)
-})
+  el.btnRefreshTwin.addEventListener('click', () => {
+    if (store.state.activeView.kind === 'twin') store.reloadTwinDetail(store.state.activeView.id)
+  })
+  el.twinInput.addEventListener('input', e => {
+    syncComposerHeight(e.target)
+    if (store.state.activeView.kind === 'twin') {
+      store.setTwinDraft(store.state.activeView.id, e.target.value)
+      syncTwinSendButton(store.state.activeView.id, e.target.value)
+    }
+  })
+  el.btnTwinSend.addEventListener('click', () => {
+    if (store.state.activeView.kind !== 'twin') return
+    store.sendTwinMessage(store.state.activeView.id, el.twinInput.value)
+  })
+  el.btnTwinStop.addEventListener('click', () => {
+    if (store.state.activeView.kind !== 'twin') return
+    store.cancelTwinMessage(store.state.activeView.id)
+  })
+  el.twinInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault()
+      if (!el.btnTwinSend.disabled) store.sendTwinMessage(store.state.activeView.id, el.twinInput.value)
+    }
+  })
+}
 
 async function runGroupAction(id, action, successMessage) {
   if (groupActions.has(id)) return
@@ -368,63 +361,76 @@ async function runGroupAction(id, action, successMessage) {
   }
 }
 
-byId('btn-summarize-group').addEventListener('click', () => {
-  const { kind, id } = store.state.activeView
-  if (kind === 'group') runGroupAction(id, api.summarizeGroup, '已生成讨论纪要')
-})
-byId('btn-clear-group').addEventListener('click', () => {
-  const { kind, id } = store.state.activeView
-  if (kind === 'group' && window.confirm('清空这个群的讨论记录？')) {
-    runGroupAction(id, api.clearGroup, '群聊已清空')
-  }
-})
-el.btnToggleMembers.addEventListener('click', rightPanel.toggleRightPanel)
-el.btnRefreshGroup.addEventListener('click', () => {
-  if (store.state.activeView.kind === 'group') store.reloadGroupDetail(store.state.activeView.id)
-})
-el.groupInput.addEventListener('input', e => {
-  syncComposerHeight(e.target)
-  if (store.state.activeView.kind === 'group') {
-    store.setGroupDraft(store.state.activeView.id, e.target.value)
-    const session = store.ensureGroupSession(store.state.activeView.id)
-    const detail = session.detail
-    el.btnGroupSend.disabled = detail?.state === 'running'
-      || session.sending
-      || !e.target.value.trim()
-      || (detail?.memberIds?.length ?? 0) === 0
-      || groupActions.has(store.state.activeView.id)
-      || store.state.engine.status !== 'ready'
-  }
-})
-el.btnGroupSend.addEventListener('click', () => {
-  if (store.state.activeView.kind !== 'group') return
-  store.sendGroupMessage(store.state.activeView.id, el.groupInput.value)
-})
-el.btnGroupStop.addEventListener('click', () => {
-  if (store.state.activeView.kind !== 'group') return
-  store.cancelGroupMessage(store.state.activeView.id)
-})
-el.groupInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-    e.preventDefault()
-    if (!el.btnGroupSend.disabled) store.sendGroupMessage(store.state.activeView.id, el.groupInput.value)
-  }
-})
+function bindGroupChatEvents() {
+  byId('btn-edit-group').addEventListener('click', () => {
+    const { kind, id } = store.state.activeView
+    if (kind !== 'group') return
+    const detail = store.ensureGroupSession(id).detail
+    if (detail) modals.openCreateGroupModal(detail)
+  })
+  byId('btn-summarize-group').addEventListener('click', () => {
+    const { kind, id } = store.state.activeView
+    if (kind === 'group') runGroupAction(id, api.summarizeGroup, '已生成讨论纪要')
+  })
+  byId('btn-clear-group').addEventListener('click', () => {
+    const { kind, id } = store.state.activeView
+    if (kind === 'group' && window.confirm('清空这个群的讨论记录？')) {
+      runGroupAction(id, api.clearGroup, '群聊已清空')
+    }
+  })
+  el.btnToggleMembers.addEventListener('click', rightPanel.toggleRightPanel)
+  el.btnRefreshGroup.addEventListener('click', () => {
+    if (store.state.activeView.kind === 'group') store.reloadGroupDetail(store.state.activeView.id)
+  })
+  el.groupInput.addEventListener('input', e => {
+    syncComposerHeight(e.target)
+    if (store.state.activeView.kind === 'group') {
+      store.setGroupDraft(store.state.activeView.id, e.target.value)
+      syncGroupSendButton(store.state.activeView.id, e.target.value)
+    }
+  })
+  el.btnGroupSend.addEventListener('click', () => {
+    if (store.state.activeView.kind !== 'group') return
+    store.sendGroupMessage(store.state.activeView.id, el.groupInput.value)
+  })
+  el.btnGroupStop.addEventListener('click', () => {
+    if (store.state.activeView.kind !== 'group') return
+    store.cancelGroupMessage(store.state.activeView.id)
+  })
+  el.groupInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault()
+      if (!el.btnGroupSend.disabled) store.sendGroupMessage(store.state.activeView.id, el.groupInput.value)
+    }
+  })
+}
 
-// Escape shortcut
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return
-  if (!el.modalImport.hidden) { closeModal(el.modalImport); return }
-  if (!el.modalCreateGroup.hidden) { closeModal(el.modalCreateGroup); return }
-  if (!appMenu.appModal.hidden) { closeModal(appMenu.appModal); return }
-  if (store.state.activeView.kind === 'twin') {
-    const session = store.ensureTwinSession(store.state.activeView.id)
-    if (session.streaming) store.cancelTwinMessage(store.state.activeView.id)
-  } else if (store.state.activeView.kind === 'group') {
-    const session = store.ensureGroupSession(store.state.activeView.id)
-    if (session.detail?.state === 'running') store.cancelGroupMessage(store.state.activeView.id)
+function bindGlobalShortcuts() {
+  document.addEventListener('click', handleDelegatedClick)
+  for (const backdrop of [el.modalImport, el.modalCreateGroup, appMenu.appModal]) {
+    backdrop.addEventListener('click', e => {
+      if (e.target === backdrop) closeModal(backdrop)
+    })
   }
-})
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return
+    if (!el.modalImport.hidden) { closeModal(el.modalImport); return }
+    if (!el.modalCreateGroup.hidden) { closeModal(el.modalCreateGroup); return }
+    if (!appMenu.appModal.hidden) { closeModal(appMenu.appModal); return }
+    if (store.state.activeView.kind === 'twin') {
+      const session = store.ensureTwinSession(store.state.activeView.id)
+      if (session.streaming) store.cancelTwinMessage(store.state.activeView.id)
+    } else if (store.state.activeView.kind === 'group') {
+      const session = store.ensureGroupSession(store.state.activeView.id)
+      if (session.detail?.state === 'running') store.cancelGroupMessage(store.state.activeView.id)
+    }
+  })
+}
+
+bindNavigationEvents()
+bindTwinChatEvents()
+bindGroupChatEvents()
+bindGlobalShortcuts()
 
 window.addEventListener('pagehide', () => { twinTools.dispose(); store.dispose() })
 window.addEventListener('beforeunload', () => { twinTools.dispose(); store.dispose() })

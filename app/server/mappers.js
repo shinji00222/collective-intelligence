@@ -1,3 +1,45 @@
+/**
+ * @typedef {Object} TwinSwitches
+ * @property {boolean} ragEnabled
+ * @property {boolean} autoTranslate
+ * @property {boolean} twoStepGeneration
+ * @property {boolean} webSearchEnabled
+ * @property {boolean} medicalSearchEnabled
+ * @property {boolean} independentDesktop
+ */
+
+/**
+ * @typedef {Object} TurnSources
+ * @property {Array<{ id: string, eventDate?: string, event?: string, topic?: string, evidence?: string[], score?: number }>} [recalled]
+ * @property {Array<{ title: string, url: string }>} [webSources]
+ */
+
+/**
+ * @typedef {Object} TurnMessage
+ * @property {string} id
+ * @property {'user' | 'assistant'} role
+ * @property {string} text
+ * @property {string | null} createdAt
+ * @property {{ text: string, language: string }} [translation]
+ * @property {TurnSources} [sources]
+ * @property {Object} [desktopWorkspace]
+ */
+
+/**
+ * @typedef {Object} GroupMessageDto
+ * @property {string} id
+ * @property {string} role
+ * @property {string} text
+ * @property {string | null} createdAt
+ * @property {string} [memberId]
+ * @property {string} [speakerName]
+ * @property {string} [phase]
+ * @property {number} [round]
+ * @property {string} [error]
+ * @property {TurnSources} [sources]
+ * @property {Object} [collab]
+ */
+
 export const TWIN_SWITCHES = [
   'ragEnabled',
   'autoTranslate',
@@ -7,6 +49,10 @@ export const TWIN_SWITCHES = [
   'independentDesktop',
 ]
 
+/**
+ * @param {Record<string, unknown> | null | undefined} meta
+ * @returns {TwinSwitches}
+ */
 export function readTwinSwitches(meta) {
   return Object.fromEntries(TWIN_SWITCHES.map(key => [key, Boolean(meta?.[key])]))
 }

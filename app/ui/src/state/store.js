@@ -5,6 +5,60 @@
 
 import { normalizeTwinMessage } from '../api/client.js'
 
+/**
+ * @typedef {Object} SessionNotice
+ * @property {'info' | 'warn' | 'error'} tone
+ * @property {string} text
+ */
+
+/**
+ * @typedef {Object} TwinFailedDraft
+ * @property {string} userText
+ * @property {string} partialReply
+ * @property {string} reason
+ * @property {string} requestId
+ */
+
+/**
+ * @typedef {Object} TwinSession
+ * @property {string} id
+ * @property {boolean} loaded
+ * @property {boolean} loading
+ * @property {Error | null} loadError
+ * @property {import('../api/client.js').TwinMessage[]} messages
+ * @property {string} draftInput
+ * @property {boolean} streaming
+ * @property {string} activeRequestId
+ * @property {AbortController | null} abortController
+ * @property {Set<string>} cancelledRequestIds
+ * @property {string} statusText
+ * @property {{ id: string, text: string, requestId: string } | null} pendingUserDraft
+ * @property {{ text: string, sources: import('../api/client.js').RecallSource[], requestId: string } | null} streamingReply
+ * @property {TwinFailedDraft | null} failedDraft
+ * @property {SessionNotice | null} notice
+ */
+
+/**
+ * @typedef {Object} GroupSession
+ * @property {string} id
+ * @property {boolean} loaded
+ * @property {boolean} loading
+ * @property {Error | null} loadError
+ * @property {Record<string, any> | null} detail
+ * @property {string} draftInput
+ * @property {string} activeRequestId
+ * @property {string} failedRequestId
+ * @property {string} failedDraftText
+ * @property {number} pollFailures
+ * @property {boolean} sending
+ * @property {boolean} stopping
+ * @property {SessionNotice | null} notice
+ */
+
+/**
+ * @param {string} [prefix]
+ * @returns {string}
+ */
 export function generateRequestId(prefix = 'req') {
   if (globalThis.crypto?.randomUUID) {
     return `${prefix}-${globalThis.crypto.randomUUID()}`
@@ -325,19 +379,7 @@ export function createWorkspaceStore({ api, onChange }) {
     }
   }
 
-  async function sendTwinMessage(twinId, rawText, options = {}) {
-    const text = String(rawText || '').trim()
-    if (!text) return
-    const session = ensureTwinSession(twinId)
-    if (session.streaming) return
-
-    const reusedReqId = typeof options.requestId === 'string' && options.requestId.trim()
-      ? options.requestId.trim()
-      : ''
-    const requestId = reusedReqId || generateRequestId('twin')
-    const controller = new AbortController()
-    const savedCountBefore = session.messages.length
-
+  function beginTwinStream(session, { text, requestId, controller }) {
     session.draftInput = ''
     session.streaming = true
     session.activeRequestId = requestId
@@ -348,74 +390,69 @@ export function createWorkspaceStore({ api, onChange }) {
     session.failedDraft = null
     session.notice = null
     emit()
+  }
 
-    let streamError = null
-    let completedTurn = null
-    let result = { receivedDone: false, receivedError: false, aborted: false, eventCount: 0 }
-
-    try {
-      result = await api.streamTwinChat(
-        twinId,
-        { message: text, requestId },
-        {
-          signal: controller.signal,
-          onEvent(evt) {
-            // Drop any late events for cancelled or superseded requests
-            if (session.cancelledRequestIds.has(requestId) || session.activeRequestId !== requestId) {
-              return
-            }
-            if (evt.event === 'status') {
-              const label = typeof evt.data === 'string'
-                ? evt.data
-                : (evt.data?.message || evt.data?.text || evt.data?.status || '生成中…')
-              session.statusText = String(label)
-              emit()
-              return
-            }
-            if (evt.event === 'delta') {
-              const piece = typeof evt.data === 'string'
-                ? evt.data
-                : String(evt.data?.text ?? '')
-              if (session.streamingReply && session.streamingReply.requestId === requestId) {
-                session.streamingReply.text += piece
-                if (Array.isArray(evt.data?.sources)) {
-                  session.streamingReply.sources = evt.data.sources
-                }
-                session.statusText = '正在接收回复…'
-                emit()
-              }
-              return
-            }
-            if (evt.event === 'error') {
-              const msg = typeof evt.data === 'string'
-                ? evt.data
-                : (evt.data?.message || evt.data?.code || '生成失败')
-              streamError = new Error(String(msg))
-              return
-            }
-            if (evt.event === 'done') {
-              completedTurn = evt.data
-            }
-          },
-        },
-      )
-    } catch (err) {
-      streamError = err
+  function applyTwinStreamEvent(session, requestId, evt, outcome) {
+    // Drop any late events for cancelled or superseded requests
+    if (session.cancelledRequestIds.has(requestId) || session.activeRequestId !== requestId) {
+      return
     }
+    if (evt.event === 'status') {
+      const label = typeof evt.data === 'string'
+        ? evt.data
+        : (evt.data?.message || evt.data?.text || evt.data?.status || '生成中…')
+      session.statusText = String(label)
+      emit()
+      return
+    }
+    if (evt.event === 'delta') {
+      const piece = typeof evt.data === 'string'
+        ? evt.data
+        : String(evt.data?.text ?? '')
+      if (session.streamingReply && session.streamingReply.requestId === requestId) {
+        session.streamingReply.text += piece
+        if (Array.isArray(evt.data?.sources)) {
+          session.streamingReply.sources = evt.data.sources
+        }
+        session.statusText = '正在接收回复…'
+        emit()
+      }
+      return
+    }
+    if (evt.event === 'error') {
+      const msg = typeof evt.data === 'string'
+        ? evt.data
+        : (evt.data?.message || evt.data?.code || '生成失败')
+      outcome.streamError = new Error(String(msg))
+      return
+    }
+    if (evt.event === 'done') {
+      outcome.completedTurn = evt.data
+    }
+  }
 
+  function clearActiveTwinStream(session, requestId) {
+    if (session.activeRequestId !== requestId) return
+    session.streaming = false
+    session.activeRequestId = ''
+    session.abortController = null
+    session.statusText = ''
+    session.pendingUserDraft = null
+    session.streamingReply = null
+  }
+
+  async function reconcileTwinStreamOutcome({
+    twinId,
+    session,
+    text,
+    requestId,
+    savedCountBefore,
+    partialReply,
+    result,
+    streamError,
+    completedTurn,
+  }) {
     const wasCancelled = session.cancelledRequestIds.has(requestId) || result.aborted
-    const partialReply = session.streamingReply?.requestId === requestId ? session.streamingReply.text : ''
-
-    // Clear active streaming flags only if this request is still the active one
-    if (session.activeRequestId === requestId) {
-      session.streaming = false
-      session.activeRequestId = ''
-      session.abortController = null
-      session.statusText = ''
-      session.pendingUserDraft = null
-      session.streamingReply = null
-    }
-
     if (wasCancelled) {
       // Reload saved history to reflect whatever backend actually committed; never apply late chunks
       session.notice = { tone: 'info', text: '已停止本轮生成。' }
@@ -475,6 +512,53 @@ export function createWorkspaceStore({ api, onChange }) {
       }
     }
     emit()
+  }
+
+  async function sendTwinMessage(twinId, rawText, options = {}) {
+    const text = String(rawText || '').trim()
+    if (!text) return
+    const session = ensureTwinSession(twinId)
+    if (session.streaming) return
+
+    const reusedReqId = typeof options.requestId === 'string' && options.requestId.trim()
+      ? options.requestId.trim()
+      : ''
+    const requestId = reusedReqId || generateRequestId('twin')
+    const controller = new AbortController()
+    const savedCountBefore = session.messages.length
+
+    beginTwinStream(session, { text, requestId, controller })
+
+    const outcome = { streamError: null, completedTurn: null }
+    let result = { receivedDone: false, receivedError: false, aborted: false, eventCount: 0 }
+
+    try {
+      result = await api.streamTwinChat(
+        twinId,
+        { message: text, requestId },
+        {
+          signal: controller.signal,
+          onEvent: evt => applyTwinStreamEvent(session, requestId, evt, outcome),
+        },
+      )
+    } catch (err) {
+      outcome.streamError = err
+    }
+
+    const partialReply = session.streamingReply?.requestId === requestId ? session.streamingReply.text : ''
+    clearActiveTwinStream(session, requestId)
+
+    await reconcileTwinStreamOutcome({
+      twinId,
+      session,
+      text,
+      requestId,
+      savedCountBefore,
+      partialReply,
+      result,
+      streamError: outcome.streamError,
+      completedTurn: outcome.completedTurn,
+    })
   }
 
   async function cancelTwinMessage(twinId) {

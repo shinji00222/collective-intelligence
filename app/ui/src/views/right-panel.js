@@ -1,5 +1,10 @@
 import { escapeHtml } from '../ui/markdown.js'
-import { collectMessageSources, getAuthorizedDesktopIds, getAvatarLabel } from '../ui/helpers.js'
+import {
+  collectMessageSources,
+  computeNextMemberTogglePermission,
+  getAuthorizedDesktopIds,
+  getAvatarLabel,
+} from '../ui/helpers.js'
 
 export function createRightPanelController({
   byId,
@@ -127,110 +132,35 @@ export function createRightPanelController({
     }).join('')
   }
 
-  function renderRightPanel(state, groupStateLabels) {
-    const { kind, id } = state.activeView
-    const hasView = kind === 'twin' || kind === 'group'
-    rpEl.toggleBtn.hidden = !hasView
-    const open = isRightPanelOpen(state)
-    rpEl.toggleBtn.setAttribute('aria-expanded', String(open))
-    rpEl.panel.hidden = !open
-    rpEl.studio.classList.toggle('has-right-panel', open)
-    if (!hasView || !open) return
+  function renderMetaList(rows) {
+    return `<div class="dpm_rpMetaList">${rows.map(([k, v]) =>
+      `<div class="dpm_rpMetaRow"><span class="dpm_rpMetaKey">${escapeHtml(k)}</span><span class="dpm_rpMetaVal">${escapeHtml(v)}</span></div>`
+    ).join('')}</div>`
+  }
 
-    if (kind === 'group') {
-      const summary = state.groups.find(g => g.id === id)
-      const session = store.ensureGroupSession(id)
-      const detail = session.detail || summary || { id, name: id, memberIds: [], mode: 'mention', messages: [] }
-      const locked = detail.state === 'running' || session.sending || groupActions.has(id) || !session.detail
-
-      rpEl.sessionSettingsBtn.disabled = locked
-      rpEl.sessionSettingsBtn.title = '编辑群成员与设置'
-      rpEl.addMemberBtn.disabled = locked
-      rpEl.addMemberBtn.title = '添加或管理群成员'
-
-      const modeText = detail.independentDesktop
-        ? '独立桌面协作'
-        : (detail.mode === 'discuss' ? `自由讨论 · ${detail.rounds || 2} 轮` : '@点名 / 主持挑人')
-      const strategyText = detail.independentDesktop
-        ? 'Manager 派发'
-        : (detail.independentFirst ? '先独立表态：开' : '先独立表态：关')
-      const metaRows = [
-        ['模式', modeText],
-        ['策略', strategyText],
-        ['状态', groupStateLabels[detail.state] || detail.state || '空闲'],
-        ['消息', `${(detail.messages || []).length} 条`],
-      ]
-      if (detail.topic) metaRows.push(['议题', detail.topic])
-      rpEl.sessionBody.innerHTML = `<div class="dpm_rpMetaList">${metaRows.map(([k, v]) =>
-        `<div class="dpm_rpMetaRow"><span class="dpm_rpMetaKey">${escapeHtml(k)}</span><span class="dpm_rpMetaVal">${escapeHtml(v)}</span></div>`
-      ).join('')}</div>`
-
-      const memberIds = detail.memberIds || []
-      rpEl.memberCount.textContent = String(memberIds.length)
-      const nextMembersHtml = memberIds.length === 0
-        ? '<p class="dpm_hint" style="padding:4px 6px">暂无成员，点右上角 + 添加角色。</p>'
-        : memberIds.map(mid => {
-          const name = getTwinNameById(mid)
-          const avatar = getAvatarLabel(name)
-          return `
-            <div class="dpm_rpMemberRow">
-              <span class="dpm_rpAvatar" aria-hidden="true">${escapeHtml(avatar)}</span>
-              <span class="dpm_rpMemberName" title="点击 @${escapeHtml(name)}" data-insert-mention="${escapeHtml(name)}" style="cursor:pointer">${escapeHtml(name)}</span>
-              <span class="dpm_rpRolePill">人格</span>
-              <button type="button" class="dpm_rpMoreBtn" data-rp-open-twin="${escapeHtml(mid)}" title="打开「${escapeHtml(name)}」单聊" aria-label="打开 ${escapeHtml(name)} 单聊">···</button>
-            </div>
-          `
-        }).join('')
-      if (nextMembersHtml !== lastRpMembersHtml) {
-        rpEl.memberList.innerHTML = nextMembersHtml
-        lastRpMembersHtml = nextMembersHtml
-      }
-
-      const artifacts = Array.isArray(detail.collab?.sharedArtifacts) ? detail.collab.sharedArtifacts : []
-      renderVmCardForGroup(summary || detail, session.detail, locked, false)
-
-      const sources = collectMessageSources(detail.messages)
-      const totalFiles = artifacts.length + sources.length
-      rpEl.fileCount.hidden = totalFiles === 0
-      rpEl.fileCount.textContent = String(totalFiles)
-
-      const fileItems = []
-      for (const art of artifacts) {
-        const title = art.title || art.name || art.path || '共享产物'
-        const meta = [art.author || art.memberName, art.summary || art.path].filter(Boolean).join(' · ')
-        fileItems.push(`<div class="dpm_rpFileItem"><span class="dpm_rpFileTitle">${escapeHtml(title)}</span>${meta ? `<span class="dpm_rpFileMeta">${escapeHtml(meta)}</span>` : ''}</div>`)
-      }
-      for (const src of sources) {
-        const title = src.title || src.id || '召回记忆'
-        const meta = [src.date, src.excerpt].filter(Boolean).join(' · ')
-        fileItems.push(`<div class="dpm_rpFileItem"><span class="dpm_rpFileTitle">${escapeHtml(title)}</span>${meta ? `<span class="dpm_rpFileMeta">${escapeHtml(meta)}</span>` : ''}</div>`)
-      }
-      const nextFilesHtml = fileItems.length > 0
-        ? fileItems.join('')
-        : '<p class="dpm_hint">暂无对话文件或召回记录。</p>'
-      if (nextFilesHtml !== lastRpFilesHtml) {
-        rpEl.fileList.innerHTML = nextFilesHtml
-        lastRpFilesHtml = nextFilesHtml
-      }
-      return
+  function renderRightPanelFiles(fileItems, emptyText) {
+    const nextFilesHtml = fileItems.length > 0
+      ? fileItems.join('')
+      : `<p class="dpm_hint">${emptyText}</p>`
+    if (nextFilesHtml !== lastRpFilesHtml) {
+      rpEl.fileList.innerHTML = nextFilesHtml
+      lastRpFilesHtml = nextFilesHtml
     }
+  }
 
-    const twin = state.twins.find(t => t.id === id) || { id, name: id, subtitle: '' }
-    const session = store.ensureTwinSession(id)
-    const dmAllowed = Boolean(session.settings?.independentDesktop)
+  function renderVmCardForDm(twin, session, dmAllowed, dmLocked) {
     const dmRunning = dmAllowed && session.vm?.status === 'running'
-    const dmLocked = Boolean(session.streaming) || groupActions.has(`dm:${id}`)
     const shortTwinName = twin.name.split('·')[0].trim() || twin.name
+    const dmIsRealVm = Boolean(session.vm?.isRealVm)
+    const dmBackendLabel = dmIsRealVm ? '独立虚拟机' : '独立工作区（本地目录沙盒）'
 
     rpEl.vmCard.hidden = false
     rpEl.vmSwitch.checked = dmAllowed
     rpEl.vmSwitch.disabled = dmLocked
     rpEl.vmSwitch.dataset.vmScope = 'dm'
-    rpEl.vmSwitch.dataset.vmTarget = id
+    rpEl.vmSwitch.dataset.vmTarget = twin.id
     delete rpEl.vmSwitch.dataset.vmGroup
 
-    const dmIsRealVm = Boolean(session.vm?.isRealVm)
-    const dmBackendLabel = dmIsRealVm ? '独立虚拟机' : '独立工作区（本地目录沙盒）'
     if (dmRunning) {
       rpEl.vmBadge.className = 'dpm_rpVmBadge is-running'
       rpEl.vmBadge.textContent = '1 运行中'
@@ -255,7 +185,7 @@ export function createRightPanelController({
       <button
         type="button"
         class="dpm_rpVmTile ${dmCls}"
-        data-toggle-dm-vm="${escapeHtml(id)}"
+        data-toggle-dm-vm="${escapeHtml(twin.id)}"
         ${dmLocked ? 'disabled' : ''}
         title="${escapeHtml(twin.name)}（私聊${dmBackendLabel}）"
       >
@@ -266,6 +196,84 @@ export function createRightPanelController({
         <span class="dpm_rpVmTileState">${escapeHtml(dmState)}</span>
       </button>
     `
+  }
+
+  function renderGroupRightPanel(state, id, groupStateLabels) {
+    const summary = state.groups.find(g => g.id === id)
+    const session = store.ensureGroupSession(id)
+    const detail = session.detail || summary || { id, name: id, memberIds: [], mode: 'mention', messages: [] }
+    const locked = detail.state === 'running' || session.sending || groupActions.has(id) || !session.detail
+
+    rpEl.sessionSettingsBtn.disabled = locked
+    rpEl.sessionSettingsBtn.title = '编辑群成员与设置'
+    rpEl.addMemberBtn.disabled = locked
+    rpEl.addMemberBtn.title = '添加或管理群成员'
+
+    const modeText = detail.independentDesktop
+      ? '独立桌面协作'
+      : (detail.mode === 'discuss' ? `自由讨论 · ${detail.rounds || 2} 轮` : '@点名 / 主持挑人')
+    const strategyText = detail.independentDesktop
+      ? 'Manager 派发'
+      : (detail.independentFirst ? '先独立表态：开' : '先独立表态：关')
+    const metaRows = [
+      ['模式', modeText],
+      ['策略', strategyText],
+      ['状态', groupStateLabels[detail.state] || detail.state || '空闲'],
+      ['消息', `${(detail.messages || []).length} 条`],
+    ]
+    if (detail.topic) metaRows.push(['议题', detail.topic])
+    rpEl.sessionBody.innerHTML = renderMetaList(metaRows)
+
+    const memberIds = detail.memberIds || []
+    rpEl.memberCount.textContent = String(memberIds.length)
+    const nextMembersHtml = memberIds.length === 0
+      ? '<p class="dpm_hint" style="padding:4px 6px">暂无成员，点右上角 + 添加角色。</p>'
+      : memberIds.map(mid => {
+        const name = getTwinNameById(mid)
+        const avatar = getAvatarLabel(name)
+        return `
+          <div class="dpm_rpMemberRow">
+            <span class="dpm_rpAvatar" aria-hidden="true">${escapeHtml(avatar)}</span>
+            <span class="dpm_rpMemberName" title="点击 @${escapeHtml(name)}" data-insert-mention="${escapeHtml(name)}" style="cursor:pointer">${escapeHtml(name)}</span>
+            <span class="dpm_rpRolePill">人格</span>
+            <button type="button" class="dpm_rpMoreBtn" data-rp-open-twin="${escapeHtml(mid)}" title="打开「${escapeHtml(name)}」单聊" aria-label="打开 ${escapeHtml(name)} 单聊">···</button>
+          </div>
+        `
+      }).join('')
+    if (nextMembersHtml !== lastRpMembersHtml) {
+      rpEl.memberList.innerHTML = nextMembersHtml
+      lastRpMembersHtml = nextMembersHtml
+    }
+
+    const artifacts = Array.isArray(detail.collab?.sharedArtifacts) ? detail.collab.sharedArtifacts : []
+    renderVmCardForGroup(summary || detail, session.detail, locked, false)
+
+    const sources = collectMessageSources(detail.messages)
+    const totalFiles = artifacts.length + sources.length
+    rpEl.fileCount.hidden = totalFiles === 0
+    rpEl.fileCount.textContent = String(totalFiles)
+
+    const fileItems = []
+    for (const art of artifacts) {
+      const title = art.title || art.name || art.path || '共享产物'
+      const meta = [art.author || art.memberName, art.summary || art.path].filter(Boolean).join(' · ')
+      fileItems.push(`<div class="dpm_rpFileItem"><span class="dpm_rpFileTitle">${escapeHtml(title)}</span>${meta ? `<span class="dpm_rpFileMeta">${escapeHtml(meta)}</span>` : ''}</div>`)
+    }
+    for (const src of sources) {
+      const title = src.title || src.id || '召回记忆'
+      const meta = [src.date, src.excerpt].filter(Boolean).join(' · ')
+      fileItems.push(`<div class="dpm_rpFileItem"><span class="dpm_rpFileTitle">${escapeHtml(title)}</span>${meta ? `<span class="dpm_rpFileMeta">${escapeHtml(meta)}</span>` : ''}</div>`)
+    }
+    renderRightPanelFiles(fileItems, '暂无对话文件或召回记录。')
+  }
+
+  function renderTwinRightPanel(state, id) {
+    const twin = state.twins.find(t => t.id === id) || { id, name: id, subtitle: '' }
+    const session = store.ensureTwinSession(id)
+    const dmAllowed = Boolean(session.settings?.independentDesktop)
+    const dmLocked = Boolean(session.streaming) || groupActions.has(`dm:${id}`)
+
+    renderVmCardForDm(twin, session, dmAllowed, dmLocked)
     rpEl.sessionSettingsBtn.disabled = false
     rpEl.sessionSettingsBtn.title = '打开人设与记忆'
     rpEl.addMemberBtn.disabled = false
@@ -277,9 +285,7 @@ export function createRightPanelController({
       ['对话', `${(session.messages || []).length} 条`],
     ]
     if (twin.subtitle) twinRows.push(['简介', twin.subtitle])
-    rpEl.sessionBody.innerHTML = `<div class="dpm_rpMetaList">${twinRows.map(([k, v]) =>
-      `<div class="dpm_rpMetaRow"><span class="dpm_rpMetaKey">${escapeHtml(k)}</span><span class="dpm_rpMetaVal">${escapeHtml(v)}</span></div>`
-    ).join('')}</div>`
+    rpEl.sessionBody.innerHTML = renderMetaList(twinRows)
 
     rpEl.memberCount.textContent = '1'
     const avatar = getAvatarLabel(twin.name)
@@ -310,13 +316,24 @@ export function createRightPanelController({
       const meta = [src.date, src.excerpt].filter(Boolean).join(' · ')
       fileItems.push(`<div class="dpm_rpFileItem"><span class="dpm_rpFileTitle">${escapeHtml(title)}</span>${meta ? `<span class="dpm_rpFileMeta">${escapeHtml(meta)}</span>` : ''}</div>`)
     }
-    const nextFilesHtml = fileItems.length > 0
-      ? fileItems.join('')
-      : '<p class="dpm_hint">暂无对话文件或召回记忆。</p>'
-    if (nextFilesHtml !== lastRpFilesHtml) {
-      rpEl.fileList.innerHTML = nextFilesHtml
-      lastRpFilesHtml = nextFilesHtml
+    renderRightPanelFiles(fileItems, '暂无对话文件或召回记忆。')
+  }
+
+  function renderRightPanel(state, groupStateLabels) {
+    const { kind, id } = state.activeView
+    const hasView = kind === 'twin' || kind === 'group'
+    rpEl.toggleBtn.hidden = !hasView
+    const open = isRightPanelOpen(state)
+    rpEl.toggleBtn.setAttribute('aria-expanded', String(open))
+    rpEl.panel.hidden = !open
+    rpEl.studio.classList.toggle('has-right-panel', open)
+    if (!hasView || !open) return
+
+    if (kind === 'group') {
+      renderGroupRightPanel(state, id, groupStateLabels)
+      return
     }
+    renderTwinRightPanel(state, id)
   }
 
   async function updateGroupVmPermissions(targetGroupId, computeNext) {
@@ -419,15 +436,12 @@ export function createRightPanelController({
         const memberId = vmTileBtn.dataset.toggleVmMember
         const targetGroupId = vmTileBtn.dataset.vmGroup
         updateGroupVmPermissions(targetGroupId, detail => {
-          const currentAllowed = getAuthorizedDesktopIds(detail)
-          if (currentAllowed.has(memberId)) currentAllowed.delete(memberId)
-          else currentAllowed.add(memberId)
-          const nextIds = Array.from(currentAllowed)
+          const next = computeNextMemberTogglePermission(detail, memberId)
           const name = getTwinNameById(memberId)
           return {
-            independentDesktop: nextIds.length > 0,
-            desktopMemberIds: nextIds.length === (detail.memberIds || []).length ? null : nextIds,
-            toastText: currentAllowed.has(memberId) ? `已授权「${name}」使用虚拟机` : `已关闭「${name}」虚拟机权限`,
+            independentDesktop: next.independentDesktop,
+            desktopMemberIds: next.desktopMemberIds,
+            toastText: next.enabled ? `已授权「${name}」使用虚拟机` : `已关闭「${name}」虚拟机权限`,
           }
         })
         return

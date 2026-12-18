@@ -12,6 +12,44 @@ import {
   validateUpdateGroupPayload,
 } from './validators.js'
 
+/**
+ * @typedef {'idle' | 'running' | 'interrupted' | 'failed'} GroupRunState
+ */
+
+/**
+ * @typedef {Object} GroupRunRecord
+ * @property {GroupRunState} state
+ * @property {string | null} requestId
+ * @property {string[]} completedRequests
+ * @property {string} updatedAt
+ */
+
+/**
+ * @typedef {Object} GroupMutationResult
+ * @property {string} id
+ * @property {string} name
+ * @property {boolean} independentDesktop
+ * @property {string[] | null} desktopMemberIds
+ */
+
+/**
+ * @typedef {Object} GroupDetailDto
+ * @property {string} id
+ * @property {string} name
+ * @property {string[]} memberIds
+ * @property {string} topic
+ * @property {number | undefined} rounds
+ * @property {boolean} smartPick
+ * @property {'mention' | 'discuss'} mode
+ * @property {boolean} independentFirst
+ * @property {boolean} independentDesktop
+ * @property {string[] | null} desktopMemberIds
+ * @property {Object | null} collab
+ * @property {GroupRunState} state
+ * @property {string} [activeRequestId]
+ * @property {import('./mappers.js').GroupMessageDto[]} messages
+ */
+
 const MAX_REQUEST_HISTORY = 200
 
 function atomicWriteJson(filePath, data) {
@@ -36,13 +74,10 @@ function readJsonSafe(filePath, fallback) {
   }
 }
 
-export function createGroupService({ root, engine, runtime, lifetime, logger = console }) {
-  const groupRunsFile = join(root, 'group-runs.json')
-  const persistedGroupRuns = readJsonSafe(groupRunsFile, { groups: {} })
+function recoverInterruptedRunsOnBoot(persistedGroupRuns, groupRunsFile) {
   if (!persistedGroupRuns.groups || typeof persistedGroupRuns.groups !== 'object') {
     persistedGroupRuns.groups = {}
   }
-
   let dirtyOnBoot = false
   for (const [gid, rec] of Object.entries(persistedGroupRuns.groups)) {
     if (rec && rec.state === 'running') {
@@ -54,9 +89,69 @@ export function createGroupService({ root, engine, runtime, lifetime, logger = c
     persistedGroupRuns.groups[gid] = rec
   }
   if (dirtyOnBoot) atomicWriteJson(groupRunsFile, persistedGroupRuns)
+}
+
+/**
+ * @param {Record<string, any>} group
+ * @returns {GroupMutationResult}
+ */
+function formatGroupMutationResult(group) {
+  return {
+    id: group.id,
+    name: group.name,
+    independentDesktop: Boolean(group.settings?.independentDesktop),
+    desktopMemberIds: Array.isArray(group.settings?.desktopMemberIds) ? group.settings.desktopMemberIds : null,
+  }
+}
+
+export function createGroupService({ root, engine, runtime, lifetime, logger = console }) {
+  const groupRunsFile = join(root, 'group-runs.json')
+  const persistedGroupRuns = readJsonSafe(groupRunsFile, { groups: {} })
+  recoverInterruptedRunsOnBoot(persistedGroupRuns, groupRunsFile)
 
   const activeGroupRequests = new Map() // groupId -> { requestId }
   const summarizingGroups = new Set()
+
+  function assertGroupNotBusy(detail, groupId, message = '请先等本轮讨论结束') {
+    if (detail.run?.status === 'running' || summarizingGroups.has(groupId)) {
+      throw new ApiError(409, 'GROUP_BUSY', message)
+    }
+  }
+
+  function trackGroupRunCompletion(id, requestId) {
+    void engine.groups.waitIdle(id).then(finalRun => {
+      if (activeGroupRequests.get(id)?.requestId === requestId) {
+        activeGroupRequests.delete(id)
+      }
+      if (lifetime.signal.aborted) return
+      const prevCompleted = persistedGroupRuns.groups[id]?.completedRequests || []
+      const completedRequests = prevCompleted.includes(requestId)
+        ? prevCompleted
+        : [...prevCompleted, requestId]
+      const nextState = finalRun?.status === 'cancelled'
+        ? 'interrupted'
+        : (finalRun?.status === 'error' ? 'failed' : 'idle')
+      try {
+        saveGroupRunState(id, {
+          state: nextState,
+          requestId,
+          completedRequests,
+        })
+      } catch (err) {
+        logger?.warn?.(`[ci-service] failed to persist group run state: ${err?.message || err}`)
+      }
+    }).catch(() => {
+      if (activeGroupRequests.get(id)?.requestId === requestId) {
+        activeGroupRequests.delete(id)
+      }
+      if (lifetime.signal.aborted) return
+      try {
+        saveGroupRunState(id, { state: 'failed', requestId })
+      } catch (err) {
+        logger?.warn?.(`[ci-service] failed to persist group failure state: ${err?.message || err}`)
+      }
+    })
+  }
 
   function saveGroupRunState(groupId, patch) {
     const prev = persistedGroupRuns.groups[groupId] || {
@@ -134,17 +229,16 @@ export function createGroupService({ root, engine, runtime, lifetime, logger = c
             ...(validated.desktopMemberIds !== undefined ? { desktopMemberIds: validated.desktopMemberIds } : {}),
           },
         })
-        return {
-          id: group.id,
-          name: group.name,
-          independentDesktop: Boolean(group.settings?.independentDesktop),
-          desktopMemberIds: Array.isArray(group.settings?.desktopMemberIds) ? group.settings.desktopMemberIds : null,
-        }
+        return formatGroupMutationResult(group)
       } catch (error) {
         throw new ApiError(400, 'INVALID_INPUT', error?.message || '创建群聊失败')
       }
     },
 
+    /**
+     * @param {string} groupId
+     * @returns {GroupDetailDto}
+     */
     getGroupDetail(groupId) {
       const detail = assertGroupExists(groupId)
       const state = deriveGroupState(detail.group.id, detail.run)
@@ -170,9 +264,7 @@ export function createGroupService({ root, engine, runtime, lifetime, logger = c
     updateGroup(id, body = {}) {
       const detail = assertGroupExists(id)
       const groupId = detail.group.id
-      if (detail.run?.status === 'running' || summarizingGroups.has(groupId)) {
-        throw new ApiError(409, 'GROUP_BUSY', '请先等本轮讨论结束')
-      }
+      assertGroupNotBusy(detail, groupId)
       const validated = validateUpdateGroupPayload(body, detail.group.settings)
       try {
         const group = engine.groups.update({
@@ -191,12 +283,7 @@ export function createGroupService({ root, engine, runtime, lifetime, logger = c
               : {}),
           },
         })
-        return {
-          id: group.id,
-          name: group.name,
-          independentDesktop: Boolean(group.settings?.independentDesktop),
-          desktopMemberIds: Array.isArray(group.settings?.desktopMemberIds) ? group.settings.desktopMemberIds : null,
-        }
+        return formatGroupMutationResult(group)
       } catch (error) {
         throw new ApiError(400, 'INVALID_INPUT', error?.message || '更新群聊失败')
       }
@@ -205,9 +292,7 @@ export function createGroupService({ root, engine, runtime, lifetime, logger = c
     async summarizeGroup(id) {
       const detail = assertGroupExists(id)
       const groupId = detail.group.id
-      if (detail.run?.status === 'running' || summarizingGroups.has(groupId)) {
-        throw new ApiError(409, 'GROUP_BUSY', '请先等本轮讨论结束')
-      }
+      assertGroupNotBusy(detail, groupId)
       if (!detail.group.messages.some(msg => msg.role === 'twin' && !msg.error && msg.text?.trim())) {
         throw new ApiError(400, 'INVALID_INPUT', '请先完成一轮群聊')
       }
@@ -224,9 +309,7 @@ export function createGroupService({ root, engine, runtime, lifetime, logger = c
     clearGroup(id) {
       const detail = assertGroupExists(id)
       const groupId = detail.group.id
-      if (detail.run?.status === 'running' || summarizingGroups.has(groupId)) {
-        throw new ApiError(409, 'GROUP_BUSY', '请先停止当前讨论')
-      }
+      assertGroupNotBusy(detail, groupId, '请先停止当前讨论')
       const result = engine.groups.clear(groupId)
       saveGroupRunState(groupId, { state: 'idle', requestId: null, completedRequests: [] })
       return result
@@ -291,39 +374,7 @@ export function createGroupService({ root, engine, runtime, lifetime, logger = c
         throw new ApiError(400, 'GROUP_SEND_FAILED', error?.message || '发送群消息失败')
       }
 
-      void engine.groups.waitIdle(id).then(finalRun => {
-        if (activeGroupRequests.get(id)?.requestId === requestId) {
-          activeGroupRequests.delete(id)
-        }
-        if (lifetime.signal.aborted) return
-        const prevCompleted = persistedGroupRuns.groups[id]?.completedRequests || []
-        const completedRequests = prevCompleted.includes(requestId)
-          ? prevCompleted
-          : [...prevCompleted, requestId]
-        const nextState = finalRun?.status === 'cancelled'
-          ? 'interrupted'
-          : (finalRun?.status === 'error' ? 'failed' : 'idle')
-        try {
-          saveGroupRunState(id, {
-            state: nextState,
-            requestId,
-            completedRequests,
-          })
-        } catch (err) {
-          logger?.warn?.(`[ci-service] failed to persist group run state: ${err?.message || err}`)
-        }
-      }).catch(() => {
-        if (activeGroupRequests.get(id)?.requestId === requestId) {
-          activeGroupRequests.delete(id)
-        }
-        if (lifetime.signal.aborted) return
-        try {
-          saveGroupRunState(id, { state: 'failed', requestId })
-        } catch (err) {
-          logger?.warn?.(`[ci-service] failed to persist group failure state: ${err?.message || err}`)
-        }
-      })
-
+      trackGroupRunCompletion(id, requestId)
       return { requestId, state: 'running' }
     },
 

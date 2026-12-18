@@ -177,6 +177,133 @@ export function createWorkspaceViews({
     }
   }
 
+  function renderTwinNotice(session) {
+    if (session.loadError) {
+      el.twinNotice.hidden = false
+      el.twinNotice.className = 'dpm_notice tone-error'
+      el.twinNotice.textContent = `加载角色历史失败：${session.loadError.message}`
+    } else if (session.notice) {
+      el.twinNotice.hidden = false
+      el.twinNotice.className = `dpm_notice tone-${session.notice.tone || 'info'}`
+      el.twinNotice.textContent = session.notice.text
+    } else {
+      el.twinNotice.hidden = true
+    }
+  }
+
+  function buildTwinStaticState(twinId, twinName, session) {
+    return {
+      twinId,
+      twinName,
+      loading: session.loading,
+      loaded: session.loaded,
+      messages: session.messages,
+      pendingReqId: session.pendingUserDraft?.requestId || null,
+      failedReqId: session.failedDraft?.requestId || null,
+      streamingReqId: session.streaming && session.streamingReply ? (session.streamingReply.requestId || 'active') : null,
+    }
+  }
+
+  function canPatchTwinStreamingRow(staticState) {
+    return Boolean(
+      staticState.streamingReqId
+      && lastTwinStaticState
+      && lastTwinStaticState.twinId === staticState.twinId
+      && lastTwinStaticState.twinName === staticState.twinName
+      && lastTwinStaticState.loading === staticState.loading
+      && lastTwinStaticState.loaded === staticState.loaded
+      && lastTwinStaticState.messages === staticState.messages
+      && lastTwinStaticState.pendingReqId === staticState.pendingReqId
+      && lastTwinStaticState.failedReqId === staticState.failedReqId
+      && lastTwinStaticState.streamingReqId === staticState.streamingReqId
+    )
+  }
+
+  function patchTwinStreamingRow(existingStreamRow, session) {
+    const bodyEl = existingStreamRow.querySelector('[data-streaming-body]')
+    const sourcesEl = existingStreamRow.querySelector('[data-streaming-sources]')
+    const bodyHtml = session.streamingReply.text
+      ? renderSafeMessageHtml(session.streamingReply.text)
+      : `<span style="opacity:0.7">${escapeHtml(session.statusText || '正在生成回复…')}</span>`
+    if (bodyEl && bodyEl.innerHTML !== bodyHtml) bodyEl.innerHTML = bodyHtml
+    const sourcesHtml = renderSourcesHtml(session.streamingReply.sources)
+    if (sourcesEl && sourcesEl.innerHTML !== sourcesHtml) sourcesEl.innerHTML = sourcesHtml
+    scrollToBottom(el.twinMessages)
+  }
+
+  function renderFailedDraftCard(twinId, failedDraft) {
+    const partialHtml = failedDraft.partialReply
+      ? `<div class="failed-draft-partial"><strong>中断前已收到的未保存片段：</strong><br />${renderSafeMessageHtml(failedDraft.partialReply)}</div>`
+      : ''
+    return `
+      <section class="failed-draft-card" role="alert">
+        <div class="failed-draft-head">未保存草稿（流式中断 / 未确认落盘）</div>
+        <div><strong>原问题：</strong>${escapeHtml(failedDraft.userText)}</div>
+        <div><strong>原因：</strong>${escapeHtml(failedDraft.reason)}</div>
+        ${partialHtml}
+        <div class="dpm_actions">
+          <button type="button" class="dpm_btn dpm_btnPrimary dpm_btnSm" data-retry-twin-draft="${escapeHtml(twinId)}">重试发送</button>
+          <button type="button" class="dpm_btn dpm_btnOutline dpm_btnSm" data-dismiss-twin-draft="${escapeHtml(twinId)}">忽略草稿</button>
+        </div>
+      </section>
+    `
+  }
+
+  function renderTwinMessagesHtml(twinId, twin, session) {
+    const avatarText = getAvatarLabel(twin.name)
+    if (session.loading && !session.loaded) {
+      return '<p class="dpm_empty">正在加载历史记录…</p>'
+    }
+    if (session.messages.length === 0 && !session.pendingUserDraft && !session.failedDraft) {
+      return `<p class="dpm_empty">向「${escapeHtml(twin.name)}」发第一条消息。</p>`
+    }
+    const parts = []
+    for (const msg of session.messages) {
+      if (msg.role === 'user') {
+        parts.push(`<div class="dpm_bubbleUser" data-msg-id="${escapeHtml(msg.id)}">${renderSafeMessageHtml(msg.text)}${renderTwinTranslation(msg)}</div>`)
+      } else {
+        const sourcesHtml = renderSourcesHtml(msg.sources)
+        parts.push(`
+          <div class="dpm_msgRow" data-msg-id="${escapeHtml(msg.id)}">
+            <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
+            <div class="dpm_msgBody">
+              <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
+              <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
+                <div>${renderSafeMessageHtml(msg.text)}</div>
+                ${renderTwinTranslation(msg)}
+                ${sourcesHtml}
+              </div>
+            </div>
+          </div>
+        `)
+      }
+    }
+    if (session.pendingUserDraft) {
+      parts.push(`<div class="dpm_bubbleUser">${renderSafeMessageHtml(session.pendingUserDraft.text)}</div>`)
+    }
+    if (session.streaming && session.streamingReply) {
+      const bodyHtml = session.streamingReply.text
+        ? renderSafeMessageHtml(session.streamingReply.text)
+        : `<span style="opacity:0.7">${escapeHtml(session.statusText || '正在生成回复…')}</span>`
+      parts.push(`
+        <div class="dpm_msgRow" data-streaming-row="1">
+          <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
+          <div class="dpm_msgBody">
+            <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
+            <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
+              <div data-streaming-body="1">${bodyHtml}</div>
+              <div data-streaming-sources="1">${renderSourcesHtml(session.streamingReply.sources)}</div>
+            </div>
+          </div>
+        </div>
+      `)
+    }
+    if (session.failedDraft) {
+      parts.push(renderFailedDraftCard(twinId, session.failedDraft))
+    }
+    return parts.join('')
+  }
+
   function renderTwinView(state) {
     const twinId = state.activeView.id
     const twin = state.twins.find(t => t.id === twinId) || { id: twinId, name: twinId, subtitle: '' }
@@ -198,125 +325,17 @@ export function createWorkspaceViews({
       syncComposerHeight(el.twinInput)
     }
 
-    if (session.loadError) {
-      el.twinNotice.hidden = false
-      el.twinNotice.className = 'dpm_notice tone-error'
-      el.twinNotice.textContent = `加载角色历史失败：${session.loadError.message}`
-    } else if (session.notice) {
-      el.twinNotice.hidden = false
-      el.twinNotice.className = `dpm_notice tone-${session.notice.tone || 'info'}`
-      el.twinNotice.textContent = session.notice.text
-    } else {
-      el.twinNotice.hidden = true
-    }
+    renderTwinNotice(session)
 
-    const staticState = {
-      twinId,
-      twinName: twin.name,
-      loading: session.loading,
-      loaded: session.loaded,
-      messages: session.messages,
-      pendingReqId: session.pendingUserDraft?.requestId || null,
-      failedReqId: session.failedDraft?.requestId || null,
-      streamingReqId: session.streaming && session.streamingReply ? (session.streamingReply.requestId || 'active') : null,
-    }
-    const canPatchStreaming = Boolean(
-      staticState.streamingReqId
-      && lastTwinStaticState
-      && lastTwinStaticState.twinId === staticState.twinId
-      && lastTwinStaticState.twinName === staticState.twinName
-      && lastTwinStaticState.loading === staticState.loading
-      && lastTwinStaticState.loaded === staticState.loaded
-      && lastTwinStaticState.messages === staticState.messages
-      && lastTwinStaticState.pendingReqId === staticState.pendingReqId
-      && lastTwinStaticState.failedReqId === staticState.failedReqId
-      && lastTwinStaticState.streamingReqId === staticState.streamingReqId
-    )
-    const existingStreamRow = canPatchStreaming
+    const staticState = buildTwinStaticState(twinId, twin.name, session)
+    const existingStreamRow = canPatchTwinStreamingRow(staticState)
       ? el.twinMessages.querySelector('[data-streaming-row]')
       : null
 
     if (existingStreamRow) {
-      const bodyEl = existingStreamRow.querySelector('[data-streaming-body]')
-      const sourcesEl = existingStreamRow.querySelector('[data-streaming-sources]')
-      const bodyHtml = session.streamingReply.text
-        ? renderSafeMessageHtml(session.streamingReply.text)
-        : `<span style="opacity:0.7">${escapeHtml(session.statusText || '正在生成回复…')}</span>`
-      if (bodyEl && bodyEl.innerHTML !== bodyHtml) bodyEl.innerHTML = bodyHtml
-      const sourcesHtml = renderSourcesHtml(session.streamingReply.sources)
-      if (sourcesEl && sourcesEl.innerHTML !== sourcesHtml) sourcesEl.innerHTML = sourcesHtml
-      scrollToBottom(el.twinMessages)
+      patchTwinStreamingRow(existingStreamRow, session)
     } else {
-      const avatarText = getAvatarLabel(twin.name)
-      const parts = []
-      if (session.loading && !session.loaded) {
-        parts.push('<p class="dpm_empty">正在加载历史记录…</p>')
-      } else if (session.messages.length === 0 && !session.pendingUserDraft && !session.failedDraft) {
-        parts.push(`<p class="dpm_empty">向「${escapeHtml(twin.name)}」发第一条消息。</p>`)
-      } else {
-        for (const msg of session.messages) {
-          if (msg.role === 'user') {
-            parts.push(`<div class="dpm_bubbleUser" data-msg-id="${escapeHtml(msg.id)}">${renderSafeMessageHtml(msg.text)}${renderTwinTranslation(msg)}</div>`)
-          } else {
-            const sourcesHtml = renderSourcesHtml(msg.sources)
-            parts.push(`
-              <div class="dpm_msgRow" data-msg-id="${escapeHtml(msg.id)}">
-                <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
-                <div class="dpm_msgBody">
-                  <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
-                  <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
-                    <div>${renderSafeMessageHtml(msg.text)}</div>
-                    ${renderTwinTranslation(msg)}
-                    ${sourcesHtml}
-                  </div>
-                </div>
-              </div>
-            `)
-          }
-        }
-
-        if (session.pendingUserDraft) {
-          parts.push(`<div class="dpm_bubbleUser">${renderSafeMessageHtml(session.pendingUserDraft.text)}</div>`)
-        }
-
-        if (session.streaming && session.streamingReply) {
-          const bodyHtml = session.streamingReply.text
-            ? renderSafeMessageHtml(session.streamingReply.text)
-            : `<span style="opacity:0.7">${escapeHtml(session.statusText || '正在生成回复…')}</span>`
-          parts.push(`
-            <div class="dpm_msgRow" data-streaming-row="1">
-              <div class="dpm_avatar" title="${escapeHtml(twin.name)}">${escapeHtml(avatarText)}</div>
-              <div class="dpm_msgBody">
-                <div class="dpm_msgAuthor"><span>${escapeHtml(twin.name)}</span></div>
-                <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">
-                  <div data-streaming-body="1">${bodyHtml}</div>
-                  <div data-streaming-sources="1">${renderSourcesHtml(session.streamingReply.sources)}</div>
-                </div>
-              </div>
-            </div>
-          `)
-        }
-
-        if (session.failedDraft) {
-          const partialHtml = session.failedDraft.partialReply
-            ? `<div class="failed-draft-partial"><strong>中断前已收到的未保存片段：</strong><br />${renderSafeMessageHtml(session.failedDraft.partialReply)}</div>`
-            : ''
-          parts.push(`
-            <section class="failed-draft-card" role="alert">
-              <div class="failed-draft-head">未保存草稿（流式中断 / 未确认落盘）</div>
-              <div><strong>原问题：</strong>${escapeHtml(session.failedDraft.userText)}</div>
-              <div><strong>原因：</strong>${escapeHtml(session.failedDraft.reason)}</div>
-              ${partialHtml}
-              <div class="dpm_actions">
-                <button type="button" class="dpm_btn dpm_btnPrimary dpm_btnSm" data-retry-twin-draft="${escapeHtml(twinId)}">重试发送</button>
-                <button type="button" class="dpm_btn dpm_btnOutline dpm_btnSm" data-dismiss-twin-draft="${escapeHtml(twinId)}">忽略草稿</button>
-              </div>
-            </section>
-          `)
-        }
-      }
-
-      el.twinMessages.innerHTML = parts.join('')
+      el.twinMessages.innerHTML = renderTwinMessagesHtml(twinId, twin, session)
       lastTwinStaticState = staticState
       scrollToBottom(el.twinMessages)
     }
@@ -328,6 +347,62 @@ export function createWorkspaceViews({
     el.btnTwinSend.disabled = session.streaming
       || !el.twinInput.value.trim()
       || state.engine.status !== 'ready'
+  }
+
+  function renderGroupNotice(session, detail) {
+    if (session.loadError) {
+      el.groupNotice.hidden = false
+      el.groupNotice.className = 'dpm_notice tone-error'
+      el.groupNotice.textContent = `加载群聊详情失败：${session.loadError.message}`
+    } else if (session.notice) {
+      el.groupNotice.hidden = false
+      el.groupNotice.className = `dpm_notice tone-${session.notice.tone || 'info'}`
+      el.groupNotice.textContent = session.notice.text
+    } else if (detail.state === 'interrupted') {
+      el.groupNotice.hidden = false
+      el.groupNotice.className = 'dpm_notice tone-warn'
+      el.groupNotice.textContent = detail.error?.message || '上一轮讨论已中断（可能因引擎重启或手动停止），以下为已提交保存的发言。'
+    } else if (detail.state === 'failed') {
+      el.groupNotice.hidden = false
+      el.groupNotice.className = 'dpm_notice tone-error'
+      el.groupNotice.textContent = detail.error?.message || '本轮群聊执行失败，请检查模型或成员配置后重试。'
+    } else {
+      el.groupNotice.hidden = true
+    }
+  }
+
+  function renderGroupMessagesHtml(session, detail) {
+    const messages = Array.isArray(detail.messages) ? detail.messages : []
+    if (session.loading && !session.loaded) {
+      return '<p class="dpm_empty">正在加载群聊记录…</p>'
+    }
+    if (detail.memberIds.length === 0 && messages.length === 0) {
+      return '<p class="dpm_empty">这是一个空群，暂无角色成员。请新建包含角色的群聊。</p>'
+    }
+    if (messages.length === 0) {
+      return '<p class="dpm_empty">在下方发一条问题或议题，群里的角色会按设定依次作答，已提交的发言将自动更新。</p>'
+    }
+    return messages.map(msg => {
+      if (msg.role === 'user') {
+        return `<div class="dpm_bubbleUser" data-msg-id="${escapeHtml(msg.id)}">${renderSafeMessageHtml(msg.text)}</div>`
+      }
+      const speaker = msg.memberName || (msg.memberId ? getTwinNameById(msg.memberId) : '角色')
+      const avatarText = getAvatarLabel(speaker)
+      const phaseTag = msg.phase === 'independent'
+        ? '<span class="dpm_tag">独立表态</span>'
+        : msg.phase === 'discuss'
+          ? `<span class="dpm_tag">第 ${msg.round || 2} 轮讨论</span>`
+          : ''
+      return `
+        <div class="dpm_msgRow" data-msg-id="${escapeHtml(msg.id)}">
+          <div class="dpm_avatar" title="${escapeHtml(speaker)}">${escapeHtml(avatarText)}</div>
+          <div class="dpm_msgBody">
+            <div class="dpm_msgAuthor"><span>${escapeHtml(speaker)}</span>${phaseTag}</div>
+            <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">${renderSafeMessageHtml(msg.text)}${renderSourcesHtml(msg.sources)}</div>
+          </div>
+        </div>
+      `
+    }).join('')
   }
 
   function renderGroupView(state) {
@@ -404,59 +479,9 @@ export function createWorkspaceViews({
       el.groupMentionBar.hidden = true
     }
 
-    if (session.loadError) {
-      el.groupNotice.hidden = false
-      el.groupNotice.className = 'dpm_notice tone-error'
-      el.groupNotice.textContent = `加载群聊详情失败：${session.loadError.message}`
-    } else if (session.notice) {
-      el.groupNotice.hidden = false
-      el.groupNotice.className = `dpm_notice tone-${session.notice.tone || 'info'}`
-      el.groupNotice.textContent = session.notice.text
-    } else if (detail.state === 'interrupted') {
-      el.groupNotice.hidden = false
-      el.groupNotice.className = 'dpm_notice tone-warn'
-      el.groupNotice.textContent = detail.error?.message || '上一轮讨论已中断（可能因引擎重启或手动停止），以下为已提交保存的发言。'
-    } else if (detail.state === 'failed') {
-      el.groupNotice.hidden = false
-      el.groupNotice.className = 'dpm_notice tone-error'
-      el.groupNotice.textContent = detail.error?.message || '本轮群聊执行失败，请检查模型或成员配置后重试。'
-    } else {
-      el.groupNotice.hidden = true
-    }
+    renderGroupNotice(session, detail)
 
-    const messages = Array.isArray(detail.messages) ? detail.messages : []
-    const parts = []
-    if (session.loading && !session.loaded) {
-      parts.push('<p class="dpm_empty">正在加载群聊记录…</p>')
-    } else if (detail.memberIds.length === 0 && messages.length === 0) {
-      parts.push('<p class="dpm_empty">这是一个空群，暂无角色成员。请新建包含角色的群聊。</p>')
-    } else if (messages.length === 0) {
-      parts.push('<p class="dpm_empty">在下方发一条问题或议题，群里的角色会按设定依次作答，已提交的发言将自动更新。</p>')
-    } else {
-      for (const msg of messages) {
-        if (msg.role === 'user') {
-          parts.push(`<div class="dpm_bubbleUser" data-msg-id="${escapeHtml(msg.id)}">${renderSafeMessageHtml(msg.text)}</div>`)
-        } else {
-          const speaker = msg.memberName || (msg.memberId ? getTwinNameById(msg.memberId) : '角色')
-          const avatarText = getAvatarLabel(speaker)
-          const phaseTag = msg.phase === 'independent'
-            ? '<span class="dpm_tag">独立表态</span>'
-            : msg.phase === 'discuss'
-              ? `<span class="dpm_tag">第 ${msg.round || 2} 轮讨论</span>`
-              : ''
-          parts.push(`
-            <div class="dpm_msgRow" data-msg-id="${escapeHtml(msg.id)}">
-              <div class="dpm_avatar" title="${escapeHtml(speaker)}">${escapeHtml(avatarText)}</div>
-              <div class="dpm_msgBody">
-                <div class="dpm_msgAuthor"><span>${escapeHtml(speaker)}</span>${phaseTag}</div>
-                <div class="dpm_bubbleTwin dpm_bubbleGroupTwin">${renderSafeMessageHtml(msg.text)}${renderSourcesHtml(msg.sources)}</div>
-              </div>
-            </div>
-          `)
-        }
-      }
-    }
-    const nextGroupMessagesHtml = parts.join('')
+    const nextGroupMessagesHtml = renderGroupMessagesHtml(session, detail)
     if (nextGroupMessagesHtml !== lastGroupMessagesHtml) {
       el.groupMessages.innerHTML = nextGroupMessagesHtml
       lastGroupMessagesHtml = nextGroupMessagesHtml

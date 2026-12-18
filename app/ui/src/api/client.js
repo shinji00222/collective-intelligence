@@ -1,6 +1,86 @@
 import { buildApiUrl, resolveApiConfig } from './config.js'
 import { consumeSseResponse } from './sse.js'
 
+/**
+ * @typedef {Object} RecallSource
+ * @property {string} id
+ * @property {string} title
+ * @property {string} date
+ * @property {string} excerpt
+ * @property {string} url
+ */
+
+/**
+ * @typedef {Object} TwinMessage
+ * @property {string} id
+ * @property {'user' | 'assistant'} role
+ * @property {string} text
+ * @property {string} createdAt
+ * @property {RecallSource[]} sources
+ * @property {{ text: string, language: string }} [translation]
+ * @property {boolean} saved
+ */
+
+/**
+ * @typedef {Object} GroupMessage
+ * @property {string} id
+ * @property {string} role
+ * @property {string} text
+ * @property {string} memberId
+ * @property {string} memberName
+ * @property {RecallSource[]} sources
+ * @property {string} phase
+ * @property {number | null} round
+ * @property {string} createdAt
+ */
+
+/**
+ * @typedef {'idle' | 'running' | 'interrupted' | 'failed'} GroupState
+ */
+
+/**
+ * @typedef {Object} GroupSummary
+ * @property {string} id
+ * @property {string} name
+ * @property {string[]} memberIds
+ * @property {'mention' | 'discuss'} mode
+ * @property {boolean} independentFirst
+ * @property {boolean} independentDesktop
+ * @property {string[] | null} desktopMemberIds
+ * @property {GroupState} state
+ */
+
+/**
+ * @typedef {Object} TwinDetail
+ * @property {string} id
+ * @property {string} name
+ * @property {string} subtitle
+ * @property {Record<string, unknown> | null} settings
+ * @property {Record<string, unknown> | null} vm
+ * @property {string} language
+ * @property {TwinMessage[]} messages
+ */
+
+const VALID_GROUP_STATES = new Set(['idle', 'running', 'interrupted', 'failed'])
+
+/**
+ * @param {Record<string, any> | null | undefined} g
+ * @param {Record<string, any>} [fallback]
+ * @returns {GroupSummary}
+ */
+function normalizeGroupSummary(g, fallback = {}) {
+  return {
+    id: String(g?.id || ''),
+    name: String(g?.name || fallback.name || g?.id || ''),
+    memberIds: Array.isArray(g?.memberIds) ? g.memberIds.map(String) : (Array.isArray(fallback.memberIds) ? fallback.memberIds : []),
+    mode: g?.mode === 'discuss' ? 'discuss' : 'mention',
+    independentFirst: typeof g?.independentFirst === 'boolean' ? g.independentFirst : Boolean(fallback.independentFirst),
+    independentDesktop: typeof g?.independentDesktop === 'boolean' ? g.independentDesktop : Boolean(fallback.independentDesktop),
+    desktopMemberIds: Array.isArray(g?.desktopMemberIds) ? g.desktopMemberIds.map(String) : null,
+    state: VALID_GROUP_STATES.has(g?.state) ? g.state : 'idle',
+  }
+}
+
 export class ApiError extends Error {
   constructor({ code = 'REQUEST_FAILED', message = '请求失败', status = 0, configPath = '', detail = '' } = {}) {
     super(message)
@@ -328,16 +408,7 @@ export function createApiClient(overrides = {}) {
       const groups = Array.isArray(data?.groups)
         ? data.groups
           .filter(g => g && g.id)
-          .map(g => ({
-            id: String(g.id),
-            name: String(g.name || g.id),
-            memberIds: Array.isArray(g.memberIds) ? g.memberIds.map(String) : [],
-            mode: g.mode === 'discuss' ? 'discuss' : 'mention',
-            independentFirst: Boolean(g.independentFirst),
-            independentDesktop: Boolean(g.independentDesktop),
-            desktopMemberIds: Array.isArray(g.desktopMemberIds) ? g.desktopMemberIds.map(String) : null,
-            state: ['idle', 'running', 'interrupted', 'failed'].includes(g.state) ? g.state : 'idle',
-          }))
+          .map(g => normalizeGroupSummary(g))
         : []
       return { groups }
     },
@@ -348,16 +419,7 @@ export function createApiClient(overrides = {}) {
         body: JSON.stringify(settings),
       })
       const g = data?.group && data.group.id ? data.group : data
-      return {
-        id: String(g?.id || ''),
-        name: String(g?.name || settings.name),
-        memberIds: Array.isArray(g?.memberIds) ? g.memberIds.map(String) : settings.memberIds,
-        mode: g?.mode === 'discuss' ? 'discuss' : 'mention',
-        independentFirst: typeof g?.independentFirst === 'boolean' ? g.independentFirst : Boolean(settings.independentFirst),
-        independentDesktop: typeof g?.independentDesktop === 'boolean' ? g.independentDesktop : Boolean(settings.independentDesktop),
-        desktopMemberIds: Array.isArray(g?.desktopMemberIds) ? g.desktopMemberIds.map(String) : null,
-        state: ['idle', 'running', 'interrupted', 'failed'].includes(g?.state) ? g.state : 'idle',
-      }
+      return normalizeGroupSummary(g, settings)
     },
 
     async getGroupDetail(id) {

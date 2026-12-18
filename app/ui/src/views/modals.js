@@ -82,6 +82,108 @@ export function createModalsController({
     openModal(el.modalCreateGroup, el.inputGroupName)
   }
 
+  async function handleImportFormSubmit(e) {
+    e.preventDefault()
+    if (importSubmitting) return
+    const directory = el.inputImportDir.value.trim()
+    const create = !byId('create-fields').hidden
+    const name = byId('new-name').value.trim()
+    const bde = byId('new-bde').value.trim()
+    if (create && (!name || !bde)) {
+      el.importError.hidden = false
+      el.importError.textContent = '请填写角色名称和人设。'
+      return
+    }
+    if (!create && !directory) {
+      el.importError.hidden = false
+      el.importError.textContent = '请输入本地角色目录路径。'
+      el.inputImportDir.focus()
+      return
+    }
+    el.importError.hidden = true
+    importSubmitting = true
+    el.btnSubmitImport.disabled = true
+    try {
+      if (create) {
+        const created = await api.createTwin({ name, bde })
+        byId('new-name').value = byId('new-bde').value = ''
+        closeModal(el.modalImport)
+        await store.refreshEngineAndWorkspace()
+        await store.openTwin(created.id)
+        showToast('已创建 ' + created.name)
+        return
+      }
+      const imported = await store.importTwinDirectory(directory)
+      el.inputImportDir.value = ''
+      closeModal(el.modalImport)
+      showToast(`已导入并打开：${imported.name || imported.id}`)
+      el.twinInput.focus()
+    } catch (err) {
+      el.importError.hidden = false
+      el.importError.textContent = err.message || '导入失败，请核对路径。'
+    } finally {
+      importSubmitting = false
+      el.btnSubmitImport.disabled = false
+    }
+  }
+
+  async function handleGroupFormSubmit(e) {
+    e.preventDefault()
+    if (groupSubmitting) return
+    const name = el.inputGroupName.value.trim()
+    if (!name) {
+      el.createGroupError.hidden = false
+      el.createGroupError.textContent = '请输入群名称。'
+      el.inputGroupName.focus()
+      return
+    }
+    const mode = el.selectGroupMode.value === 'discuss' ? 'discuss' : 'mention'
+    const independentFirst = el.inputGroupIndependent.checked
+    const independentDesktop = byId('input-group-independent-desktop').checked
+    const memberIds = Array.from(selectedGroupMemberIds)
+    if (!memberIds.length) {
+      el.createGroupError.hidden = false
+      el.createGroupError.textContent = '请至少选择一位群成员。'
+      return
+    }
+
+    el.createGroupError.hidden = true
+    groupSubmitting = true
+    el.btnSubmitGroup.disabled = true
+    try {
+      const editId = groupEditId
+      const settings = {
+        name,
+        memberIds,
+        mode,
+        independentFirst,
+        independentDesktop,
+        topic: byId('input-group-topic').value,
+        rounds: Number(byId('input-group-rounds').value),
+        smartPick: byId('input-group-smart-pick').checked,
+      }
+      if (editId) {
+        settings.desktopMemberIds = resolveEditedDesktopMemberIds(groupEditSnapshot, {
+          independentDesktop,
+          memberIds,
+        })
+        await api.updateGroup(editId, settings)
+        await store.reloadGroupDetail(editId)
+      } else {
+        await store.createAndOpenGroup(settings)
+      }
+      closeModal(el.modalCreateGroup)
+      showToast(editId ? '群聊设置已保存' : `已创建群聊：${name}`)
+      el.groupInput.focus()
+    } catch (err) {
+      el.createGroupError.hidden = false
+      el.createGroupError.textContent = err.message || '创建群聊失败。'
+    } finally {
+      groupSubmitting = false
+      el.btnSubmitGroup.disabled = false
+    }
+  }
+
   function bindEvents() {
     byId('welcome-create').onclick = () => openImportModal(true)
     byId('duplicate-twin').onclick = () => {
@@ -113,51 +215,7 @@ export function createModalsController({
       })
     }
 
-    el.formImport.addEventListener('submit', async e => {
-      e.preventDefault()
-      if (importSubmitting) return
-      const directory = el.inputImportDir.value.trim()
-      const create = !byId('create-fields').hidden
-      const name = byId('new-name').value.trim()
-      const bde = byId('new-bde').value.trim()
-      if (create && (!name || !bde)) {
-        el.importError.hidden = false
-        el.importError.textContent = '请填写角色名称和人设。'
-        return
-      }
-      if (!create && !directory) {
-        el.importError.hidden = false
-        el.importError.textContent = '请输入本地角色目录路径。'
-        el.inputImportDir.focus()
-        return
-      }
-      el.importError.hidden = true
-      importSubmitting = true
-      el.btnSubmitImport.disabled = true
-      try {
-        if (create) {
-          const created = await api.createTwin({ name, bde })
-          byId('new-name').value = byId('new-bde').value = ''
-          closeModal(el.modalImport)
-          await store.refreshEngineAndWorkspace()
-          await store.openTwin(created.id)
-          showToast('已创建 ' + created.name)
-          return
-        }
-        const imported = await store.importTwinDirectory(directory)
-        el.inputImportDir.value = ''
-        closeModal(el.modalImport)
-        showToast(`已导入并打开：${imported.name || imported.id}`)
-        el.twinInput.focus()
-      } catch (err) {
-        el.importError.hidden = false
-        el.importError.textContent = err.message || '导入失败，请核对路径。'
-      } finally {
-        importSubmitting = false
-        el.btnSubmitImport.disabled = false
-      }
-    })
-
+    el.formImport.addEventListener('submit', handleImportFormSubmit)
     el.inputGroupMemberSearch.addEventListener('input', renderGroupMemberPicker)
     el.btnGroupSelectAll.addEventListener('click', () => {
       for (const t of getFilteredPickerTwins()) selectedGroupMemberIds.add(t.id)
@@ -174,63 +232,7 @@ export function createModalsController({
       else selectedGroupMemberIds.delete(input.value)
       el.groupSelectedCount.textContent = `已选 ${selectedGroupMemberIds.size} 人`
     })
-
-    el.formCreateGroup.addEventListener('submit', async e => {
-      e.preventDefault()
-      if (groupSubmitting) return
-      const name = el.inputGroupName.value.trim()
-      if (!name) {
-        el.createGroupError.hidden = false
-        el.createGroupError.textContent = '请输入群名称。'
-        el.inputGroupName.focus()
-        return
-      }
-      const mode = el.selectGroupMode.value === 'discuss' ? 'discuss' : 'mention'
-      const independentFirst = el.inputGroupIndependent.checked
-      const independentDesktop = byId('input-group-independent-desktop').checked
-      const memberIds = Array.from(selectedGroupMemberIds)
-      if (!memberIds.length) {
-        el.createGroupError.hidden = false
-        el.createGroupError.textContent = '请至少选择一位群成员。'
-        return
-      }
-
-      el.createGroupError.hidden = true
-      groupSubmitting = true
-      el.btnSubmitGroup.disabled = true
-      try {
-        const editId = groupEditId
-        const settings = {
-          name,
-          memberIds,
-          mode,
-          independentFirst,
-          independentDesktop,
-          topic: byId('input-group-topic').value,
-          rounds: Number(byId('input-group-rounds').value),
-          smartPick: byId('input-group-smart-pick').checked,
-        }
-        if (editId) {
-          settings.desktopMemberIds = resolveEditedDesktopMemberIds(groupEditSnapshot, {
-            independentDesktop,
-            memberIds,
-          })
-          await api.updateGroup(editId, settings)
-          await store.reloadGroupDetail(editId)
-        } else {
-          await store.createAndOpenGroup(settings)
-        }
-        closeModal(el.modalCreateGroup)
-        showToast(editId ? '群聊设置已保存' : `已创建群聊：${name}`)
-        el.groupInput.focus()
-      } catch (err) {
-        el.createGroupError.hidden = false
-        el.createGroupError.textContent = err.message || '创建群聊失败。'
-      } finally {
-        groupSubmitting = false
-        el.btnSubmitGroup.disabled = false
-      }
-    })
+    el.formCreateGroup.addEventListener('submit', handleGroupFormSubmit)
   }
 
   return {

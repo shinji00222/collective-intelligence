@@ -21,6 +21,34 @@ import {
   validateTwinSettingsPayload,
 } from './validators.js'
 
+/**
+ * @typedef {Object} TwinDonePayload
+ * @property {string} requestId
+ * @property {string} turnId
+ * @property {import('./mappers.js').TurnMessage} userMessage
+ * @property {import('./mappers.js').TurnMessage} message
+ * @property {Object} vm
+ */
+
+/**
+ * @typedef {Object} PreparedTwinChatReplayed
+ * @property {'replayed'} kind
+ * @property {string} twinId
+ * @property {string} requestId
+ * @property {TwinDonePayload} donePayload
+ */
+
+/**
+ * @typedef {Object} PreparedTwinChatRun
+ * @property {'run'} kind
+ * @property {string} twinId
+ * @property {string} requestId
+ * @property {AbortController} controller
+ * @property {(opts?: { onProgress?: (info: Record<string, unknown>) => void, onDelta?: (text: string) => void, externalSignal?: AbortSignal }) => Promise<TwinDonePayload>} execute
+ */
+
+/** @typedef {PreparedTwinChatReplayed | PreparedTwinChatRun} PreparedTwinChat */
+
 const MAX_REQUEST_HISTORY = 200
 
 export function createTwinService({
@@ -60,6 +88,94 @@ export function createTwinService({
 
   function readTwinMeta(dir) {
     return engine.storage.readPersonaMeta(dir)
+  }
+
+  function prepareEmbeddingOverride(entry, rawEmbedding) {
+    if (!rawEmbedding || typeof rawEmbedding !== 'object') return undefined
+    const endpoint = String(rawEmbedding.endpoint || '').trim()
+    const model = String(rawEmbedding.model || '').trim()
+    const apiKey = String(rawEmbedding.apiKey || '').trim()
+    if (Boolean(endpoint) !== Boolean(model)) {
+      throw new ApiError(400, 'INVALID_INPUT', '请同时填写向量接口地址和模型名。')
+    }
+    if (endpoint) {
+      let url
+      try { url = new URL(endpoint) } catch {}
+      if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+        throw new ApiError(400, 'INVALID_INPUT', '请输入不含凭据或参数的 HTTP(S) 向量接口地址。')
+      }
+    }
+    const previous = engine.storage.readPersonaMeta(entry.dir).embedding
+    const key = apiKey || (endpoint === previous?.endpoint ? previous.apiKey : '')
+    const sealedKey = rawEmbedding.clearKey || !endpoint
+      ? null
+      : key ? vault.seal(key) : savedEmbedding(entry.dir, { endpoint })
+    if (sealedKey || existsSync(embeddingFile(entry.dir))) {
+      writePrivateJson(embeddingFile(entry.dir), { endpoint, sealedKey })
+    }
+    return endpoint ? { endpoint, model } : null
+  }
+
+  function resolveTwinChatGuard(twinId, requestId) {
+    const completed = twinCompletedRequests.get(`${twinId}:${requestId}`)
+    if (completed) {
+      return {
+        kind: 'replayed',
+        twinId,
+        requestId,
+        donePayload: completed,
+      }
+    }
+    const active = activeTwinChats.get(twinId)
+    if (active) {
+      if (active.requestId === requestId) {
+        throw new ApiError(409, 'REQUEST_IN_PROGRESS', '该请求正在生成中，请勿重复提交')
+      }
+      throw new ApiError(409, 'CHAT_BUSY', '当前角色正在回复上一条消息，请等待完成或先停止')
+    }
+    return null
+  }
+
+  function createTwinChatExecutor({ entry, message, requestId, target, controller, run }) {
+    return async ({ onProgress, onDelta, externalSignal } = {}) => {
+      const onExternalAbort = () => controller.abort(externalSignal?.reason || new Error('连接已关闭'))
+      if (externalSignal) {
+        if (externalSignal.aborted) onExternalAbort()
+        else externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+      }
+      try {
+        const result = await engine.chat({
+          id: entry.id,
+          message,
+          provider: target.provider,
+          model: target.model,
+          abortSignal: controller.signal,
+          onProgress: info => {
+            if (!controller.signal.aborted) onProgress?.(info)
+          },
+          onDelta: text => {
+            if (!controller.signal.aborted) onDelta?.(text)
+          },
+        })
+        controller.signal.throwIfAborted()
+        const [userMessage, assistantMessage] = mapTurnToMessages(result.turn)
+        /** @type {TwinDonePayload} */
+        const donePayload = {
+          requestId,
+          turnId: result.turn.id,
+          userMessage,
+          message: assistantMessage,
+          vm: engine.desktopPool.status(entry.id),
+        }
+        recordCompletedTwinRequest(entry.id, requestId, donePayload)
+        return donePayload
+      } finally {
+        if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort)
+        if (activeTwinChats.get(entry.id) === run) {
+          activeTwinChats.delete(entry.id)
+        }
+      }
+    }
   }
 
   function saveTwinSettings(id, switches = {}) {
@@ -209,31 +325,7 @@ export function createTwinService({
       const entry = assertTwinExists(id)
       if (rebuilding.has(entry.id)) throw new ApiError(409, 'TWIN_BUSY', '正在刷新索引。')
       assertTwinNotBusy(entry.id)
-      let embedding
-      if (body.embedding && typeof body.embedding === 'object') {
-        const endpoint = String(body.embedding.endpoint || '').trim()
-        const model = String(body.embedding.model || '').trim()
-        const apiKey = String(body.embedding.apiKey || '').trim()
-        if (Boolean(endpoint) !== Boolean(model)) {
-          throw new ApiError(400, 'INVALID_INPUT', '请同时填写向量接口地址和模型名。')
-        }
-        if (endpoint) {
-          let url
-          try { url = new URL(endpoint) } catch {}
-          if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
-            throw new ApiError(400, 'INVALID_INPUT', '请输入不含凭据或参数的 HTTP(S) 向量接口地址。')
-          }
-        }
-        const previous = engine.storage.readPersonaMeta(entry.dir).embedding
-        const key = apiKey || (endpoint === previous?.endpoint ? previous.apiKey : '')
-        const sealedKey = body.embedding.clearKey || !endpoint
-          ? null
-          : key ? vault.seal(key) : savedEmbedding(entry.dir, { endpoint })
-        if (sealedKey || existsSync(embeddingFile(entry.dir))) {
-          writePrivateJson(embeddingFile(entry.dir), { endpoint, sealedKey })
-        }
-        embedding = endpoint ? { endpoint, model } : null
-      }
+      const embedding = prepareEmbeddingOverride(entry, body.embedding)
       try {
         rebuilding.add(entry.id)
         return await engine.rebuildIndex({ id: entry.id, ...(embedding !== undefined ? { embedding } : {}) })
@@ -323,28 +415,20 @@ export function createTwinService({
       return result
     },
 
+    /**
+     * Prepare a single-twin chat turn: validates input, replays completed requestId,
+     * blocks concurrent turns on the same twin, and returns an abort-aware executor.
+     * @param {string} twinId
+     * @param {{ message?: unknown, requestId?: unknown }} [body]
+     * @returns {PreparedTwinChat}
+     */
     prepareTwinChat(twinId, body = {}) {
       const entry = assertTwinExists(twinId)
       const message = validateChatMessage(body.message)
       const requestId = normalizeRequestId(body.requestId, { required: true })
 
-      const completed = twinCompletedRequests.get(`${entry.id}:${requestId}`)
-      if (completed) {
-        return {
-          kind: 'replayed',
-          twinId: entry.id,
-          requestId,
-          donePayload: completed,
-        }
-      }
-
-      const active = activeTwinChats.get(entry.id)
-      if (active) {
-        if (active.requestId === requestId) {
-          throw new ApiError(409, 'REQUEST_IN_PROGRESS', '该请求正在生成中，请勿重复提交')
-        }
-        throw new ApiError(409, 'CHAT_BUSY', '当前角色正在回复上一条消息，请等待完成或先停止')
-      }
+      const replayed = resolveTwinChatGuard(entry.id, requestId)
+      if (replayed) return replayed
 
       const target = classifyEngineError(runtime)
       const controller = new AbortController()
@@ -360,44 +444,7 @@ export function createTwinService({
         twinId: entry.id,
         requestId,
         controller,
-        execute: async ({ onProgress, onDelta, externalSignal } = {}) => {
-          const onExternalAbort = () => controller.abort(externalSignal?.reason || new Error('连接已关闭'))
-          if (externalSignal) {
-            if (externalSignal.aborted) onExternalAbort()
-            else externalSignal.addEventListener('abort', onExternalAbort, { once: true })
-          }
-          try {
-            const result = await engine.chat({
-              id: entry.id,
-              message,
-              provider: target.provider,
-              model: target.model,
-              abortSignal: controller.signal,
-              onProgress: info => {
-                if (!controller.signal.aborted) onProgress?.(info)
-              },
-              onDelta: text => {
-                if (!controller.signal.aborted) onDelta?.(text)
-              },
-            })
-            controller.signal.throwIfAborted()
-            const [userMessage, assistantMessage] = mapTurnToMessages(result.turn)
-            const donePayload = {
-              requestId,
-              turnId: result.turn.id,
-              userMessage,
-              message: assistantMessage,
-              vm: engine.desktopPool.status(entry.id),
-            }
-            recordCompletedTwinRequest(entry.id, requestId, donePayload)
-            return donePayload
-          } finally {
-            if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort)
-            if (activeTwinChats.get(entry.id) === run) {
-              activeTwinChats.delete(entry.id)
-            }
-          }
-        },
+        execute: createTwinChatExecutor({ entry, message, requestId, target, controller, run }),
       }
     },
 

@@ -3,6 +3,26 @@
  * Handles arbitrary chunk boundaries, multi-byte UTF-8 splits, CRLF/LF newlines,
  * multi-line data fields, and explicit tracking of `done` / stream drop.
  */
+
+/**
+ * @typedef {Object} SseEvent
+ * @property {string} event
+ * @property {unknown} data
+ * @property {string} rawData
+ * @property {string | undefined} id
+ */
+
+/**
+ * @typedef {Object} SseConsumeResult
+ * @property {boolean} receivedDone
+ * @property {boolean} receivedError
+ * @property {boolean} aborted
+ * @property {number} eventCount
+ */
+
+/**
+ * @param {(evt: SseEvent) => void} onEvent
+ */
 export function createSseParser(onEvent) {
   let buffer = ''
   let eventName = 'message'

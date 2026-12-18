@@ -4,6 +4,60 @@ import { resolveTwinLayout } from '../../lib/twin/storage.js'
 import { ApiError } from './errors.js'
 import { TWIN_SWITCHES } from './mappers.js'
 
+/**
+ * @typedef {Object} TwinProfileQuery
+ * @property {string} q
+ * @property {'all' | 'episode' | 'stance'} type
+ * @property {number} offset
+ */
+
+/**
+ * @typedef {Object} TwinSettingsInput
+ * @property {boolean} [ragEnabled]
+ * @property {boolean} [autoTranslate]
+ * @property {boolean} [twoStepGeneration]
+ * @property {boolean} [webSearchEnabled]
+ * @property {boolean} [medicalSearchEnabled]
+ * @property {boolean} [independentDesktop]
+ * @property {string} [judgeProvider]
+ * @property {string} [judgeModel]
+ */
+
+/**
+ * @typedef {Object} GroupCreateInput
+ * @property {string} name
+ * @property {string} topic
+ * @property {string[]} memberIds
+ * @property {'mention' | 'discuss'} mode
+ * @property {boolean} independentFirst
+ * @property {boolean} independentDesktop
+ * @property {boolean | undefined} smartPick
+ * @property {number | undefined} rounds
+ * @property {number | undefined} maxResponders
+ * @property {string[] | null | undefined} desktopMemberIds
+ */
+
+/**
+ * @typedef {Object} GroupUpdateInput
+ * @property {string} name
+ * @property {string | undefined} topic
+ * @property {string[]} memberIds
+ * @property {'mention' | 'discuss'} mode
+ * @property {number | undefined} rounds
+ * @property {boolean | undefined} smartPick
+ * @property {boolean | undefined} independentFirst
+ * @property {boolean | undefined} independentDesktop
+ * @property {string[] | null | undefined} desktopMemberIds
+ */
+
+/**
+ * @typedef {Object} SharedFileInput
+ * @property {string} path
+ * @property {string} content
+ * @property {string} region
+ * @property {string} observation
+ */
+
 const MAX_MESSAGE_CHARS = 64000
 const MAX_GROUP_NAME_CHARS = 80
 const MAX_GROUP_TOPIC_CHARS = 2000
@@ -259,6 +313,45 @@ function validateDesktopMemberIds(rawDesktopMemberIds, memberIds) {
   return deduped
 }
 
+function validateOptionalGroupFields(body) {
+  if (body?.smartPick !== undefined && typeof body.smartPick !== 'boolean') {
+    throw new ApiError(400, 'INVALID_INPUT', 'smartPick 必须为布尔值')
+  }
+  if (body?.topic !== undefined && (typeof body.topic !== 'string' || body.topic.length > MAX_GROUP_TOPIC_CHARS)) {
+    throw new ApiError(400, 'INVALID_INPUT', `topic 必须为不超过 ${MAX_GROUP_TOPIC_CHARS} 字符的字符串`)
+  }
+  if (body?.rounds !== undefined && (!Number.isInteger(body.rounds) || body.rounds < 1 || body.rounds > 10)) {
+    throw new ApiError(400, 'INVALID_INPUT', 'rounds 必须为 1 到 10 的整数')
+  }
+}
+
+/**
+ * Resolve normalized `desktopMemberIds` on group update while keeping removed members trimmed
+ * and respecting total switch transitions.
+ * @param {unknown} rawDesktopMemberIds
+ * @param {{ memberIds: string[], independentDesktop: boolean | undefined, existingSettings?: Record<string, unknown> }} ctx
+ * @returns {string[] | null | undefined}
+ */
+export function resolveUpdatedDesktopMemberIds(rawDesktopMemberIds, {
+  memberIds,
+  independentDesktop,
+  existingSettings = {},
+}) {
+  const validated = validateDesktopMemberIds(rawDesktopMemberIds, memberIds)
+  if (validated !== undefined) return validated
+  if (independentDesktop === false) return []
+  if (independentDesktop === true && !existingSettings?.independentDesktop) return null
+  if (Array.isArray(existingSettings?.desktopMemberIds)) {
+    const memberSet = new Set(memberIds)
+    return existingSettings.desktopMemberIds.filter(id => memberSet.has(id))
+  }
+  return undefined
+}
+
+/**
+ * @param {Record<string, unknown>} [body]
+ * @returns {GroupCreateInput}
+ */
 export function validateCreateGroupPayload(body = {}) {
   const name = typeof body?.name === 'string' ? body.name.trim() : ''
   if (!name || name.length > MAX_GROUP_NAME_CHARS) {
@@ -277,15 +370,7 @@ export function validateCreateGroupPayload(body = {}) {
   if (typeof independentDesktop !== 'boolean') {
     throw new ApiError(400, 'INVALID_INPUT', 'independentDesktop 必须为布尔值')
   }
-  if (body?.smartPick !== undefined && typeof body.smartPick !== 'boolean') {
-    throw new ApiError(400, 'INVALID_INPUT', 'smartPick 必须为布尔值')
-  }
-  if (body?.topic !== undefined && (typeof body.topic !== 'string' || body.topic.length > MAX_GROUP_TOPIC_CHARS)) {
-    throw new ApiError(400, 'INVALID_INPUT', `topic 必须为不超过 ${MAX_GROUP_TOPIC_CHARS} 字符的字符串`)
-  }
-  if (body?.rounds !== undefined && (!Number.isInteger(body.rounds) || body.rounds < 1 || body.rounds > 10)) {
-    throw new ApiError(400, 'INVALID_INPUT', 'rounds 必须为 1 到 10 的整数')
-  }
+  validateOptionalGroupFields(body)
   if (body?.maxResponders !== undefined && (!Number.isInteger(body.maxResponders) || body.maxResponders < 1 || body.maxResponders > MAX_GROUP_MEMBERS)) {
     throw new ApiError(400, 'INVALID_INPUT', `maxResponders 必须为 1 到 ${MAX_GROUP_MEMBERS} 的整数`)
   }
@@ -310,6 +395,11 @@ export function validateCreateGroupPayload(body = {}) {
   }
 }
 
+/**
+ * @param {Record<string, unknown>} [body]
+ * @param {Record<string, unknown>} [existingSettings]
+ * @returns {GroupUpdateInput}
+ */
 export function validateUpdateGroupPayload(body = {}, existingSettings = {}) {
   const name = typeof body?.name === 'string' ? body.name.trim() : ''
   if (!name || name.length > MAX_GROUP_NAME_CHARS) {
@@ -319,15 +409,7 @@ export function validateUpdateGroupPayload(body = {}, existingSettings = {}) {
   if (body?.mode !== 'mention' && body?.mode !== 'discuss') {
     throw new ApiError(400, 'INVALID_INPUT', '群聊模式无效')
   }
-  if (body?.topic !== undefined && (typeof body.topic !== 'string' || body.topic.length > MAX_GROUP_TOPIC_CHARS)) {
-    throw new ApiError(400, 'INVALID_INPUT', `topic 必须为不超过 ${MAX_GROUP_TOPIC_CHARS} 字符的字符串`)
-  }
-  if (body?.rounds !== undefined && (!Number.isInteger(body.rounds) || body.rounds < 1 || body.rounds > 10)) {
-    throw new ApiError(400, 'INVALID_INPUT', 'rounds 必须为 1 到 10 的整数')
-  }
-  if (body?.smartPick !== undefined && typeof body.smartPick !== 'boolean') {
-    throw new ApiError(400, 'INVALID_INPUT', 'smartPick 必须为布尔值')
-  }
+  validateOptionalGroupFields(body)
   if (body?.independentFirst !== undefined && typeof body.independentFirst !== 'boolean') {
     throw new ApiError(400, 'INVALID_INPUT', 'independentFirst 必须为布尔值')
   }
@@ -335,17 +417,12 @@ export function validateUpdateGroupPayload(body = {}, existingSettings = {}) {
     throw new ApiError(400, 'INVALID_INPUT', 'independentDesktop 必须为布尔值')
   }
 
-  let desktopMemberIds = validateDesktopMemberIds(body?.desktopMemberIds, memberIds)
-  if (desktopMemberIds === undefined) {
-    if (body?.independentDesktop === false) {
-      desktopMemberIds = []
-    } else if (body?.independentDesktop === true && !existingSettings?.independentDesktop) {
-      desktopMemberIds = null
-    } else if (Array.isArray(existingSettings?.desktopMemberIds)) {
-      const memberSet = new Set(memberIds)
-      desktopMemberIds = existingSettings.desktopMemberIds.filter(id => memberSet.has(id))
-    }
-  }
+  const independentDesktop = typeof body?.independentDesktop === 'boolean' ? body.independentDesktop : undefined
+  const desktopMemberIds = resolveUpdatedDesktopMemberIds(body?.desktopMemberIds, {
+    memberIds,
+    independentDesktop,
+    existingSettings,
+  })
 
   return {
     name,
@@ -355,7 +432,7 @@ export function validateUpdateGroupPayload(body = {}, existingSettings = {}) {
     rounds: body?.rounds,
     smartPick: body?.smartPick,
     independentFirst: body?.independentFirst,
-    independentDesktop: typeof body?.independentDesktop === 'boolean' ? body.independentDesktop : undefined,
+    independentDesktop,
     desktopMemberIds,
   }
 }

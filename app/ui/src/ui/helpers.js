@@ -86,6 +86,23 @@ export function collectMessageSources(messages) {
   return out
 }
 
+/**
+ * @typedef {Object} GroupPermissionLike
+ * @property {boolean} [independentDesktop]
+ * @property {string[]} [memberIds]
+ * @property {string[] | null} [desktopMemberIds]
+ */
+
+/**
+ * @typedef {Object} GroupPermissionPatch
+ * @property {boolean} independentDesktop
+ * @property {string[] | null} desktopMemberIds
+ */
+
+/**
+ * @param {GroupPermissionLike | null | undefined} groupLike
+ * @returns {Set<string>}
+ */
 export function getAuthorizedDesktopIds(groupLike) {
   const members = Array.isArray(groupLike?.memberIds) ? groupLike.memberIds : []
   if (!groupLike?.independentDesktop) return new Set()
@@ -96,6 +113,11 @@ export function getAuthorizedDesktopIds(groupLike) {
   return new Set(members)
 }
 
+/**
+ * @param {GroupPermissionLike | null | undefined} prevDetail
+ * @param {{ memberIds?: string[], independentDesktop?: boolean }} [next]
+ * @returns {GroupPermissionPatch}
+ */
 export function buildGroupPermissionPatch(prevDetail, { memberIds = [], independentDesktop = false } = {}) {
   if (!independentDesktop) {
     return { independentDesktop: false, desktopMemberIds: [] }
@@ -111,8 +133,37 @@ export function buildGroupPermissionPatch(prevDetail, { memberIds = [], independ
   return { independentDesktop: true, desktopMemberIds: null }
 }
 
+/**
+ * @param {GroupPermissionLike | null | undefined} existingGroup
+ * @param {{ independentDesktop: boolean, memberIds: string[] }} next
+ * @returns {string[] | null}
+ */
 export function resolveEditedDesktopMemberIds(existingGroup, { independentDesktop, memberIds }) {
   return buildGroupPermissionPatch(existingGroup, { independentDesktop, memberIds }).desktopMemberIds
+}
+
+/**
+ * Compute next group desktop permissions when toggling a single member tile.
+ * @param {GroupPermissionLike} detail
+ * @param {string} memberId
+ * @returns {GroupPermissionPatch & { enabled: boolean }}
+ */
+export function computeNextMemberTogglePermission(detail, memberId) {
+  const members = Array.isArray(detail?.memberIds) ? detail.memberIds : []
+  const currentAllowed = getAuthorizedDesktopIds(detail)
+  let enabled = false
+  if (currentAllowed.has(memberId)) {
+    currentAllowed.delete(memberId)
+  } else if (members.includes(memberId)) {
+    currentAllowed.add(memberId)
+    enabled = true
+  }
+  const nextIds = Array.from(currentAllowed)
+  return {
+    independentDesktop: nextIds.length > 0,
+    desktopMemberIds: nextIds.length > 0 && nextIds.length === members.length ? null : nextIds,
+    enabled,
+  }
 }
 
 export function createToastController(container) {

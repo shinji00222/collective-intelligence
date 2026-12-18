@@ -191,3 +191,166 @@ test('app service: HTTP API validation rejects malformed inputs with 400 INVALID
     assert.equal(payload.code, 'INVALID_INPUT', `${method} ${path} should return INVALID_INPUT`)
   }
 })
+
+test('app service: SSE disconnect releases active lock, duplicate requestId returns 409/replays done, and running group blocks permission updates', async t => {
+  const tmp = createTempDir('ci-app-sse-reg-')
+  t.after(() => rmSync(tmp, { recursive: true, force: true }))
+  const dataDir = join(tmp, 'data')
+
+  let streamCalls = 0
+  let releaseHold = null
+  let holdStarted = null
+  let holdMode = false
+
+  const runtime = createMockRuntime({
+    dataRoot: dataDir,
+    llm: {
+      async *stream({ signal }) {
+        streamCalls += 1
+        if (holdMode) {
+          yield { type: 'text-delta', text: '正在处理…' }
+          if (holdStarted) holdStarted()
+          await new Promise((resolve, reject) => {
+            releaseHold = resolve
+            if (signal?.aborted) {
+              reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+              return
+            }
+            signal?.addEventListener('abort', () => {
+              reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+            }, { once: true })
+          })
+          yield { type: 'text-delta', text: '收尾完成。' }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+          return
+        }
+        yield { type: 'text-delta', text: '单聊正常回复。' }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    },
+  })
+
+  const app = await startBackend({
+    host: '127.0.0.1',
+    port: 0,
+    dataDir,
+    runtime,
+    waitForEngine: true,
+    logger: { info() {}, warn() {} },
+  })
+  t.after(() => app.close())
+
+  const twin = await createTwinViaApi(app.baseUrl, '断流校验', '## 背景\n测试角色\n## 决策习惯\n先核对')
+
+  // 1. In-flight duplicate requestId -> 409 REQUEST_IN_PROGRESS; different requestId -> 409 CHAT_BUSY
+  holdMode = true
+  const startedPromise = new Promise(resolve => { holdStarted = resolve })
+  const firstReqPromise = fetch(`${app.baseUrl}/api/twins/${twin.id}/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message: '第一条并发测试', requestId: 'req-inflight-1' }),
+  })
+  await startedPromise
+
+  const dupSameRes = await fetch(`${app.baseUrl}/api/twins/${twin.id}/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message: '第一条并发测试', requestId: 'req-inflight-1' }),
+  })
+  assert.equal(dupSameRes.status, 409)
+  assert.equal((await dupSameRes.json()).code, 'REQUEST_IN_PROGRESS')
+
+  const dupOtherRes = await fetch(`${app.baseUrl}/api/twins/${twin.id}/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message: '另一条消息', requestId: 'req-inflight-2' }),
+  })
+  assert.equal(dupOtherRes.status, 409)
+  assert.equal((await dupOtherRes.json()).code, 'CHAT_BUSY')
+
+  releaseHold()
+  const firstEvents = await readSse(await firstReqPromise)
+  assert.ok(firstEvents.some(e => e.event === 'done'))
+  const callsAfterFirst = streamCalls
+
+  // 2. Retrying completed requestId replays `done` without calling LLM again
+  const replayRes = await fetch(`${app.baseUrl}/api/twins/${twin.id}/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message: '第一条并发测试', requestId: 'req-inflight-1' }),
+  })
+  assert.equal(replayRes.status, 200)
+  const replayEvents = await readSse(replayRes)
+  assert.equal(replayEvents.length, 1)
+  assert.equal(replayEvents[0].event, 'done')
+  assert.equal(replayEvents[0].data.requestId, 'req-inflight-1')
+  assert.equal(streamCalls, callsAfterFirst)
+
+  // 3. Client SSE disconnect aborts generation and releases active lock cleanly
+  const disconnectStarted = new Promise(resolve => { holdStarted = resolve })
+  const clientAc = new AbortController()
+  const droppedFetch = fetch(`${app.baseUrl}/api/twins/${twin.id}/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message: '客户端提前断开', requestId: 'req-drop-1' }),
+    signal: clientAc.signal,
+  }).catch(() => null)
+  await disconnectStarted
+  clientAc.abort()
+  await droppedFetch
+  await new Promise(r => setTimeout(r, 80))
+
+  holdMode = false
+  const afterDropRes = await fetch(`${app.baseUrl}/api/twins/${twin.id}/chat`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message: '断流后的新问题', requestId: 'req-after-drop' }),
+  })
+  assert.equal(afterDropRes.status, 200)
+  const afterDropEvents = await readSse(afterDropRes)
+  assert.ok(afterDropEvents.some(e => e.event === 'done'))
+
+  // 4. Updating group permissions while group run is active returns 409 GROUP_BUSY
+  const grpRes = await fetch(`${app.baseUrl}/api/groups`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      name: '并发权限群',
+      memberIds: [twin.id],
+      mode: 'mention',
+      independentDesktop: false,
+    }),
+  })
+  assert.equal(grpRes.status, 201)
+  const grp = await grpRes.json()
+
+  holdMode = true
+  const groupStarted = new Promise(resolve => { holdStarted = resolve })
+  const sendGrpRes = await fetch(`${app.baseUrl}/api/groups/${grp.id}/send`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message: '@断流校验 开始讨论', requestId: 'grp-req-1' }),
+  })
+  assert.equal(sendGrpRes.status, 202)
+  await groupStarted
+
+  const busyUpdate = await fetch(`${app.baseUrl}/api/groups/${grp.id}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      name: '并发权限群',
+      memberIds: [twin.id],
+      mode: 'mention',
+      independentDesktop: true,
+    }),
+  })
+  assert.equal(busyUpdate.status, 409)
+  assert.equal((await busyUpdate.json()).code, 'GROUP_BUSY')
+
+  await fetch(`${app.baseUrl}/api/groups/${grp.id}/cancel`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ requestId: 'grp-req-1' }),
+  })
+  releaseHold()
+})
