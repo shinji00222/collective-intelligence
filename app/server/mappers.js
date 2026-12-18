@@ -54,7 +54,14 @@ export const TWIN_SWITCHES = [
  * @returns {TwinSwitches}
  */
 export function readTwinSwitches(meta) {
-  return Object.fromEntries(TWIN_SWITCHES.map(key => [key, Boolean(meta?.[key])]))
+  return {
+    ragEnabled: Boolean(meta?.ragEnabled),
+    autoTranslate: Boolean(meta?.autoTranslate),
+    twoStepGeneration: Boolean(meta?.twoStepGeneration),
+    webSearchEnabled: Boolean(meta?.webSearchEnabled),
+    medicalSearchEnabled: Boolean(meta?.medicalSearchEnabled),
+    independentDesktop: Boolean(meta?.independentDesktop),
+  }
 }
 
 export function buildSourcesFromTurn(turn) {
